@@ -306,6 +306,12 @@ RSpec.describe "integration" do
     end
   end
 
+  describe "YY_UNLIKELY defined by the user" do
+    it "is used by the debug branches of the skeleton" do
+      test_parser("unlikely", "(1+2)*3", "=> 9 (YY_UNLIKELY is used)")
+    end
+  end
+
   describe "named references" do
     it "returns 3 for '1 2 +" do
       test_parser("named_references", "1 2 +", "expr[ex-left] (1): 1.0-1.1. expr[ex.right] (1): 1.2-1.3. line (1): 1.0-1.5. => 3")
