@@ -133,6 +133,23 @@ RSpec.describe "integration" do
     end
   end
 
+  it "keeps an unconditional empty reduction when splitting IELR states" do
+    Dir.mktmpdir do |directory|
+      c_path = File.join(directory, "empty_reduction#{file_extension}")
+      obj_path = File.join(directory, "empty_reduction")
+      generate_object(fixture_path("ielr/unconditional_empty_reduction.y"), c_path, obj_path)
+
+      {"x+" => "2", "!x+" => "1", "x" => "1"}.each do |input, action|
+        output, error, status = Open3.capture3(obj_path, input)
+        expect(status.exitstatus).to eq(0), "#{input}: #{error}"
+        expect(output).to eq(action)
+      end
+
+      _, error, status = Open3.capture3(obj_path, "!x++")
+      expect(status.exitstatus).to eq(1), "!x++: #{error}"
+    end
+  end
+
   it "keeps a nonassociative error separate from a reduction in IELR states" do
     Dir.mktmpdir do |directory|
       c_path = File.join(directory, "annotation_order#{file_extension}")
