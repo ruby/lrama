@@ -71,6 +71,7 @@ module Lrama
       attr_writer :error_symbol #: bool
       attr_writer :undef_symbol #: bool
       attr_writer :accept_symbol #: bool
+      attr_writer :midrule #: bool
 
       # @rbs (id: Id, term: bool, ?alias_name: String?, ?number: Integer?, ?tag: Lexer::Token::Tag?,
       #      ?token_id: Integer?, ?nullable: bool?, ?precedence: Precedence?, ?printer: Printer?) -> void
@@ -130,9 +131,7 @@ module Lrama
 
       # @rbs () -> bool
       def midrule?
-        return false if term?
-
-        name.include?("$") || name.include?("@")
+        !!@midrule
       end
 
       # @rbs () -> String

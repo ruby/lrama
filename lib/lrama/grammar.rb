@@ -740,7 +740,8 @@ module Lrama
       setup_rules
       @rule_builders.each do |builder|
         builder.rules.each do |rule|
-          add_nterm(id: rule._lhs, tag: rule.lhs_tag, location: rule._lhs_location)
+          symbol = add_nterm(id: rule._lhs, tag: rule.lhs_tag, location: rule._lhs_location)
+          symbol.midrule = true if rule.original_rule
           @rules << rule
         end
       end
