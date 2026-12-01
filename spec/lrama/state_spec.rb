@@ -465,6 +465,18 @@ RSpec.describe Lrama::State do
       })
     end
 
+    it "preserves an unconditional contribution from an empty reduction" do
+      empty_rule = rule.dup
+      empty_rule.rhs = []
+      reduce = Lrama::State::Action::Reduce.new(Lrama::State::Item.new(rule: empty_rule, position: 0))
+      allow(state).to receive(:inadequacy_list).and_return({ token => [reduce] })
+      allow(state).to receive(:lhs_contributions).with(rule.lhs, token).and_return({})
+
+      state.annotate_manifestation
+
+      expect(state.annotation_list.first.contribution_matrix.fetch(reduce)).to be_nil
+    end
+
     it "does not mutate cached lhs contributions when appending annotations for empty reductions" do
       state = described_class.new(0, token, [item])
       empty_rule = rule.dup

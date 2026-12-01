@@ -437,6 +437,11 @@ module Lrama
             contribution_matrix[action] = nil
           elsif action.rule.empty_rule?
             lhs = lhs_contributions(action.rule.lhs, token)
+            if lhs.empty?
+              # The token always follows the goto, independently of the kernels' lookaheads.
+              contribution_matrix[action] = nil
+              next
+            end
             contributions = 0
             kernels.each_with_index {|kernel, index| contributions |= (1 << index) if lhs[kernel] }
             contribution_matrix[action] = contributions
