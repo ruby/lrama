@@ -451,7 +451,8 @@ module Lrama
             contribution_matrix[action] = contributions
           end
         }
-        @annotation_list << InadequacyAnnotation.new(self, token, actions, contribution_matrix)
+        annotation = InadequacyAnnotation.new(self, token, actions, contribution_matrix)
+        @annotation_list << annotation unless annotation.split_stable?
       }
     end
 
@@ -503,7 +504,8 @@ module Lrama
         # to the predecessor state.
         next unless propagates
 
-        propagating_list << InadequacyAnnotation.new(annotation.state, annotation.token, annotation.actions, contribution_matrix)
+        propagated = InadequacyAnnotation.new(annotation.state, annotation.token, annotation.actions, contribution_matrix)
+        propagating_list << propagated unless propagated.split_stable?
       }
       predecessor.append_annotation_list(propagating_list, indexes)
     end

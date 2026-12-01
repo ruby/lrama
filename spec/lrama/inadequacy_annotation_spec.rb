@@ -1,6 +1,34 @@
 # frozen_string_literal: true
 
 RSpec.describe Lrama::State::InadequacyAnnotation do
+  describe '#split_stable?' do
+    it 'keeps a potential reduction that can replace a nonassociative error' do
+      grammar = Lrama::Parser.new(<<~GRAMMAR, 'split_stable.y').parse
+        %nonassoc 'b'
+        %precedence HIGH
+        %%
+        start: first 'b' | second 'b' | third 'b' | 'a' 'b';
+        first: 'a' %prec 'b';
+        second: 'a' %prec HIGH;
+        third: 'a' %prec 'b';
+      GRAMMAR
+      grammar.prepare
+      states = Lrama::States.new(grammar, Lrama::Tracer.new(Lrama::Logger.new))
+      states.compute
+      state = states.states.find { |s| s.reduces.length == 3 }
+      token = grammar.find_symbol_by_s_value!("'b'")
+      actions = state.inadequacy_list.fetch(token)
+      first, second, third = actions.grep(Lrama::State::Action::Reduce).sort_by { |reduce| reduce.rule.id }
+      shift = actions.grep(Lrama::State::Action::Shift).first
+      contributions = { shift => nil, first => 1, second => 2, third => nil }
+      annotation = described_class.new(state, token, actions, contributions)
+
+      expect(annotation.split_stable?).to be(false)
+      contributions[second] = 0
+      expect(annotation.split_stable?).to be(true)
+    end
+  end
+
   describe '#dominant_contribution' do
     [
       ['higher precedence before nonassociativity', "%nonassoc 'b'\n%precedence HIGH",
