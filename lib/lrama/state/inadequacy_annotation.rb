@@ -44,36 +44,34 @@ module Lrama
         return actions if actions.length < 2
 
         shift = actions.find { |action| action.is_a?(Action::Shift) } #: Action::Shift?
-        return actions unless shift
-        shift_prec = shift.next_sym.precedence
-        return actions unless shift_prec
-
         # @type var reduces: Array[Action::Reduce]
         reduces = actions.select { |action| action.is_a?(Action::Reduce) }
+        return reduces.min_by(1) { |reduce| reduce.rule.id } unless shift
+
+        shift_prec = shift.next_sym.precedence
+        return [shift] unless shift_prec
+
         # Match the order in which the parser tables resolve reductions against this shift.
         reduces.sort_by! { |reduce| reduce.rule.id } if reduces.length > 1
-
+        # If a later rule discards the shift, the earliest unresolved reduction wins.
+        first_unresolved_reduce = nil
         reduces.each do |reduce|
           reduce_prec = reduce.rule.precedence
-          next unless reduce_prec
-
-          if shift_prec < reduce_prec
-            actions.delete(shift)
-            break
-          elsif shift_prec > reduce_prec
-            actions.delete(reduce)
+          unless reduce_prec
+            first_unresolved_reduce ||= reduce
             next
           end
 
+          return [first_unresolved_reduce || reduce] if shift_prec < reduce_prec
+          next if shift_prec > reduce_prec
+
           case shift_prec.type
           when :precedence
-            # Equal precedence alone leaves the conflict unresolved.
-            next
+            first_unresolved_reduce ||= reduce
           when :right
-            actions.delete(reduce)
+            next
           when :left
-            actions.delete(shift)
-            break
+            return [first_unresolved_reduce || reduce]
           when :nonassoc
             # An explicit syntax error overrides every remaining action for this token.
             # https://www.gnu.org/software/bison/manual/html_node/Using-Precedence.html
@@ -83,7 +81,7 @@ module Lrama
           end
         end
 
-        actions
+        [shift]
       end
 
       # @rbs () -> String

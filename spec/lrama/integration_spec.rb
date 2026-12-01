@@ -133,6 +133,20 @@ RSpec.describe "integration" do
     end
   end
 
+  it "counts an unresolved shift conflict once when both predecessor paths shift" do
+    Dir.mktmpdir do |directory|
+      c_path = File.join(directory, "dominant_shift#{file_extension}")
+      obj_path = File.join(directory, "dominant_shift")
+      expect { generate_object(fixture_path("ielr/dominant_shift.y"), c_path, obj_path) }.not_to raise_error
+
+      {"x+" => "+", "!x+" => "+", "x-" => "-", "!x-" => "-", "!x" => "x"}.each do |input, action|
+        output, error, status = Open3.capture3(obj_path, input)
+        expect(status.exitstatus).to eq(0), "#{input}: #{error}"
+        expect(output).to eq(action)
+      end
+    end
+  end
+
   it "keeps an unconditional empty reduction when splitting IELR states" do
     Dir.mktmpdir do |directory|
       c_path = File.join(directory, "empty_reduction#{file_extension}")
