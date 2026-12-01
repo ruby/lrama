@@ -48,6 +48,8 @@ module Lrama
 
     @sym_to_rules: Hash[Integer, Array[Rule]]
 
+    @productive_rules_by_symbol: Hash[Integer, Array[Rule]]
+
     @parameterized_resolver: Parameterized::Resolver
 
     @empty_symbol: Grammar::Symbol
@@ -225,6 +227,9 @@ module Lrama
     # @rbs (Grammar::Symbol sym) -> Array[Rule]?
     def find_rules_by_symbol: (Grammar::Symbol sym) -> Array[Rule]?
 
+    # @rbs (Grammar::Symbol sym) -> Array[Rule]
+    def find_productive_rules_by_symbol: (Grammar::Symbol sym) -> Array[Rule]
+
     # @rbs (String s_value) -> Array[Rule]
     def select_rules_by_s_value: (String s_value) -> Array[Rule]
 
@@ -251,8 +256,11 @@ module Lrama
     # @rbs () -> Array[Grammar::Symbol]
     def compute_nullable: () -> Array[Grammar::Symbol]
 
-    # @rbs () -> Array[Grammar::Symbol]
-    def compute_first_set: () -> Array[Grammar::Symbol]
+    # @rbs () -> Array[Rule]
+    def compute_productive_rules: () -> Array[Rule]
+
+    # @rbs (Array[Rule] productive_rules) -> Array[Grammar::Symbol]
+    def compute_first_set: (Array[Rule] productive_rules) -> Array[Grammar::Symbol]
 
     # @rbs () -> Array[RuleBuilder]
     def setup_rules: () -> Array[RuleBuilder]

@@ -118,6 +118,20 @@ RSpec.describe "integration" do
       end
     end
 
+    it "ignores shifts from nonproductive rules in #{lr_type} parsers" do
+      Dir.mktmpdir do |directory|
+        c_path = File.join(directory, "nonproductive#{file_extension}")
+        obj_path = File.join(directory, "nonproductive")
+        generate_object(fixture_path("ielr/nonproductive_rules.y"), c_path, obj_path,
+                        command_args: ["-Dlr.type=#{lr_type}"])
+
+        {"ax" => 0, "axax" => 1}.each do |input, expected_status|
+          _, error, status = Open3.capture3(obj_path, input)
+          expect(status.exitstatus).to eq(expected_status), "#{input}: #{error}"
+        end
+      end
+    end
+
     it "prefers the earlier empty rule in #{lr_type} R/R conflicts" do
       Dir.mktmpdir do |directory|
         c_path = File.join(directory, "reduce_order#{file_extension}")
