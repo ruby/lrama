@@ -144,6 +144,9 @@ RSpec.describe "integration" do
         expect(status.exitstatus).to eq(0), "#{input}: #{error}"
         expect(output).to eq(action)
       end
+
+      _, error, status = Open3.capture3(obj_path, "!x++")
+      expect(status.exitstatus).to eq(1), "!x++: #{error}"
     end
   end
 
