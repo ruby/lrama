@@ -302,7 +302,7 @@ module Lrama
 
       while (item = items.shift) do
         if (sym = item.next_sym) && sym.nterm?
-          @grammar.find_rules_by_symbol!(sym).each do |rule|
+          @grammar.find_productive_rules_by_symbol(sym).each do |rule|
             next if queued[rule.id]
             i = @initial_items[rule]
             closure << i
@@ -413,7 +413,7 @@ module Lrama
     def compute_includes_and_lookback_relations
       @states.each do |state|
         state.nterm_transitions.each do |goto|
-          @grammar.find_rules_by_symbol!(goto.next_sym).each do |rule|
+          @grammar.find_productive_rules_by_symbol(goto.next_sym).each do |rule|
             includes = [] #: Array[State::Action::Goto]
             state2 = state
             rule.rhs.each do |sym|

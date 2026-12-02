@@ -72,12 +72,9 @@ module Lrama
 
       # @rbs () -> String
       def display_name_without_action
-        l = lhs.name
-        r = empty_rule? ? "ε" : rhs.map do |r|
-          r.name if r.first_set.any?
-        end.compact.join(" ")
-
-        "#{l} -> #{r}"
+        symbols = rhs.reject(&:midrule?)
+        r = symbols.empty? ? "ε" : symbols.map(&:name).join(" ")
+        "#{lhs.name} -> #{r}"
       end
 
       # @rbs () -> (RailroadDiagrams::Skip | RailroadDiagrams::Sequence)

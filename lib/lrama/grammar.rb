@@ -55,6 +55,7 @@ module Lrama
     #   @rule_builders: Array[RuleBuilder]
     #   @rules: Array[Rule]
     #   @sym_to_rules: Hash[Integer, Array[Rule]]
+    #   @productive_rules_by_symbol: Hash[Integer, Array[Rule]]
     #   @parameterized_resolver: Parameterized::Resolver
     #   @empty_symbol: Grammar::Symbol
     #   @eof_symbol: Grammar::Symbol
@@ -275,7 +276,9 @@ module Lrama
       fill_sym_to_rules
       sort_precedence
       compute_nullable
-      compute_first_set
+      productive_rules = compute_productive_rules
+      @productive_rules_by_symbol = productive_rules.equal?(@rules) ? @sym_to_rules : productive_rules.group_by {|rule| rule.lhs.number }
+      compute_first_set(productive_rules)
       set_locations
     end
 
@@ -299,6 +302,11 @@ module Lrama
     # @rbs (Grammar::Symbol sym) -> Array[Rule]?
     def find_rules_by_symbol(sym)
       @sym_to_rules[sym.number]
+    end
+
+    # @rbs (Grammar::Symbol sym) -> Array[Rule]
+    def find_productive_rules_by_symbol(sym)
+      @productive_rules_by_symbol.fetch(sym.number) { [] }
     end
 
     # @rbs (String s_value) -> Array[Rule]
@@ -578,8 +586,39 @@ module Lrama
       end
     end
 
-    # @rbs () -> Array[Grammar::Symbol]
-    def compute_first_set
+    # @rbs () -> Array[Rule]
+    def compute_productive_rules
+      productive = Array.new(symbols.size, false)
+      dependents = Array.new(symbols.size) { [] } #: Array[Array[Rule]]
+      remaining = [] #: Array[Integer]
+      ready = [] #: Array[Rule]
+      @rules.each do |rule|
+        count = 0
+        rule.rhs.each do |sym|
+          next if sym.term?
+          dependents[sym.number] << rule
+          count += 1
+        end
+        remaining[rule.id] = count
+        ready << rule if count == 0
+      end
+
+      ready.each do |rule|
+        lhs = rule.lhs.number
+        next if productive[lhs]
+        productive[lhs] = true
+        dependents[lhs].each do |dependent|
+          remaining[dependent.id] -= 1
+          ready << dependent if remaining[dependent.id] == 0
+        end
+      end
+
+      return @rules if ready.size == @rules.size
+      @rules.select {|rule| remaining[rule.id] == 0 }
+    end
+
+    # @rbs (Array[Rule] productive_rules) -> Array[Grammar::Symbol]
+    def compute_first_set(productive_rules)
       terms.each do |term|
         term.first_set = Set.new([term]).freeze
         term.first_set_bitmap = Lrama::Bitmap.from_array([term.number])
@@ -593,7 +632,7 @@ module Lrama
       while true do
         changed = false
 
-        @rules.each do |rule|
+        productive_rules.each do |rule|
           rule.rhs.each do |r|
             if rule.lhs.first_set_bitmap | r.first_set_bitmap != rule.lhs.first_set_bitmap
               changed = true
@@ -701,7 +740,8 @@ module Lrama
       setup_rules
       @rule_builders.each do |builder|
         builder.rules.each do |rule|
-          add_nterm(id: rule._lhs, tag: rule.lhs_tag, location: rule._lhs_location)
+          symbol = add_nterm(id: rule._lhs, tag: rule.lhs_tag, location: rule._lhs_location)
+          symbol.midrule = true if rule.original_rule
           @rules << rule
         end
       end

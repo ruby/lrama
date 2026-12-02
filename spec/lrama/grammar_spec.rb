@@ -21,6 +21,23 @@ RSpec.describe Lrama::Grammar do
     end
   end
 
+  describe '#prepare' do
+    it 'excludes nonproductive alternatives from FIRST sets and retains their source rules' do
+      source = <<~YACC
+        %%
+        start: pair pair | 'z' dead;
+        pair: 'a' | %empty;
+        dead: dead;
+      YACC
+      grammar = Lrama::Parser.new(source, 'productive.y').parse
+      grammar.prepare
+
+      start = grammar.find_symbol_by_s_value!('start')
+      expect(start.first_set.map(&:name)).to eq(["'a'"])
+      expect(grammar.find_rules_by_symbol!(start).size).to eq(2)
+    end
+  end
+
   describe '#validate!' do
     let(:grammar_file) { Lrama::Lexer::GrammarFile.new('parse.y', '') }
 

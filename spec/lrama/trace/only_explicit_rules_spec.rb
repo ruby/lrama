@@ -59,6 +59,33 @@ RSpec.describe Lrama::Tracer::OnlyExplicitRules do
       end
     end
 
+    context "with midrule actions, empty rules and nonproductive rules" do
+      let(:y) do
+        <<~YACC
+          %rule wrap(X): X;
+          %%
+          start: 'a' { setup(); } empty | chain | wrap('@');
+          empty: %empty;
+          chain: 'x' chain;
+        YACC
+      end
+
+      it "hides only the generated midrule actions" do
+        expect do
+          described_class.new(STDERR, only_explicit: true).trace(grammar)
+        end.to output(<<~RULES).to_stderr_from_any_process
+          Grammar rules:
+          $accept -> start YYEOF
+          start -> 'a' empty
+          start -> chain
+          wrap_'@' -> '@'
+          start -> wrap_'@'
+          empty -> ε
+          chain -> 'x' chain
+        RULES
+      end
+    end
+
     context "when only_explicit: false" do
       it 'does not print anything' do
         expect do
