@@ -2274,6 +2274,23 @@ RSpec.describe Lrama::States do
     end
   end
 
+  it "discards a right-associative shift/reduce annotation before propagating it" do
+    grammar = Lrama::Parser.new(<<~GRAMMAR, "split_stable.y").parse
+      %right '+'
+      %%
+      expr: expr '+' expr | 'x';
+    GRAMMAR
+    grammar.prepare
+    states = described_class.new(grammar, Lrama::Tracer.new(Lrama::Logger.new))
+    states.compute
+    token = grammar.find_symbol_by_s_value!("'+'")
+    expect(states.states.any? { |state| state.inadequacy_list.key?(token) }).to be(true)
+
+    states.compute_ielr
+
+    expect(states.states.flat_map(&:annotation_list).count { |annotation| annotation.token == token }).to eq(0)
+  end
+
   describe '#compute_inadequacy_annotations' do
     let(:grammar) do
       grammar = Lrama::Parser.new("%%\nstart: 'a';\n", "annotations.y").parse

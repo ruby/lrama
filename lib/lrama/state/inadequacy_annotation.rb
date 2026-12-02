@@ -26,6 +26,22 @@ module Lrama
         @contribution_matrix.any? {|action, contributions| !contributions.nil? && contributions[kernel_index] == 1 }
       end
 
+      # Definition 3.35 (Split-Stable Dominant Contribution)
+      #
+      # @rbs () -> bool
+      def split_stable?
+        always = @actions.select { |action| @contribution_matrix[action].nil? }
+        return @contribution_matrix.each_value.all? { |bits| bits == 0 } if always.empty?
+
+        # A potential reduction can change the winner by displacing the shift, causing
+        # a nonassociative error, or preceding the mandatory reduction in rule order.
+        dominant = resolve_conflict(always)
+        @actions.all? do |action|
+          bits = @contribution_matrix[action]
+          bits.nil? || bits == 0 || resolve_conflict(always + [action]) == dominant
+        end
+      end
+
       # Definition 3.42 (dominant_contribution)
       #
       # @rbs (State::lookahead_set lookaheads, Array[Item] kernels) -> Array[action]?

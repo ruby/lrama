@@ -448,8 +448,13 @@ RSpec.describe Lrama::State do
   end
 
   describe "#annotate_manifestation" do
+    let(:completed) { next_item.new_by_next_position }
+    let(:competing_reduce) { Lrama::State::Action::Reduce.new(completed) }
+    let(:state) { described_class.new(0, token, [completed]) }
+
     it "keeps shifts unconditional and stores only completed matching kernels for nonempty reductions" do
-      completed = next_item.new_by_next_position
+      token.precedence = Lrama::Grammar::Precedence.new(type: :left, symbol: token, precedence: 1, lineno: 1)
+      rule.precedence_sym = token
       equivalent_rule = rule.dup
       equivalent_rule.id += 100
       equivalent = Lrama::State::Item.new(rule: equivalent_rule, position: completed.position)
@@ -467,9 +472,10 @@ RSpec.describe Lrama::State do
 
     it "preserves an unconditional contribution from an empty reduction" do
       empty_rule = rule.dup
+      empty_rule.id += 1
       empty_rule.rhs = []
       reduce = Lrama::State::Action::Reduce.new(Lrama::State::Item.new(rule: empty_rule, position: 0))
-      allow(state).to receive(:inadequacy_list).and_return({ token => [reduce] })
+      allow(state).to receive(:inadequacy_list).and_return({ token => [competing_reduce, reduce] })
       allow(state).to receive(:lhs_contributions).with(rule.lhs, token).and_return({})
 
       state.annotate_manifestation
@@ -478,12 +484,12 @@ RSpec.describe Lrama::State do
     end
 
     it "does not mutate cached lhs contributions when appending annotations for empty reductions" do
-      state = described_class.new(0, token, [item])
       empty_rule = rule.dup
+      empty_rule.id += 1
       empty_rule.rhs = []
       reduce = Lrama::State::Action::Reduce.new(Lrama::State::Item.new(rule: empty_rule, position: 0))
-      contributions = { item => false }
-      allow(state).to receive(:inadequacy_list).and_return({ token => [reduce] })
+      contributions = { completed => false }
+      allow(state).to receive(:inadequacy_list).and_return({ token => [competing_reduce, reduce] })
       allow(state).to receive(:lhs_contributions).with(rule.lhs, token).and_return(contributions)
 
       state.annotate_manifestation
@@ -492,7 +498,7 @@ RSpec.describe Lrama::State do
 
       expect(entry.contribution_matrix[reduce]).to eq(0)
       expect(state.annotation_list.last.contribution_matrix[reduce]).to eq(0b01)
-      expect(contributions).to eq({ item => false })
+      expect(contributions).to eq({ completed => false })
     end
   end
 
@@ -587,6 +593,19 @@ RSpec.describe Lrama::State do
       state.annotate_predecessor(predecessor)
 
       expect(predecessor.annotation_list.first.contribution_matrix).to eq({ actions.first => 0b10 })
+    end
+
+    it "stops a later reduction once the earlier rule is unconditional in the predecessor" do
+      later_rule = rule.dup
+      later_rule.id += 1
+      later = Lrama::State::Action::Reduce.new(Lrama::State::Item.new(rule: later_rule, position: 2))
+      state.annotation_list << Lrama::State::InadequacyAnnotation.new(origin, token, actions + [later], {
+        actions.first => 0b01, later => 0b10,
+      })
+      allow(predecessor).to receive(:lhs_contributions).with(rule.lhs, token).and_return({})
+
+      expect(state.annotate_predecessor(predecessor)).to be(false)
+      expect(predecessor.annotation_list).to be_empty
     end
 
     it "stops annotations with only always or never contributions" do
