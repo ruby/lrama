@@ -4,19 +4,27 @@ RSpec.describe Lrama::State::InadequacyAnnotation do
   describe '#dominant_contribution' do
     [
       ['higher precedence before nonassociativity', "%nonassoc 'b'\n%precedence HIGH",
-       ["empty: %empty %prec HIGH;", "direct: 'a' %prec 'b';"], ['direct', 'empty']],
+       ["empty: %empty %prec HIGH;", "direct: 'a' %prec 'b';"], ['empty']],
       ['nonassociativity before higher precedence', "%nonassoc 'b'\n%precedence HIGH",
        ["direct: 'a' %prec 'b';", "empty: %empty %prec HIGH;"], []],
       ['left associativity before lower precedence', "%precedence LOW\n%left 'b'",
-       ["empty: %empty %prec 'b';", "direct: 'a' %prec LOW;"], ['direct', 'empty']],
+       ["empty: %empty %prec 'b';", "direct: 'a' %prec LOW;"], ['empty']],
       ['lower precedence before left associativity', "%precedence LOW\n%left 'b'",
        ["direct: 'a' %prec LOW;", "empty: %empty %prec 'b';"], ['empty']],
       ['nonassociativity with another reduction', "%precedence LOW\n%nonassoc 'b'",
        ["empty: %empty %prec 'b';", "direct: 'a' %prec LOW;"], []],
+      ['unresolved reduction before a higher-precedence reduction', "%precedence 'b'\n%precedence HIGH",
+       ["empty: %empty;", "direct: 'a' %prec HIGH;"], ['empty']],
+      ['equal precedence before a higher-precedence reduction', "%precedence 'b'\n%precedence HIGH",
+       ["empty: %empty %prec 'b';", "direct: 'a' %prec HIGH;"], ['empty']],
+      ['lower-precedence reduction before a higher-precedence reduction', "%precedence LOW\n%precedence 'b'\n%precedence HIGH",
+       ["direct: 'a' %prec LOW;", "empty: %empty %prec HIGH;"], ['empty']],
+      ['shift without precedence', "%precedence HIGH",
+       ["direct: 'a' %prec HIGH;", "empty: %empty %prec HIGH;"], ['shift']],
       ['right associativity', "%right 'b'",
        ["empty: %empty %prec 'b';", "direct: 'a' %prec 'b';"], ['shift']],
       ['unresolved equal precedence', "%precedence 'b'",
-       ["empty: %empty %prec 'b';", "direct: 'a' %prec 'b';"], ['shift', 'direct', 'empty']],
+       ["empty: %empty %prec 'b';", "direct: 'a' %prec 'b';"], ['shift']],
     ].each do |description, precedences, rules, expected|
       it "matches state conflict resolution for #{description}" do
         grammar = Lrama::Parser.new(<<~GRAMMAR, 'annotation_conflicts.y').parse
@@ -39,6 +47,24 @@ RSpec.describe Lrama::State::InadequacyAnnotation do
         expect(result.map { |action| action.is_a?(Lrama::State::Action::Shift) ? 'shift' : action.rule.lhs.name }).to eq(expected)
         expect(annotation.actions).to eq(original_actions)
       end
+    end
+
+    it 'selects the earliest contributing rule in a reduce/reduce conflict' do
+      grammar = Lrama::Parser.new(<<~GRAMMAR, 'reduce_reduce.y').parse
+        %%
+        start: 'a' empty 'b' | direct 'b';
+        empty: %empty;
+        direct: 'a';
+      GRAMMAR
+      grammar.prepare
+      states = Lrama::States.new(grammar, Lrama::Tracer.new(Lrama::Logger.new))
+      states.compute
+      state = states.states.find { |s| s.reduces.length == 2 }
+      token = grammar.find_symbol_by_s_value!("'b'")
+      actions = state.inadequacy_list.fetch(token)
+      annotation = described_class.new(state, token, actions, {})
+
+      expect(annotation.dominant_contribution({}, []).map { |reduce| reduce.rule.lhs.name }).to eq(['empty'])
     end
 
     it 'distinguishes a nonassociative error from a reduction when comparing states' do
