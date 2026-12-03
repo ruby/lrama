@@ -51,6 +51,21 @@ RSpec.describe Lrama::Automaton::Diff::Matcher do
     Lrama::Automaton::Graph.new(states: nodes)
   end
 
+  it "matches equal symbol sequences across one-sided branches and renumbering" do
+    old = kernel_graph([], [], [], [])
+    current = kernel_graph([], [], [], [], [])
+    edge = Lrama::Automaton::Transition
+    old.states[0].transitions = [edge.new(symbol: "b", to: 1), edge.new(symbol: "d", to: 2)]
+    old.states[2].transitions = [edge.new(symbol: "x", to: 3)]
+    current.states[0].transitions = [edge.new(symbol: "a", to: 1), edge.new(symbol: "d", to: 4)]
+    current.states[1].transitions = [edge.new(symbol: "x", to: 3)]
+    current.states[4].transitions = [edge.new(symbol: "x", to: 2)]
+
+    pairs = { 0 => 0, 2 => 4, 3 => 2 }
+    expect(described_class.new(old, current, stages: [:path]).match.pairs).to eq(pairs)
+    expect(described_class.new(current, old, stages: [:path]).match.pairs).to eq(pairs.invert)
+  end
+
   it "uses per-rule lookaheads to pair isocores without a common access path" do
     old = kernel_graph([], %w[x], %w[x])
     new_graph = kernel_graph([], %w[x], %w[x])

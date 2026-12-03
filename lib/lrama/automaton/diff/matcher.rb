@@ -20,10 +20,10 @@ module Lrama
 
         # @rbs!
         #   type nodes = Hash[Integer, Node]
-        #   type paths = Hash[Integer, Array[String]]
+        #   type paths = Hash[Integer, Integer]
+        #   type path_ids = Hash[[Integer, String], Integer]
         #   type candidate = [Float, Integer, Integer]
-        #   @old_paths: paths?
-        #   @new_paths: paths?
+        #   @paths: [paths, paths]?
 
         # @rbs (Graph old_graph, Graph new_graph, ?stages: Array[Symbol], ?similarity: Float) -> void
         def initialize(old_graph, new_graph, stages: STAGES, similarity: 0.5)
@@ -76,14 +76,14 @@ module Lrama
           end
         end
 
-        # @rbs (nodes nodes) -> paths
-        def access_paths(nodes)
-          paths = { 0 => [] } #: paths
+        # @rbs (nodes nodes, path_ids ids) -> paths
+        def access_paths(nodes, ids)
+          paths = { 0 => 0 } #: paths
           queue = [0]
           queue.each do |id|
             nodes.fetch(id).transitions.sort_by(&:symbol).each do |transition|
               next if paths.key?(transition.to)
-              paths[transition.to] = paths.fetch(id) + [transition.symbol]
+              paths[transition.to] = ids[[paths.fetch(id), transition.symbol]]
               queue << transition.to
             end
           end
@@ -92,9 +92,12 @@ module Lrama
 
         # @rbs (Array[Node] old_group, Array[Node] new_group, Symbol kind) -> void
         def match_paths(old_group, new_group, kind)
-          old_paths = @old_paths ||= access_paths(@old_nodes)
-          new_paths = @new_paths ||= access_paths(@new_nodes)
-          by_path = {} #: Hash[Array[String], Integer]
+          old_paths, new_paths = @paths ||= begin
+            # Share IDs so the same symbol sequence has one identity in both automata.
+            ids = Hash.new { |table, step| table[step] = table.size + 1 } #: path_ids
+            [access_paths(@old_nodes, ids), access_paths(@new_nodes, ids)]
+          end
+          by_path = {} #: Hash[Integer, Integer]
           new_group.each do |node|
             path = new_paths[node.id]
             by_path[path] = node.id if path

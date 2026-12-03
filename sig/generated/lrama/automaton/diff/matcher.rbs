@@ -27,13 +27,13 @@ module Lrama
 
         type nodes = Hash[Integer, Node]
 
-        type paths = Hash[Integer, Array[String]]
+        type paths = Hash[Integer, Integer]
+
+        type path_ids = Hash[[ Integer, String ], Integer]
 
         type candidate = [ Float, Integer, Integer ]
 
-        @old_paths: paths?
-
-        @new_paths: paths?
+        @paths: [ paths, paths ]?
 
         # @rbs (Graph old_graph, Graph new_graph, ?stages: Array[Symbol], ?similarity: Float) -> void
         def initialize: (Graph old_graph, Graph new_graph, ?stages: Array[Symbol], ?similarity: Float) -> void
@@ -49,8 +49,8 @@ module Lrama
         # @rbs () -> void
         def match_kernels: () -> void
 
-        # @rbs (nodes nodes) -> paths
-        def access_paths: (nodes nodes) -> paths
+        # @rbs (nodes nodes, path_ids ids) -> paths
+        def access_paths: (nodes nodes, path_ids ids) -> paths
 
         # @rbs (Array[Node] old_group, Array[Node] new_group, Symbol kind) -> void
         def match_paths: (Array[Node] old_group, Array[Node] new_group, Symbol kind) -> void
