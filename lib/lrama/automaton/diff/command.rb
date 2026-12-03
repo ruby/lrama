@@ -34,12 +34,15 @@ module Lrama
 
         # @rbs (String path, String side, Hash[String, String?] side_defines, String? lr_type) -> Graph
         def load_graph(path, side, side_defines, lr_type)
-          text = File.read(path)
+          text = File.binread(path)
           if path.end_with?(".json") || text.lstrip.start_with?("{")
             warn "lrama diff: #{side}: ignoring --#{side.downcase}-lr-type for snapshot '#{path}'" if lr_type
-            return Snapshot.load(text)
+            return Snapshot.load(text.force_encoding(Encoding::UTF_8))
           end
 
+          text.force_encoding(Encoding.default_external)
+          internal = Encoding.default_internal
+          text.encode!(internal) if internal && text.encoding != Encoding::BINARY
           defines = @options.defines.merge(side_defines)
           pipeline = Pipeline.new(define: defines)
           grammar = pipeline.build_grammar(text, path)

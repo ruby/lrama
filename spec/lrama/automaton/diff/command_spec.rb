@@ -7,8 +7,8 @@ RSpec.describe "lrama diff" do
   let(:calc) { sample_path("calc.y") }
   let(:modified) { fixture_path("automaton/calc_mod.y") }
 
-  def run_diff(*args)
-    out, err, status = Open3.capture3(RbConfig.ruby, exe_path("lrama"), "diff", *args)
+  def run_diff(*args, env: {})
+    out, err, status = Open3.capture3(env, RbConfig.ruby, exe_path("lrama"), "diff", *args)
     [out, err, status.exitstatus]
   end
 
@@ -18,13 +18,36 @@ RSpec.describe "lrama diff" do
     expect(run_diff("--exit-code", calc, modified)).to match([include("changed"), "", 1])
   end
 
-  it "reads a snapshot with either a JSON extension or a JSON object header" do
+  it "reports a change when rule order changes the winning reduce/reduce action" do
+    Dir.mktmpdir do |dir|
+      old_path = File.join(dir, "old.y")
+      new_path = File.join(dir, "new.y")
+      start = "%%\ns: a | 'x' b;\n"
+      File.write(old_path, start + "a: 'x'; b: %empty;")
+      File.write(new_path, start + "b: %empty; a: 'x';")
+
+      out, err, status = run_diff("--exit-code", old_path, new_path)
+      expect(err).to be_empty
+      expect(status).to eq(1)
+      expect(out).to include("changed 1", "R/R 1 -> 1")
+    end
+  end
+
+  it "reads UTF-8 snapshots by extension or content in the C locale" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "baseline")
       Lrama::Command.new(["--graph-snapshot=#{path}", "-o", File.join(dir, "calc.c"), calc]).run
-      expect(run_diff("--exit-code", path, calc)).to match([include("unchanged 18"), "", 0])
+      expect(run_diff("--exit-code", path, calc, env: { "LC_ALL" => "C" })).to match([include("unchanged 18"), "", 0])
       File.rename(path, path + ".json")
-      expect(run_diff("--new-lr-type=ielr", calc, path + ".json")).to match([include("unchanged 18"), /NEW.*snapshot/, 0])
+      expect(run_diff("--new-lr-type=ielr", calc, path + ".json", env: { "LC_ALL" => "C" })).to match([include("unchanged 18"), /NEW.*snapshot/, 0])
+    end
+  end
+
+  it "preserves binary grammar input when Ruby has a default internal encoding" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "binary.y")
+      File.binwrite(path, "/* \xFF */\n%%\nstart: 'a';".b)
+      expect(run_diff("--exit-code", path, path, env: { "RUBYOPT" => "-Ebinary:UTF-8" })).to match([include("unchanged"), "", 0])
     end
   end
 
