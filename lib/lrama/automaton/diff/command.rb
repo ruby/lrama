@@ -55,6 +55,11 @@ module Lrama
 
         # @rbs (Result result, Graph old_graph, Graph new_graph) -> String
         def render(result, old_graph, new_graph)
+          case @options.format
+          when "json" then return Formatter::Json.new(result).render
+          when "dot" then return Formatter::Dot.new(result, old_graph, new_graph, context: @options.context).render
+          end
+
           color = @options.color
           color = @options.output.nil? && $stdout.tty? if color.nil?
           Formatter::Text.new(result, old_graph, new_graph, color: color).render

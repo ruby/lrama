@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "json"
 require "open3"
 require "rbconfig"
 
@@ -62,6 +63,15 @@ RSpec.describe "lrama diff" do
       expect(run_diff("-o", path, calc, calc)).to eq(["", "", 0])
       expect(File.read(path)).to include("unchanged 18")
     end
+  end
+
+  it "emits versioned JSON and limits DOT output to the requested neighborhood" do
+    out, err, status = run_diff("-f", "json", calc, modified)
+    expect([err, status]).to eq(["", 0])
+    expect(JSON.parse(out)).to include("format" => "lrama-graph-diff", "format_version" => 1)
+    expect(run_diff("--format=dot", "--context=0", calc, calc)).to match([include("digraph diff"), "", 0])
+    expect(run_diff("--format=dot", "--context=-1", calc, calc).first).to include("n0 -> n1")
+    expect(run_diff("--context=-2", calc, calc)).to match(["", /lrama diff:/, 2])
   end
 
   it "reports input errors with the side and exits with status 2" do
