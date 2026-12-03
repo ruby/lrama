@@ -45,6 +45,14 @@ RSpec.describe "Automaton::Snapshot" do
     expect { snapshot.load(JSON.generate(data.merge("format_version" => 999))) }.to raise_error(ArgumentError, /version.*999/)
   end
 
+  %w[transitions reductions].each do |field|
+    it "rejects ambiguous #{field} in a state" do
+      actions = data.fetch("states").first.fetch(field)
+      actions << actions.first.dup
+      expect { snapshot.load(JSON.generate(data)) }.to raise_error(ArgumentError, /duplicate.*state 0/)
+    end
+  end
+
   it "rejects duplicate state IDs and dangling transitions" do
     data["states"].last["id"] = 0
     expect { snapshot.load(JSON.generate(data)) }.to raise_error(ArgumentError, /duplicate state/)

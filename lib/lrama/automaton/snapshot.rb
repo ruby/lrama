@@ -49,7 +49,7 @@ module Lrama
           rules: strings(root, "rules"),
           states: records(root, "states") { |s| node(s) }
         )
-        validate_state_ids(graph.states)
+        validate_states(graph.states)
         graph.sort!
       end
 
@@ -83,13 +83,19 @@ module Lrama
       end
 
       # @rbs (Array[Node] states) -> void
-      def self.validate_state_ids(states)
+      def self.validate_states(states)
         ids = states.map(&:id).to_set
         raise ArgumentError, "snapshot has no initial state 0" unless ids.include?(0)
         raise ArgumentError, "duplicate state ID in snapshot" if ids.size != states.size
 
         states.each do |state|
           raise ArgumentError, "invalid state ID #{state.id}" if state.id.negative?
+          if state.transitions.uniq(&:symbol).size != state.transitions.size
+            raise ArgumentError, "duplicate transition symbol in state #{state.id}"
+          end
+          if state.reductions.uniq(&:rule).size != state.reductions.size
+            raise ArgumentError, "duplicate reduction rule in state #{state.id}"
+          end
           targets = state.transitions.map(&:to)
           targets << state.split_from if state.split_from
           targets.each do |id|
@@ -129,7 +135,7 @@ module Lrama
         value.to_sym
       end
 
-      private_class_method :node, :validate_state_ids, :field, :records, :strings, :enum
+      private_class_method :node, :validate_states, :field, :records, :strings, :enum
     end
   end
 end

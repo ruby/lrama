@@ -20,7 +20,7 @@ module Lrama
       def self.node: (Hash[String, untyped] data) -> Node
 
       # @rbs (Array[Node] states) -> void
-      def self.validate_state_ids: (Array[Node] states) -> void
+      def self.validate_states: (Array[Node] states) -> void
 
       # @rbs (Hash[String, untyped] data, String key, *Class types) -> untyped
       def self.field: (Hash[String, untyped] data, String key, *Class types) -> untyped
