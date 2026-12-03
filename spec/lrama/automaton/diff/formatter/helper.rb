@@ -12,8 +12,8 @@ module AutomatonFormatterHelper
 
   def check_golden(extension, actual)
     path = fixture_path("automaton/expected/calc_mod.#{extension}")
-    File.write(path, actual) if ENV["UPDATE_GOLDEN"] == "1"
-    expected = File.read(path)
+    File.write(path, actual, encoding: "UTF-8") if ENV["UPDATE_GOLDEN"] == "1"
+    expected = File.read(path, encoding: "UTF-8")
     if extension == "json"
       expect(JSON.parse(actual)).to eq(JSON.parse(expected))
     else
