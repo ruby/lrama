@@ -4,4 +4,8 @@
 $LOAD_PATH << File.join(__dir__, "../lib")
 require "lrama"
 
-Lrama::Command.new(ARGV.dup).run
+if ARGV.first == "diff"
+  Lrama::Automaton::Diff::Command.new(ARGV.drop(1)).run
+else
+  Lrama::Command.new(ARGV.dup).run
+end

@@ -1,0 +1,34 @@
+# Generated from lib/lrama/automaton/diff/formatter/text.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+    module Diff
+      module Formatter
+        class Text
+          # @rbs (Result result, Graph old_graph, Graph new_graph, color: bool) -> void
+          def initialize: (Result result, Graph old_graph, Graph new_graph, color: bool) -> void
+
+          # @rbs () -> String
+          def render: () -> String
+
+          private
+
+          # @rbs (Hash[Symbol, Integer] values, Array[Symbol] order) -> String
+          def counts: (Hash[Symbol, Integer] values, Array[Symbol] order) -> String
+
+          # @rbs (Symbol name, untyped delta) -> Array[String]
+          def change_lines: (Symbol name, untyped delta) -> Array[String]
+
+          # @rbs (Symbol name, Hash[Symbol, untyped] delta) -> Array[String]
+          def set_lines: (Symbol name, Hash[Symbol, untyped] delta) -> Array[String]
+
+          # @rbs (Symbol kind, String text) -> String
+          def line: (Symbol kind, String text) -> String
+
+          # @rbs (Symbol kind, String text) -> String
+          def paint: (Symbol kind, String text) -> String
+        end
+      end
+    end
+  end
+end

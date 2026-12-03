@@ -1,0 +1,136 @@
+--- spec/fixtures/automaton/calc_base.y (lalr, 18 states)
++++ spec/fixtures/automaton/calc_mod.y (lalr, 22 states)
+
+Summary
+  states      18 -> 22   unchanged 6, changed 12, added 4
+  matched     initial 1, kernel 11, path 6
+  conflicts   S/R 0 -> 0, R/R 0 -> 0
+  rules       +2 -0
+    + expr: '-' expr
+    + expr: expr '%' expr
+  symbols     +1 -0
+    + '%'
+
+State 1 -> 1  [changed]  matched by kernel
+  transitions
+    + '-'  -> 5
+
+State - -> 5  [added]
+  kernel
+    expr: '-' • expr
+  transitions
+    '(' -> 6
+    '-' -> 5
+    NUM -> 4
+    expr -> 8
+
+State 5 -> 6  [changed]  matched by kernel
+  transitions
+    + '-'  -> 5
+
+State 6 -> 7  [changed]  matched by path
+  kernel
+    + expr: expr • '%' expr
+  transitions
+    + '%'  -> 15
+
+State - -> 8  [added]
+  kernel
+    expr: '-' expr •
+    expr: expr • '%' expr
+    expr: expr • '*' expr
+    expr: expr • '+' expr
+    expr: expr • '-' expr
+    expr: expr • '/' expr
+  transitions
+    '%' -> 15
+    '*' -> 13
+    '+' -> 11
+    '-' -> 12
+    '/' -> 14
+
+State 7 -> 9  [changed]  matched by path
+  kernel
+    + expr: expr • '%' expr
+  transitions
+    + '%'  -> 15
+
+State 9 -> 11  [changed]  matched by kernel
+  transitions
+    + '-'  -> 5
+
+State 10 -> 12  [changed]  matched by kernel
+  transitions
+    + '-'  -> 5
+
+State 11 -> 13  [changed]  matched by kernel
+  transitions
+    + '-'  -> 5
+
+State 12 -> 14  [changed]  matched by kernel
+  transitions
+    + '-'  -> 5
+
+State - -> 15  [added]
+  kernel
+    expr: expr '%' • expr
+  transitions
+    '(' -> 6
+    '-' -> 5
+    NUM -> 4
+    expr -> 21
+
+State 14 -> 17  [changed]  matched by path
+  kernel
+    + expr: expr • '%' expr
+  transitions
+    + '%'  -> 15
+  reductions
+    ~ expr: expr '+' expr  lookahead +'%'
+  resolutions
+    + '%'  expr: expr '+' expr -> shift (precedence)
+
+State 15 -> 18  [changed]  matched by path
+  kernel
+    + expr: expr • '%' expr
+  transitions
+    + '%'  -> 15
+  reductions
+    ~ expr: expr '-' expr  lookahead +'%'
+  resolutions
+    + '%'  expr: expr '-' expr -> shift (precedence)
+
+State 16 -> 19  [changed]  matched by path
+  kernel
+    + expr: expr • '%' expr
+  transitions
+    + '%'  -> 15
+  reductions
+    ~ expr: expr '*' expr  lookahead +'%'  selected +'%'
+  resolutions
+    + '%'  expr: expr '*' expr -> reduce (%left)
+
+State 17 -> 20  [changed]  matched by path
+  kernel
+    + expr: expr • '%' expr
+  transitions
+    + '%'  -> 15
+  reductions
+    ~ expr: expr '/' expr  lookahead +'%'  selected +'%'
+  resolutions
+    + '%'  expr: expr '/' expr -> reduce (%left)
+
+State - -> 21  [added]
+  kernel
+    expr: expr '%' expr •
+    expr: expr • '%' expr
+    expr: expr • '*' expr
+    expr: expr • '+' expr
+    expr: expr • '-' expr
+    expr: expr • '/' expr
+  transitions
+    '%' -> 15
+    '*' -> 13
+    '+' -> 11
+    '-' -> 12
+    '/' -> 14

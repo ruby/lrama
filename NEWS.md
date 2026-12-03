@@ -1,5 +1,13 @@
 # NEWS for Lrama
 
+## Unreleased
+
+### Compare parser automata with `lrama diff`
+
+`lrama diff old.y new.y` reports changes to states, transitions, reductions
+and conflicts. It can compare LALR and IELR for the same grammar, or compare
+a grammar against a JSON snapshot saved with `--graph-snapshot=FILE`.
+
 ## Lrama 0.8.0 (2026-03-01)
 
 ### Support parser generation without %union directive (Bison compatibility)
