@@ -20,3 +20,7 @@ require_relative "lrama/states"
 require_relative "lrama/tracer"
 require_relative "lrama/version"
 require_relative "lrama/warnings"
+
+module Lrama
+  autoload :Automaton, File.expand_path("lrama/automaton", File.dirname(__FILE__))
+end

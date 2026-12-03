@@ -1,0 +1,40 @@
+# Generated from lib/lrama/automaton/snapshot.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+    module Snapshot
+      FORMAT: ::String
+
+      VERSION: ::Integer
+
+      # @rbs (Graph graph) -> String
+      def self.dump: (Graph graph) -> String
+
+      # @rbs (Struct[untyped] record) -> Hash[Symbol, untyped]
+      def self.to_h: (Struct[untyped] record) -> Hash[Symbol, untyped]
+
+      # @rbs (String text) -> Graph
+      def self.load: (String text) -> Graph
+
+      # @rbs (Hash[String, untyped] data) -> Node
+      def self.node: (Hash[String, untyped] data) -> Node
+
+      # @rbs (Array[Node] states) -> void
+      def self.validate_state_ids: (Array[Node] states) -> void
+
+      # @rbs (Hash[String, untyped] data, String key, *Class types) -> untyped
+      def self.field: (Hash[String, untyped] data, String key, *Class types) -> untyped
+
+      # @rbs [T] (Hash[String, untyped] data, String key) { (Hash[String, untyped]) -> T } -> Array[T]
+      def self.records: [T] (Hash[String, untyped] data, String key) { (Hash[String, untyped]) -> T } -> Array[T]
+
+      # @rbs (Hash[String, untyped] data, String key) -> Array[String]
+      #    | (Hash[String, untyped] data, String key, nullable: bool) -> Array[String]?
+      def self.strings: (Hash[String, untyped] data, String key) -> Array[String]
+                      | (Hash[String, untyped] data, String key, nullable: bool) -> Array[String]?
+
+      # @rbs (Hash[String, untyped] data, String key, Array[String] allowed) -> Symbol
+      def self.enum: (Hash[String, untyped] data, String key, Array[String] allowed) -> Symbol
+    end
+  end
+end

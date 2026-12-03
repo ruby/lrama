@@ -16,7 +16,7 @@ module Lrama
 
     private
 
-    # @rbs (String text, String path) -> Grammar
-    def parse: (String text, String path) -> Grammar
+    # @rbs (String text, String path, Hash[String, String?] defines) -> Grammar
+    def parse: (String text, String path, Hash[String, String?] defines) -> Grammar
   end
 end

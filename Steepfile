@@ -5,9 +5,11 @@
 target :lib do
   repo_path '.gem_rbs_collection/'
   signature "sig"
+  library "json"
 
   check "lib/lrama/counterexamples"
   check "lib/lrama/grammar"
+  check "lib/lrama/automaton"
   check "lib/lrama/lexer"
   check "lib/lrama/reporter"
   check "lib/lrama/state"

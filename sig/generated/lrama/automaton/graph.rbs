@@ -1,0 +1,126 @@
+# Generated from lib/lrama/automaton/graph.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+    class Graph < Struct[Meta | Array[SymbolInfo] | Array[String] | Array[Node]]
+      attr_accessor meta(): Meta
+
+      attr_accessor symbols(): Array[SymbolInfo]
+
+      attr_accessor rules(): Array[String]
+
+      attr_accessor states(): Array[Node]
+
+      def self.new: (?meta: Meta, ?symbols: Array[SymbolInfo], ?rules: Array[String], ?states: Array[Node]) -> instance
+                  | ({ ?meta: Meta, ?symbols: Array[SymbolInfo], ?rules: Array[String], ?states: Array[Node] }) -> instance
+    end
+
+    class Graph
+      # @rbs () -> Hash[Integer, Node]
+      def states_by_id: () -> Hash[Integer, Node]
+
+      # @rbs () -> Graph
+      def sort!: () -> Graph
+    end
+
+    class Meta < Struct[String | Symbol | Hash[String, String?]]
+      attr_accessor lrama_version(): String
+
+      attr_accessor grammar_file(): String
+
+      attr_accessor lr_type(): Symbol
+
+      attr_accessor defines(): Hash[String, String?]
+
+      def self.new: (?lrama_version: String, ?grammar_file: String, ?lr_type: Symbol, ?defines: Hash[String, String?]) -> instance
+                  | ({ ?lrama_version: String, ?grammar_file: String, ?lr_type: Symbol, ?defines: Hash[String, String?] }) -> instance
+    end
+
+    class SymbolInfo < Struct[String | Symbol]
+      attr_accessor name(): String
+
+      attr_accessor kind(): Symbol
+
+      attr_accessor display_name(): String
+
+      def self.new: (?name: String, ?kind: Symbol, ?display_name: String) -> instance
+                  | ({ ?name: String, ?kind: Symbol, ?display_name: String }) -> instance
+    end
+
+    class Node < Struct[Integer | String | Array[String] | Array[Transition] | Array[Reduction] | String? | Array[Conflict] | Array[Resolution] | Integer?]
+      attr_accessor id(): Integer
+
+      attr_accessor accessing_symbol(): String
+
+      attr_accessor kernel(): Array[String]
+
+      attr_accessor transitions(): Array[Transition]
+
+      attr_accessor reductions(): Array[Reduction]
+
+      attr_accessor default_reduction(): String?
+
+      attr_accessor conflicts(): Array[Conflict]
+
+      attr_accessor resolutions(): Array[Resolution]
+
+      attr_accessor split_from(): Integer?
+
+      def self.new: (?id: Integer, ?accessing_symbol: String, ?kernel: Array[String], ?transitions: Array[Transition], ?reductions: Array[Reduction], ?default_reduction: String?, ?conflicts: Array[Conflict], ?resolutions: Array[Resolution], ?split_from: Integer?) -> instance
+                  | ({ ?id: Integer, ?accessing_symbol: String, ?kernel: Array[String], ?transitions: Array[Transition], ?reductions: Array[Reduction], ?default_reduction: String?, ?conflicts: Array[Conflict], ?resolutions: Array[Resolution], ?split_from: Integer? }) -> instance
+    end
+
+    class Node
+      # @rbs () -> void
+      def sort!: () -> void
+    end
+
+    class Transition < Struct[String | Symbol | Integer | bool]
+      attr_accessor symbol(): String
+
+      attr_accessor kind(): Symbol
+
+      attr_accessor to(): Integer
+
+      attr_accessor selected(): bool
+
+      def self.new: (?symbol: String, ?kind: Symbol, ?to: Integer, ?selected: bool) -> instance
+                  | ({ ?symbol: String, ?kind: Symbol, ?to: Integer, ?selected: bool }) -> instance
+    end
+
+    class Reduction < Struct[String | Array[String]?]
+      attr_accessor rule(): String
+
+      attr_accessor lookahead(): Array[String]?
+
+      attr_accessor selected(): Array[String]?
+
+      def self.new: (?rule: String, ?lookahead: Array[String]?, ?selected: Array[String]?) -> instance
+                  | ({ ?rule: String, ?lookahead: Array[String]?, ?selected: Array[String]? }) -> instance
+    end
+
+    class Conflict < Struct[Symbol | Array[String]]
+      attr_accessor type(): Symbol
+
+      attr_accessor symbols(): Array[String]
+
+      attr_accessor rules(): Array[String]
+
+      def self.new: (?type: Symbol, ?symbols: Array[String], ?rules: Array[String]) -> instance
+                  | ({ ?type: Symbol, ?symbols: Array[String], ?rules: Array[String] }) -> instance
+    end
+
+    class Resolution < Struct[String | Symbol | bool]
+      attr_accessor symbol(): String
+
+      attr_accessor rule(): String
+
+      attr_accessor which(): Symbol
+
+      attr_accessor by_precedence(): bool
+
+      def self.new: (?symbol: String, ?rule: String, ?which: Symbol, ?by_precedence: bool) -> instance
+                  | ({ ?symbol: String, ?rule: String, ?which: Symbol, ?by_precedence: bool }) -> instance
+    end
+  end
+end

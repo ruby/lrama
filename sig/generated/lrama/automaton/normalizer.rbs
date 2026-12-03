@@ -1,0 +1,19 @@
+# Generated from lib/lrama/automaton/normalizer.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+    class Normalizer
+      # @rbs (Grammar grammar) -> void
+      def initialize: (Grammar grammar) -> void
+
+      # @rbs (Grammar::Symbol symbol) -> String
+      def symbol_key: (Grammar::Symbol symbol) -> String
+
+      # @rbs (Grammar::Rule rule) -> String
+      def rule_key: (Grammar::Rule rule) -> String
+
+      # @rbs (State::Item item) -> String
+      def item_key: (State::Item item) -> String
+    end
+  end
+end

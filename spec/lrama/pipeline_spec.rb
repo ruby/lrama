@@ -13,4 +13,13 @@ RSpec.describe "Lrama::Pipeline" do
       expect(File.read(report).scan(/^State (\d+)$/).flatten.map(&:to_i)).to eq(states.states.map(&:id))
     end
   end
+
+  it "keeps grammar directives local to each input" do
+    defines = {}.freeze
+    pipeline = Lrama::Pipeline.new(define: defines)
+    ielr = pipeline.build_grammar("%define lr.type ielr\n%%\nstart: %empty;", "ielr.y")
+    lalr = pipeline.build_grammar("%%\nstart: %empty;", "lalr.y")
+    expect(ielr).to be_ielr_defined
+    expect(lalr).not_to be_ielr_defined
+  end
 end
