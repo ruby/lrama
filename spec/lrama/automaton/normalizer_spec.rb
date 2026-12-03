@@ -14,8 +14,17 @@ RSpec.describe "Automaton::Normalizer" do
       normalizer = Lrama::Automaton::Normalizer.new(grammar)
       grammar.rules.map { |rule| normalizer.rule_key(rule) }
     end
-    expect(keys.first).to include("$@{stmt: A}: ε", "$@{stmt: A $@{stmt: A} B}: ε", "@{stmt: B}: ε")
+    expect(keys.first).to include("$@{stmt: A}: ε", "$@{stmt: A $@ B}: ε", "@{stmt: B}: ε")
     expect(keys.first - keys.last).to be_empty
+  end
+
+  it "refers to earlier midrule actions by their markers in a long production" do
+    rhs = "'x' {} " * 12 + "'y'"
+    grammar = Lrama::Pipeline.new.build_grammar("%%\nstmt: #{rhs};", "midrules.y")
+    normalizer = Lrama::Automaton::Normalizer.new(grammar)
+    actions = grammar.rules.select { |rule| rule.lhs.midrule? }
+    expect(actions.size).to eq(12)
+    expect(normalizer.symbol_key(actions.last.lhs)).to eq("$@{stmt: #{"'x' $@ " * 11}'x'}")
   end
 
   it "distinguishes duplicate rules and their dotted items" do

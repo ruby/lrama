@@ -12,12 +12,11 @@ module Lrama
         symbols = Hash.new(0) #: Hash[String, Integer]
         rules = Hash.new(0) #: Hash[String, Integer]
 
-        # Earlier midrule actions in the same production already have a normalized name.
         grammar.rules.sort_by(&:id).each do |rule|
           if rule.lhs.midrule?
             parent = rule.original_rule
-            prefix = parent.rhs.take(rule.position_in_original_rule_rhs).map { |sym| symbol_key(sym) }
-            marker = rule.lhs.name.start_with?("$@") ? "$@" : "@"
+            prefix = parent.rhs.take(rule.position_in_original_rule_rhs).map { |sym| prefix_name(sym) }
+            marker = prefix_name(rule.lhs)
             key = "#{marker}{#{["#{symbol_key(parent.lhs)}:", *prefix].join(' ')}}"
             symbols[key] += 1
             @midrule_keys[rule.lhs.number] = symbols[key] == 1 ? key : "#{key}##{symbols[key]}"
@@ -49,6 +48,14 @@ module Lrama
           item.rhs.map { |sym| symbol_key(sym) }.insert(item.position, "•").join(" ")
         end
         "#{symbol_key(item.lhs)}: #{dotted}#{@duplicate_suffixes[item.rule_id]}"
+      end
+
+      private
+
+      # The position of a midrule marker in the prefix identifies the earlier action.
+      # @rbs (Grammar::Symbol symbol) -> String
+      def prefix_name(symbol)
+        symbol.midrule? ? symbol.name.delete("0-9") : symbol.name
       end
     end
   end

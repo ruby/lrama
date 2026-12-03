@@ -14,6 +14,12 @@ module Lrama
 
       # @rbs (State::Item item) -> String
       def item_key: (State::Item item) -> String
+
+      private
+
+      # The position of a midrule marker in the prefix identifies the earlier action.
+      # @rbs (Grammar::Symbol symbol) -> String
+      def prefix_name: (Grammar::Symbol symbol) -> String
     end
   end
 end
