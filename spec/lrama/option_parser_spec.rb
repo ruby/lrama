@@ -42,6 +42,9 @@ RSpec.describe Lrama::OptionParser do
           Lrama is LALR (1) parser generator written by Ruby.
 
           Usage: lrama [options] FILE
+                 lrama diff [options] OLD NEW
+
+          Use ./diff to read a grammar file named diff.
 
           STDIN mode:
           lrama [options] - FILE               read grammar from STDIN
