@@ -1,0 +1,22 @@
+# Generated from lib/lrama/pipeline.rb with RBS::Inline
+
+module Lrama
+  # Builds the grammar and automaton shared by command-line tools.
+  class Pipeline
+    STDLIB_FILE_PATH: String
+
+    # @rbs (?debug: bool, ?locations: bool, ?define: Hash[String, String?], ?tracer: Tracer) -> void
+    def initialize: (?debug: bool, ?locations: bool, ?define: Hash[String, String?], ?tracer: Tracer) -> void
+
+    # @rbs (String text, String path) -> Grammar
+    def build_grammar: (String text, String path) -> Grammar
+
+    # @rbs (Grammar grammar, ?ielr: bool) -> States
+    def compute_states: (Grammar grammar, ?ielr: bool) -> States
+
+    private
+
+    # @rbs (String text, String path) -> Grammar
+    def parse: (String text, String path) -> Grammar
+  end
+end
