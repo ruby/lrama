@@ -29,14 +29,14 @@ RSpec.describe Lrama::Command do
       allow(STDIN).to receive(:read).and_return("%expect 1\n%%\nstart: %empty;\n")
       command = described_class.new(o_option + ["--graph-snapshot=#{path}", "-", "expect.y"])
       expect { command.run }.to raise_error(SystemExit)
-      expect(Lrama::Automaton::Snapshot.load(File.read(path)).meta.grammar_file).to eq("expect.y")
+      expect(Lrama::Automaton::Snapshot.load(File.read(path, encoding: "UTF-8")).meta.grammar_file).to eq("expect.y")
     end
 
     it "defaults the snapshot path to the grammar's directory and stem" do
       path = File.join(Dir.tmpdir, "input.y")
       FileUtils.cp(sample_path("calc.y"), path)
       described_class.new(o_option + ["--graph-snapshot", path]).run
-      graph = Lrama::Automaton::Snapshot.load(File.read(File.join(Dir.tmpdir, "input.graph.json")))
+      graph = Lrama::Automaton::Snapshot.load(File.read(File.join(Dir.tmpdir, "input.graph.json"), encoding: "UTF-8"))
       expect(graph.states.size).to eq(18)
     end
 
