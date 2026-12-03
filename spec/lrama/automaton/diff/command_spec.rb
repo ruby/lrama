@@ -68,7 +68,7 @@ RSpec.describe "lrama diff" do
   it "emits versioned JSON and limits DOT output to the requested neighborhood" do
     out, err, status = run_diff("-f", "json", calc, modified)
     expect([err, status]).to eq(["", 0])
-    expect(JSON.parse(out)).to include("format" => "lrama-graph-diff", "format_version" => 1)
+    expect(JSON.parse(out.force_encoding(Encoding::UTF_8))).to include("format" => "lrama-graph-diff", "format_version" => 1)
     expect(run_diff("--format=dot", "--context=0", calc, calc)).to match([include("digraph diff"), "", 0])
     expect(run_diff("--format=dot", "--context=-1", calc, calc).first).to include("n0 -> n1")
     expect(run_diff("--context=-2", calc, calc)).to match(["", /lrama diff:/, 2])
