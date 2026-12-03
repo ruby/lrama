@@ -16,7 +16,28 @@ RSpec.describe "Automaton::GraphBuilder" do
     expect(graph.symbols.find { |s| s.name == "YYEOF" }.display_name).to eq('"end of file"')
   end
 
-  it "preserves kernel sizes and omits lookaheads only for unconditional reductions" do
+  it "lists the earlier rule first in a reduce/reduce conflict" do
+    priorities = ["a: 'x'", "b: ε"]
+    { "a: 'x'; b: %empty;" => priorities, "b: %empty; a: 'x';" => priorities.reverse }.each do |rules, expected|
+      graph = build_graph("order.y", text: "%%\ns: a | 'x' b; #{rules}")
+      conflicts = graph.states.flat_map(&:conflicts)
+      expect(conflicts.size).to eq(1)
+      expect(conflicts.first).to have_attributes(type: :reduce_reduce, symbols: ["YYEOF"], rules: expected)
+    end
+  end
+
+  it "retains the accept rule alongside an EOF reduction in LALR and IELR" do
+    [false, true].each do |ielr|
+      graph = build_graph("accept.y", text: "%%\nstart: start YYEOF | 'a';", ielr: ielr)
+      state = graph.states.find { |node| node.reductions.size == 2 }
+      expect(state.reductions.map(&:to_h)).to eq([
+        { rule: "$accept: start YYEOF", lookahead: nil, selected: nil },
+        { rule: "start: start YYEOF", lookahead: ["YYEOF"], selected: ["YYEOF"] },
+      ])
+    end
+  end
+
+  it "preserves kernel sizes and conditional lookaheads in split IELR states" do
     path = fixture_path("ielr/multiple_predecessor_lookaheads.y")
     pipeline = Lrama::Pipeline.new
     grammar = pipeline.build_grammar(File.read(path), path)

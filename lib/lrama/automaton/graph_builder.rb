@@ -57,7 +57,7 @@ module Lrama
 
       # @rbs (State::Action::Reduce action, bool unconditional) -> Reduction
       def reduction(action, unconditional)
-        unless unconditional
+        unless unconditional || action.rule.initial_rule?
           tokens = action.look_ahead || raise("Missing lookahead for rule #{action.rule.id}")
           lookahead = tokens.map { |sym| @keys.symbol_key(sym) }
           selected = action.selected_look_ahead.compact.map { |sym| @keys.symbol_key(sym) }
@@ -70,7 +70,7 @@ module Lrama
         rules = if conflict.is_a?(State::ShiftReduceConflict)
           [@keys.rule_key(conflict.reduce.rule)]
         else
-          [@keys.rule_key(conflict.reduce1.rule), @keys.rule_key(conflict.reduce2.rule)]
+          [conflict.reduce1.rule, conflict.reduce2.rule].sort_by(&:id).map { |rule| @keys.rule_key(rule) }
         end
         Conflict.new(type: conflict.type, symbols: conflict.symbols.map { |sym| @keys.symbol_key(sym) }, rules: rules)
       end
