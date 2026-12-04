@@ -66,7 +66,7 @@ module Lrama
     def write_graph_snapshot(grammar, states)
       graph = Automaton::GraphBuilder.build(states, grammar, lr_type: grammar.ielr_defined? ? :ielr : :lalr,
                                             grammar_file: @options.grammar_file, defines: @options.define)
-      File.write(@options.graph_snapshot_file, Automaton::Snapshot.dump(graph))
+      File.binwrite(@options.graph_snapshot_file, Automaton::Snapshot.dump(graph))
     end
 
     def render_reports(states)

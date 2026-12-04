@@ -15,6 +15,9 @@ module Lrama
 
         private
 
+        # @rbs (String report) -> void
+        def write_report: (String report) -> void
+
         # @rbs (String path, String side, Hash[String, String?] side_defines, String? lr_type) -> Graph
         def load_graph: (String path, String side, Hash[String, String?] side_defines, String? lr_type) -> Graph
 
