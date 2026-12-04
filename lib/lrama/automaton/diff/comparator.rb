@@ -65,8 +65,8 @@ module Lrama
             changes[:default_reduction] = { old: old_node.default_reduction, new: new_node.default_reduction }
           end
           if old_node.conflicts != new_node.conflicts
-            old_conflicts = conflict_entries(old_node.conflicts)
-            new_conflicts = conflict_entries(new_node.conflicts)
+            old_conflicts = old_node.conflict_entries
+            new_conflicts = new_node.conflict_entries
             changes[:conflicts] = difference(old_conflicts, new_conflicts) unless old_conflicts == new_conflicts
           end
           if old_node.resolutions != new_node.resolutions
@@ -135,13 +135,6 @@ module Lrama
               entry
             end
           end.compact
-        end
-
-        # @rbs (Array[Conflict] conflicts) -> Array[change]
-        def conflict_entries(conflicts)
-          conflicts.flat_map do |conflict|
-            conflict.symbols.map { |symbol| { type: conflict.type, symbol: symbol, rules: conflict.rules } }
-          end.uniq.sort_by { |c| [c[:type], c[:symbol], c[:rules]] }
         end
 
         # @rbs (Graph graph) -> counts

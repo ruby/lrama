@@ -144,24 +144,31 @@ module Lrama
         # @rbs () -> void
         def match_similar
           by_item = Hash.new { |hash, key| hash[key] = [] } #: Hash[String, Array[Integer]]
-          @new.each_value do |node|
-            node.kernel.each { |item| by_item[item] << node.id }
+          if @similarity.zero?
+            return warn_candidate_limit if @old.size * @new.size > CANDIDATE_LIMIT
+            all_ids = @new.keys
+          else
+            @new.each_value do |node|
+              node.kernel.each { |item| by_item[item] << node.id }
+            end
           end
           candidates = [] #: Array[candidate]
           count = 0
           @old.each_value do |node|
-            ids = node.kernel.flat_map { |item| by_item.fetch(item, []) }.uniq
+            ids = all_ids || node.kernel.flat_map { |item| by_item.fetch(item, []) }.uniq
             count += ids.size
-            if count > CANDIDATE_LIMIT
-              warn "lrama diff: skipping similarity matching (candidate limit #{CANDIDATE_LIMIT} exceeded)"
-              return
-            end
+            return warn_candidate_limit if count > CANDIDATE_LIMIT
             ids.each do |new_id|
               score = jaccard(node.kernel, @new.fetch(new_id).kernel)
               candidates << [-score, node.id, new_id] if score >= @similarity
             end
           end
           pair_candidates(candidates, :similar)
+        end
+
+        # @rbs () -> void
+        def warn_candidate_limit
+          warn "lrama diff: skipping similarity matching (candidate limit #{CANDIDATE_LIMIT} exceeded)"
         end
 
         # @rbs (Array[candidate] candidates, Symbol kind) -> void

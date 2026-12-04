@@ -27,6 +27,16 @@ RSpec.describe "Automaton::Normalizer" do
     expect(normalizer.symbol_key(actions.last.lhs)).to eq("$@{stmt: #{"'x' $@ " * 11}'x'}")
   end
 
+  it "keeps midrule keys with their alternatives when a shared prefix is reordered" do
+    alternatives = ["'a' {} 'b'", "'a' {} tail"]
+    keys = [alternatives, alternatives.reverse].map do |order|
+      grammar = Lrama::Pipeline.new.build_grammar("%%\ns: #{order.join(" | ")}; tail: 'c' | 'd';", "midrules.y")
+      normalizer = Lrama::Automaton::Normalizer.new(grammar)
+      grammar.rules.map { |rule| normalizer.rule_key(rule) }
+    end
+    expect(keys.first).to match_array(keys.last)
+  end
+
   it "distinguishes duplicate rules and their dotted items" do
     grammar = grammar_for("ielr/duplicate_rules.y")
     normalizer = Lrama::Automaton::Normalizer.new(grammar)

@@ -55,6 +55,13 @@ module Lrama
     )
 
     class Node
+      # @rbs () -> Array[Hash[Symbol, untyped]]
+      def conflict_entries
+        conflicts.flat_map do |conflict|
+          conflict.symbols.map { |symbol| { type: conflict.type, symbol: symbol, rules: conflict.rules } }
+        end.uniq.sort_by { |entry| [entry[:type], entry[:symbol], entry[:rules]] }
+      end
+
       # @rbs () -> void
       def sort!
         kernel.sort!

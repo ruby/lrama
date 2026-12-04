@@ -9,19 +9,10 @@ module Lrama
         @midrule_keys = {} #: Hash[Integer, String]
         @rule_keys = {} #: Hash[Integer, String]
         @duplicate_suffixes = {} #: Hash[Integer, String]
-        symbols = Hash.new(0) #: Hash[String, Integer]
         rules = Hash.new(0) #: Hash[String, Integer]
 
+        index_midrule_keys(grammar.rules)
         grammar.rules.sort_by(&:id).each do |rule|
-          if rule.lhs.midrule?
-            parent = rule.original_rule
-            prefix = parent.rhs.take(rule.position_in_original_rule_rhs).map { |sym| prefix_name(sym) }
-            marker = prefix_name(rule.lhs)
-            key = "#{marker}{#{["#{symbol_key(parent.lhs)}:", *prefix].join(' ')}}"
-            symbols[key] += 1
-            @midrule_keys[rule.lhs.number] = symbols[key] == 1 ? key : "#{key}##{symbols[key]}"
-          end
-
           rhs = rule.empty_rule? ? "ε" : rule.rhs.map { |sym| symbol_key(sym) }.join(" ")
           base = "#{symbol_key(rule.lhs)}: #{rhs}"
           rules[base] += 1
@@ -52,9 +43,30 @@ module Lrama
 
       private
 
-      # The position of a midrule marker in the prefix identifies the earlier action.
+      # @rbs (Array[Grammar::Rule] rules) -> void
+      def index_midrule_keys(rules)
+        midrules = rules.select { |rule| rule.lhs.midrule? }
+        by_prefix = midrules.group_by do |rule|
+          parent = rule.original_rule
+          prefix = parent.rhs.take(rule.position_in_original_rule_rhs).map { |sym| unnumbered_name(sym) }
+          "#{unnumbered_name(rule.lhs)}{#{["#{parent.lhs.name}:", *prefix].join(' ')}}"
+        end
+        by_prefix.each do |key, group|
+          if group.size > 1
+            group.sort_by! do |rule|
+              suffix = rule.original_rule.rhs.drop(rule.position_in_original_rule_rhs + 1)
+              [suffix.map { |sym| unnumbered_name(sym) }, rule.id]
+            end
+          end
+          group.each_with_index do |rule, i|
+            @midrule_keys[rule.lhs.number] = i.zero? ? key : "#{key}##{i + 1}"
+          end
+        end
+      end
+
+      # The marker's position in the parent production identifies the action.
       # @rbs (Grammar::Symbol symbol) -> String
-      def prefix_name(symbol)
+      def unnumbered_name(symbol)
         symbol.midrule? ? symbol.name.delete("0-9") : symbol.name
       end
     end

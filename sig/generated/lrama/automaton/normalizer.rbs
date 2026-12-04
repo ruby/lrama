@@ -17,9 +17,12 @@ module Lrama
 
       private
 
-      # The position of a midrule marker in the prefix identifies the earlier action.
+      # @rbs (Array[Grammar::Rule] rules) -> void
+      def index_midrule_keys: (Array[Grammar::Rule] rules) -> void
+
+      # The marker's position in the parent production identifies the action.
       # @rbs (Grammar::Symbol symbol) -> String
-      def prefix_name: (Grammar::Symbol symbol) -> String
+      def unnumbered_name: (Grammar::Symbol symbol) -> String
     end
   end
 end

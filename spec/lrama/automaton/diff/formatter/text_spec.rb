@@ -22,4 +22,15 @@ RSpec.describe Lrama::Automaton::Diff::Formatter::Text do
     expect(output).to include("unchanged 18")
     expect(output).not_to match(/^State /)
   end
+
+  it "shows the conflict token and rule under both added and removed states" do
+    old = build_graph("old.y", text: "%%\ns: 'x';")
+    new = build_graph("new.y", text: "%%\ns: 'x' | e; e: e '+' e | 'n';")
+    id = new.states.find { |node| !node.conflicts.empty? }.id
+    [[old, new, "- -> #{id}  [added]", "+"], [new, old, "#{id} -> -  [removed]", "-"]].each do |before, after, heading, mark|
+      output = described_class.new(compare_graphs(before, after), before, after, color: false).render
+      state = output.split(/^State /).find { |section| section.start_with?(heading) }
+      expect(state).to include("  conflicts\n    #{mark} shift_reduce on '+' (e: e '+' e)")
+    end
+  end
 end

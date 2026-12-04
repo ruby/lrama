@@ -21,22 +21,31 @@ module Lrama
           new_graph = load_graph(@options.new_path, "NEW", @options.new_defines, @options.new_lr_type)
           matching = Matcher.new(old_graph, new_graph, stages: @options.stages, similarity: @options.similarity).match
           result = Comparator.new(old_graph, new_graph, matching, lookaheads: @options.lookaheads).compare
-          report = render(result, old_graph, new_graph)
-          output = @options.output
-          output ? File.write(output, report) : $stdout.write(report)
+          write_report(render(result, old_graph, new_graph))
           exit 1 if @options.exit_code && result.differs?
-        rescue InputError, SystemCallError, IOError => e
+        rescue InputError, SystemCallError, IOError, EncodingError, JSON::GeneratorError => e
           warn "lrama diff: #{e.message}"
           exit 2
         end
 
         private
 
+        # @rbs (String report) -> void
+        def write_report(report)
+          output = @options.output
+          io = output ? File.open(output, "w") : $stdout.dup
+          io.binmode unless @options.format == "text"
+          io.write(report)
+        ensure
+          io&.close
+        end
+
         # @rbs (String path, String side, Hash[String, String?] side_defines, String? lr_type) -> Graph
         def load_graph(path, side, side_defines, lr_type)
           text = File.binread(path)
           if path.end_with?(".json") || text.lstrip.start_with?("{")
             warn "lrama diff: #{side}: ignoring --#{side.downcase}-lr-type for snapshot '#{path}'" if lr_type
+            warn "lrama diff: #{side}: ignoring --#{side.downcase}-define for snapshot '#{path}'" unless side_defines.empty?
             return Snapshot.load(text.force_encoding(Encoding::UTF_8))
           end
 

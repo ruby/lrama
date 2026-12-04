@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "open3"
+require "rbconfig"
 require "tmpdir"
 
 RSpec.describe Lrama::Command do
@@ -38,6 +40,17 @@ RSpec.describe Lrama::Command do
       described_class.new(o_option + ["--graph-snapshot", path]).run
       graph = Lrama::Automaton::Snapshot.load(File.read(File.join(Dir.tmpdir, "input.graph.json"), encoding: "UTF-8"))
       expect(graph.states.size).to eq(18)
+    end
+
+    it "writes a UTF-8 snapshot when Ruby transcodes output to US-ASCII" do
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, "calc.json")
+        _, err, status = Open3.capture3(RbConfig.ruby, "-EUS-ASCII:UTF-8", exe_path("lrama"),
+                                        "--graph-snapshot=#{path}", "-o", File::NULL, sample_path("calc.y"))
+        expect([status.exitstatus, err]).to eq([0, ""])
+        snapshot = Lrama::Automaton::Snapshot.load(File.binread(path).force_encoding(Encoding::UTF_8))
+        expect(snapshot.rules).to include("list: ε")
+      end
     end
 
     context "when `--diagram` is specified" do

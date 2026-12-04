@@ -6,6 +6,13 @@ module Lrama
     class GraphBuilder
       # @rbs (States states, Grammar grammar, lr_type: Symbol, grammar_file: String, defines: Hash[String, String?]) -> Graph
       def self.build(states, grammar, lr_type:, grammar_file:, defines:)
+        if [Encoding::BINARY, Encoding::US_ASCII].include?(grammar_file.encoding)
+          grammar_file = grammar_file.dup.force_encoding(Encoding::UTF_8)
+        else
+          grammar_file = grammar_file.encode(Encoding::UTF_8)
+        end
+        raise ArgumentError, "grammar filename is not valid UTF-8" unless grammar_file.valid_encoding?
+
         meta = Meta.new(lrama_version: VERSION, lr_type: lr_type, grammar_file: grammar_file, defines: defines.sort.to_h)
         new(grammar).build(states, meta)
       end

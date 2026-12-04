@@ -67,6 +67,9 @@ module Lrama
         # @rbs () -> void
         def match_similar: () -> void
 
+        # @rbs () -> void
+        def warn_candidate_limit: () -> void
+
         # @rbs (Array[candidate] candidates, Symbol kind) -> void
         def pair_candidates: (Array[candidate] candidates, Symbol kind) -> void
       end
