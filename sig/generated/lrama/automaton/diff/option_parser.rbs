@@ -1,0 +1,45 @@
+# Generated from lib/lrama/automaton/diff/option_parser.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+    module Diff
+      class OptionParser
+        attr_reader old_path: String
+
+        attr_reader new_path: String
+
+        attr_reader defines: Hash[String, String?]
+
+        attr_reader old_defines: Hash[String, String?]
+
+        attr_reader new_defines: Hash[String, String?]
+
+        attr_reader old_lr_type: String?
+
+        attr_reader new_lr_type: String?
+
+        attr_reader stages: Array[Symbol]
+
+        attr_reader similarity: Float
+
+        attr_reader output: String?
+
+        attr_reader format: String
+
+        attr_reader lookaheads: bool
+
+        attr_reader exit_code: bool
+
+        attr_reader color: bool?
+
+        # @rbs (Array[String] argv) -> void
+        def initialize: (Array[String] argv) -> void
+
+        private
+
+        # @rbs (Hash[String, String?] defines, String argument) -> void
+        def add_define: (Hash[String, String?] defines, String argument) -> void
+      end
+    end
+  end
+end

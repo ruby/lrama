@@ -1,0 +1,38 @@
+# Generated from lib/lrama/automaton/diff/comparator.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+    module Diff
+      class Comparator
+        # @rbs (Graph old_graph, Graph new_graph, Matching matching, ?lookaheads: bool) -> void
+        def initialize: (Graph old_graph, Graph new_graph, Matching matching, ?lookaheads: bool) -> void
+
+        # @rbs () -> Result
+        def compare: () -> Result
+
+        private
+
+        # @rbs () -> Array[StateDiff]
+        def compare_states: () -> Array[StateDiff]
+
+        # @rbs (Node old_node, Node new_node) -> change
+        def compare_nodes: (Node old_node, Node new_node) -> change
+
+        # @rbs [T] (Array[T] old, Array[T] current) -> differences[T]
+        def difference: [T] (Array[T] old, Array[T] current) -> differences[T]
+
+        # @rbs (Array[Transition] old, Array[Transition] current) -> Array[change]
+        def compare_transitions: (Array[Transition] old, Array[Transition] current) -> Array[change]
+
+        # @rbs (Array[Reduction] old, Array[Reduction] current) -> Array[change]
+        def compare_reductions: (Array[Reduction] old, Array[Reduction] current) -> Array[change]
+
+        # @rbs (Array[Conflict] conflicts) -> Array[change]
+        def conflict_entries: (Array[Conflict] conflicts) -> Array[change]
+
+        # @rbs (Graph graph) -> counts
+        def conflict_counts: (Graph graph) -> counts
+      end
+    end
+  end
+end

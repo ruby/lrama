@@ -79,6 +79,23 @@ Enter the formula:
 => 9
 ```
 
+### Compare parser automata
+
+`lrama diff OLD NEW` compares the states, transitions, reductions and conflicts of
+two grammars. It matches states across changes in state and rule numbering.
+Each input can also be a JSON snapshot saved by `--graph-snapshot[=FILE]`.
+
+```sh
+lrama diff old.y new.y
+lrama diff --old-lr-type=lalr --new-lr-type=ielr parse.y parse.y
+lrama --graph-snapshot=base.json -o /dev/null parse.y
+lrama diff --exit-code base.json parse.y
+```
+
+With `--exit-code`, the command returns 0 for identical automata, 1 for changes
+and 2 for an error. Run `lrama diff --help` for matching and output options.
+To generate a parser from a grammar named `diff`, use `lrama ./diff`.
+
 ## Documentation
 
 https://ruby.github.io/lrama/ provides a comprehensive guide to Lrama's features and usage.

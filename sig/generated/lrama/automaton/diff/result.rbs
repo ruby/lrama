@@ -1,0 +1,67 @@
+# Generated from lib/lrama/automaton/diff/result.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+    module Diff
+      type differences[T] = { added: Array[T], removed: Array[T] }
+
+      type change = Hash[Symbol, untyped]
+
+      type counts = Hash[Symbol, Integer]
+
+      class StateDiff < Struct[Integer? | Symbol | Symbol? | change]
+        attr_accessor old_id(): Integer?
+
+        attr_accessor new_id(): Integer?
+
+        attr_accessor status(): Symbol
+
+        attr_accessor match_kind(): Symbol?
+
+        attr_accessor changes(): change
+
+        def self.new: (?old_id: Integer?, ?new_id: Integer?, ?status: Symbol, ?match_kind: Symbol?, ?changes: change) -> instance
+                    | ({ ?old_id: Integer?, ?new_id: Integer?, ?status: Symbol, ?match_kind: Symbol?, ?changes: change }) -> instance
+      end
+
+      class Summary < Struct[Integer | counts]
+        attr_accessor old_states(): Integer
+
+        attr_accessor new_states(): Integer
+
+        attr_accessor by_status(): counts
+
+        attr_accessor by_match_kind(): counts
+
+        attr_accessor old_conflicts(): counts
+
+        attr_accessor new_conflicts(): counts
+
+        def self.new: (?old_states: Integer, ?new_states: Integer, ?by_status: counts, ?by_match_kind: counts, ?old_conflicts: counts, ?new_conflicts: counts) -> instance
+                    | ({ ?old_states: Integer, ?new_states: Integer, ?by_status: counts, ?by_match_kind: counts, ?old_conflicts: counts, ?new_conflicts: counts }) -> instance
+      end
+
+      class Result < Struct[Meta | Summary | differences[String] | Array[StateDiff]]
+        attr_accessor old_meta(): Meta
+
+        attr_accessor new_meta(): Meta
+
+        attr_accessor summary(): Summary
+
+        attr_accessor rules(): differences[String]
+
+        attr_accessor symbols(): differences[String]
+
+        attr_accessor states(): Array[StateDiff]
+
+        def self.new: (?old_meta: Meta, ?new_meta: Meta, ?summary: Summary, ?rules: differences[String], ?symbols: differences[String], ?states: Array[StateDiff]) -> instance
+                    | ({ ?old_meta: Meta, ?new_meta: Meta, ?summary: Summary, ?rules: differences[String], ?symbols: differences[String], ?states: Array[StateDiff] }) -> instance
+      end
+
+      class Result
+        # @rbs () -> bool
+        def differs?: () -> bool
+      end
+    end
+  end
+end

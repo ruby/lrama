@@ -1,0 +1,75 @@
+# Generated from lib/lrama/automaton/diff/matcher.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+    module Diff
+      class Matching < Struct[Hash[Integer, Integer] | Hash[Integer, Symbol] | Array[Integer]]
+        attr_accessor pairs(): Hash[Integer, Integer]
+
+        attr_accessor kinds(): Hash[Integer, Symbol]
+
+        attr_accessor split(): Array[Integer]
+
+        attr_accessor merged(): Array[Integer]
+
+        attr_accessor unmatched_old(): Array[Integer]
+
+        attr_accessor unmatched_new(): Array[Integer]
+
+        def self.new: (?pairs: Hash[Integer, Integer], ?kinds: Hash[Integer, Symbol], ?split: Array[Integer], ?merged: Array[Integer], ?unmatched_old: Array[Integer], ?unmatched_new: Array[Integer]) -> instance
+                    | ({ ?pairs: Hash[Integer, Integer], ?kinds: Hash[Integer, Symbol], ?split: Array[Integer], ?merged: Array[Integer], ?unmatched_old: Array[Integer], ?unmatched_new: Array[Integer] }) -> instance
+      end
+
+      class Matcher
+        STAGES: Array[Symbol]
+
+        CANDIDATE_LIMIT: ::Integer
+
+        type nodes = Hash[Integer, Node]
+
+        type paths = Hash[Integer, Integer]
+
+        type path_ids = Hash[[ Integer, String ], Integer]
+
+        type candidate = [ Float, Integer, Integer ]
+
+        @paths: [ paths, paths ]?
+
+        # @rbs (Graph old_graph, Graph new_graph, ?stages: Array[Symbol], ?similarity: Float) -> void
+        def initialize: (Graph old_graph, Graph new_graph, ?stages: Array[Symbol], ?similarity: Float) -> void
+
+        # @rbs () -> Matching
+        def match: () -> Matching
+
+        private
+
+        # @rbs (Integer old_id, Integer new_id, Symbol kind) -> void
+        def pair: (Integer old_id, Integer new_id, Symbol kind) -> void
+
+        # @rbs () -> void
+        def match_kernels: () -> void
+
+        # @rbs (nodes nodes, path_ids ids) -> paths
+        def access_paths: (nodes nodes, path_ids ids) -> paths
+
+        # @rbs (Array[Node] old_group, Array[Node] new_group, Symbol kind) -> void
+        def match_paths: (Array[Node] old_group, Array[Node] new_group, Symbol kind) -> void
+
+        # @rbs (Array[Node] old_group, Array[Node] new_group) -> void
+        def match_isocores: (Array[Node] old_group, Array[Node] new_group) -> void
+
+        # @rbs (Node node) -> Array[[String, String]]
+        def lookaheads: (Node node) -> Array[[ String, String ]]
+
+        # @rbs [T] (Array[T] left, Array[T] right) -> Float
+        def jaccard: [T] (Array[T] left, Array[T] right) -> Float
+
+        # @rbs () -> void
+        def match_similar: () -> void
+
+        # @rbs (Array[candidate] candidates, Symbol kind) -> void
+        def pair_candidates: (Array[candidate] candidates, Symbol kind) -> void
+      end
+    end
+  end
+end
