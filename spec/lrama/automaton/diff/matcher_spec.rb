@@ -93,6 +93,23 @@ RSpec.describe Lrama::Automaton::Diff::Matcher do
     expect(described_class.new(old, new_graph, similarity: 0.4).match.pairs).to eq(0 => 0)
   end
 
+  it "matches disjoint kernels by state id after higher scores at a zero threshold" do
+    old = kernel_graph([], %w[x], %w[y], %w[z])
+    new_graph = kernel_graph([], %w[a], %w[x], %w[b])
+    new_graph.states.reverse!
+    matching = described_class.new(old, new_graph, stages: [:similar], similarity: 0.0).match
+    expect(matching.pairs).to eq(0 => 0, 1 => 2, 2 => 1, 3 => 3)
+  end
+
+  it "counts disjoint kernels toward the candidate limit at a zero threshold" do
+    stub_const("Lrama::Automaton::Diff::Matcher::CANDIDATE_LIMIT", 1)
+    old = kernel_graph([], %w[x])
+    new_graph = kernel_graph([], %w[a], %w[b])
+    matcher = described_class.new(old, new_graph, stages: [:similar], similarity: 0.0)
+    expect { @matching = matcher.match }.to output(/similarity.*limit/i).to_stderr
+    expect(@matching.pairs).to eq(0 => 0)
+  end
+
   it "skips the entire similarity stage when the number of candidate pairs exceeds its limit" do
     stub_const("Lrama::Automaton::Diff::Matcher::CANDIDATE_LIMIT", 1)
     graph = kernel_graph([], %w[x a], %w[x b])
