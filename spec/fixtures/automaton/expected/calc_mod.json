@@ -1,0 +1,729 @@
+{
+  "format": "lrama-graph-diff",
+  "format_version": 1,
+  "old": {
+    "meta": {
+      "lrama_version": "0.8.0",
+      "grammar_file": "spec/fixtures/automaton/calc_base.y",
+      "lr_type": "lalr",
+      "defines": {}
+    },
+    "states_count": 18
+  },
+  "new": {
+    "meta": {
+      "lrama_version": "0.8.0",
+      "grammar_file": "spec/fixtures/automaton/calc_mod.y",
+      "lr_type": "lalr",
+      "defines": {}
+    },
+    "states_count": 22
+  },
+  "summary": {
+    "old_states": 18,
+    "new_states": 22,
+    "by_status": {
+      "unchanged": 6,
+      "changed": 12,
+      "added": 4
+    },
+    "by_match_kind": {
+      "initial": 1,
+      "kernel": 11,
+      "path": 6
+    },
+    "old_conflicts": {
+      "shift_reduce": 0,
+      "reduce_reduce": 0
+    },
+    "new_conflicts": {
+      "shift_reduce": 0,
+      "reduce_reduce": 0
+    }
+  },
+  "rules": {
+    "added": [
+      "expr: '-' expr",
+      "expr: expr '%' expr"
+    ],
+    "removed": []
+  },
+  "symbols": {
+    "added": [
+      "'%'"
+    ],
+    "removed": []
+  },
+  "states": [
+    {
+      "old_id": 0,
+      "new_id": 0,
+      "status": "unchanged",
+      "match_kind": "initial",
+      "changes": {}
+    },
+    {
+      "old_id": 1,
+      "new_id": 1,
+      "status": "changed",
+      "match_kind": "kernel",
+      "changes": {
+        "transitions": [
+          {
+            "symbol": "'-'",
+            "change": "added",
+            "new_to": 5
+          }
+        ]
+      }
+    },
+    {
+      "old_id": 2,
+      "new_id": 2,
+      "status": "unchanged",
+      "match_kind": "kernel",
+      "changes": {}
+    },
+    {
+      "old_id": 3,
+      "new_id": 3,
+      "status": "unchanged",
+      "match_kind": "kernel",
+      "changes": {}
+    },
+    {
+      "old_id": 4,
+      "new_id": 4,
+      "status": "unchanged",
+      "match_kind": "kernel",
+      "changes": {}
+    },
+    {
+      "old_id": null,
+      "new_id": 5,
+      "status": "added",
+      "match_kind": null,
+      "changes": {},
+      "new_node": {
+        "id": 5,
+        "accessing_symbol": "'-'",
+        "kernel": [
+          "expr: '-' • expr"
+        ],
+        "transitions": [
+          {
+            "symbol": "'('",
+            "kind": "shift",
+            "to": 6,
+            "selected": true
+          },
+          {
+            "symbol": "'-'",
+            "kind": "shift",
+            "to": 5,
+            "selected": true
+          },
+          {
+            "symbol": "NUM",
+            "kind": "shift",
+            "to": 4,
+            "selected": true
+          },
+          {
+            "symbol": "expr",
+            "kind": "goto",
+            "to": 8,
+            "selected": true
+          }
+        ],
+        "reductions": [],
+        "default_reduction": null,
+        "conflicts": [],
+        "resolutions": [],
+        "split_from": null
+      }
+    },
+    {
+      "old_id": 5,
+      "new_id": 6,
+      "status": "changed",
+      "match_kind": "kernel",
+      "changes": {
+        "transitions": [
+          {
+            "symbol": "'-'",
+            "change": "added",
+            "new_to": 5
+          }
+        ]
+      }
+    },
+    {
+      "old_id": 6,
+      "new_id": 7,
+      "status": "changed",
+      "match_kind": "path",
+      "changes": {
+        "kernel": {
+          "added": [
+            "expr: expr • '%' expr"
+          ],
+          "removed": []
+        },
+        "transitions": [
+          {
+            "symbol": "'%'",
+            "change": "added",
+            "new_to": 15
+          }
+        ]
+      }
+    },
+    {
+      "old_id": null,
+      "new_id": 8,
+      "status": "added",
+      "match_kind": null,
+      "changes": {},
+      "new_node": {
+        "id": 8,
+        "accessing_symbol": "expr",
+        "kernel": [
+          "expr: '-' expr •",
+          "expr: expr • '%' expr",
+          "expr: expr • '*' expr",
+          "expr: expr • '+' expr",
+          "expr: expr • '-' expr",
+          "expr: expr • '/' expr"
+        ],
+        "transitions": [
+          {
+            "symbol": "'%'",
+            "kind": "shift",
+            "to": 15,
+            "selected": false
+          },
+          {
+            "symbol": "'*'",
+            "kind": "shift",
+            "to": 13,
+            "selected": false
+          },
+          {
+            "symbol": "'+'",
+            "kind": "shift",
+            "to": 11,
+            "selected": false
+          },
+          {
+            "symbol": "'-'",
+            "kind": "shift",
+            "to": 12,
+            "selected": false
+          },
+          {
+            "symbol": "'/'",
+            "kind": "shift",
+            "to": 14,
+            "selected": false
+          }
+        ],
+        "reductions": [
+          {
+            "rule": "expr: '-' expr",
+            "lookahead": [
+              "'%'",
+              "')'",
+              "'*'",
+              "'+'",
+              "'-'",
+              "'/'",
+              "LF"
+            ],
+            "selected": [
+              "'%'",
+              "')'",
+              "'*'",
+              "'+'",
+              "'-'",
+              "'/'",
+              "LF"
+            ]
+          }
+        ],
+        "default_reduction": "expr: '-' expr",
+        "conflicts": [],
+        "resolutions": [
+          {
+            "symbol": "'%'",
+            "rule": "expr: '-' expr",
+            "which": "reduce",
+            "by_precedence": true
+          },
+          {
+            "symbol": "'*'",
+            "rule": "expr: '-' expr",
+            "which": "reduce",
+            "by_precedence": true
+          },
+          {
+            "symbol": "'+'",
+            "rule": "expr: '-' expr",
+            "which": "reduce",
+            "by_precedence": false
+          },
+          {
+            "symbol": "'-'",
+            "rule": "expr: '-' expr",
+            "which": "reduce",
+            "by_precedence": false
+          },
+          {
+            "symbol": "'/'",
+            "rule": "expr: '-' expr",
+            "which": "reduce",
+            "by_precedence": true
+          }
+        ],
+        "split_from": null
+      }
+    },
+    {
+      "old_id": 7,
+      "new_id": 9,
+      "status": "changed",
+      "match_kind": "path",
+      "changes": {
+        "kernel": {
+          "added": [
+            "expr: expr • '%' expr"
+          ],
+          "removed": []
+        },
+        "transitions": [
+          {
+            "symbol": "'%'",
+            "change": "added",
+            "new_to": 15
+          }
+        ]
+      }
+    },
+    {
+      "old_id": 8,
+      "new_id": 10,
+      "status": "unchanged",
+      "match_kind": "kernel",
+      "changes": {}
+    },
+    {
+      "old_id": 9,
+      "new_id": 11,
+      "status": "changed",
+      "match_kind": "kernel",
+      "changes": {
+        "transitions": [
+          {
+            "symbol": "'-'",
+            "change": "added",
+            "new_to": 5
+          }
+        ]
+      }
+    },
+    {
+      "old_id": 10,
+      "new_id": 12,
+      "status": "changed",
+      "match_kind": "kernel",
+      "changes": {
+        "transitions": [
+          {
+            "symbol": "'-'",
+            "change": "added",
+            "new_to": 5
+          }
+        ]
+      }
+    },
+    {
+      "old_id": 11,
+      "new_id": 13,
+      "status": "changed",
+      "match_kind": "kernel",
+      "changes": {
+        "transitions": [
+          {
+            "symbol": "'-'",
+            "change": "added",
+            "new_to": 5
+          }
+        ]
+      }
+    },
+    {
+      "old_id": 12,
+      "new_id": 14,
+      "status": "changed",
+      "match_kind": "kernel",
+      "changes": {
+        "transitions": [
+          {
+            "symbol": "'-'",
+            "change": "added",
+            "new_to": 5
+          }
+        ]
+      }
+    },
+    {
+      "old_id": null,
+      "new_id": 15,
+      "status": "added",
+      "match_kind": null,
+      "changes": {},
+      "new_node": {
+        "id": 15,
+        "accessing_symbol": "'%'",
+        "kernel": [
+          "expr: expr '%' • expr"
+        ],
+        "transitions": [
+          {
+            "symbol": "'('",
+            "kind": "shift",
+            "to": 6,
+            "selected": true
+          },
+          {
+            "symbol": "'-'",
+            "kind": "shift",
+            "to": 5,
+            "selected": true
+          },
+          {
+            "symbol": "NUM",
+            "kind": "shift",
+            "to": 4,
+            "selected": true
+          },
+          {
+            "symbol": "expr",
+            "kind": "goto",
+            "to": 21,
+            "selected": true
+          }
+        ],
+        "reductions": [],
+        "default_reduction": null,
+        "conflicts": [],
+        "resolutions": [],
+        "split_from": null
+      }
+    },
+    {
+      "old_id": 13,
+      "new_id": 16,
+      "status": "unchanged",
+      "match_kind": "kernel",
+      "changes": {}
+    },
+    {
+      "old_id": 14,
+      "new_id": 17,
+      "status": "changed",
+      "match_kind": "path",
+      "changes": {
+        "kernel": {
+          "added": [
+            "expr: expr • '%' expr"
+          ],
+          "removed": []
+        },
+        "transitions": [
+          {
+            "symbol": "'%'",
+            "change": "added",
+            "new_to": 15
+          }
+        ],
+        "reductions": [
+          {
+            "rule": "expr: expr '+' expr",
+            "lookahead": {
+              "added": [
+                "'%'"
+              ],
+              "removed": []
+            },
+            "change": "changed"
+          }
+        ],
+        "resolutions": {
+          "added": [
+            {
+              "symbol": "'%'",
+              "rule": "expr: expr '+' expr",
+              "which": "shift",
+              "by_precedence": false
+            }
+          ],
+          "removed": []
+        }
+      }
+    },
+    {
+      "old_id": 15,
+      "new_id": 18,
+      "status": "changed",
+      "match_kind": "path",
+      "changes": {
+        "kernel": {
+          "added": [
+            "expr: expr • '%' expr"
+          ],
+          "removed": []
+        },
+        "transitions": [
+          {
+            "symbol": "'%'",
+            "change": "added",
+            "new_to": 15
+          }
+        ],
+        "reductions": [
+          {
+            "rule": "expr: expr '-' expr",
+            "lookahead": {
+              "added": [
+                "'%'"
+              ],
+              "removed": []
+            },
+            "change": "changed"
+          }
+        ],
+        "resolutions": {
+          "added": [
+            {
+              "symbol": "'%'",
+              "rule": "expr: expr '-' expr",
+              "which": "shift",
+              "by_precedence": false
+            }
+          ],
+          "removed": []
+        }
+      }
+    },
+    {
+      "old_id": 16,
+      "new_id": 19,
+      "status": "changed",
+      "match_kind": "path",
+      "changes": {
+        "kernel": {
+          "added": [
+            "expr: expr • '%' expr"
+          ],
+          "removed": []
+        },
+        "transitions": [
+          {
+            "symbol": "'%'",
+            "change": "added",
+            "new_to": 15
+          }
+        ],
+        "reductions": [
+          {
+            "rule": "expr: expr '*' expr",
+            "lookahead": {
+              "added": [
+                "'%'"
+              ],
+              "removed": []
+            },
+            "selected": {
+              "added": [
+                "'%'"
+              ],
+              "removed": []
+            },
+            "change": "changed"
+          }
+        ],
+        "resolutions": {
+          "added": [
+            {
+              "symbol": "'%'",
+              "rule": "expr: expr '*' expr",
+              "which": "reduce",
+              "by_precedence": true
+            }
+          ],
+          "removed": []
+        }
+      }
+    },
+    {
+      "old_id": 17,
+      "new_id": 20,
+      "status": "changed",
+      "match_kind": "path",
+      "changes": {
+        "kernel": {
+          "added": [
+            "expr: expr • '%' expr"
+          ],
+          "removed": []
+        },
+        "transitions": [
+          {
+            "symbol": "'%'",
+            "change": "added",
+            "new_to": 15
+          }
+        ],
+        "reductions": [
+          {
+            "rule": "expr: expr '/' expr",
+            "lookahead": {
+              "added": [
+                "'%'"
+              ],
+              "removed": []
+            },
+            "selected": {
+              "added": [
+                "'%'"
+              ],
+              "removed": []
+            },
+            "change": "changed"
+          }
+        ],
+        "resolutions": {
+          "added": [
+            {
+              "symbol": "'%'",
+              "rule": "expr: expr '/' expr",
+              "which": "reduce",
+              "by_precedence": true
+            }
+          ],
+          "removed": []
+        }
+      }
+    },
+    {
+      "old_id": null,
+      "new_id": 21,
+      "status": "added",
+      "match_kind": null,
+      "changes": {},
+      "new_node": {
+        "id": 21,
+        "accessing_symbol": "expr",
+        "kernel": [
+          "expr: expr '%' expr •",
+          "expr: expr • '%' expr",
+          "expr: expr • '*' expr",
+          "expr: expr • '+' expr",
+          "expr: expr • '-' expr",
+          "expr: expr • '/' expr"
+        ],
+        "transitions": [
+          {
+            "symbol": "'%'",
+            "kind": "shift",
+            "to": 15,
+            "selected": false
+          },
+          {
+            "symbol": "'*'",
+            "kind": "shift",
+            "to": 13,
+            "selected": false
+          },
+          {
+            "symbol": "'+'",
+            "kind": "shift",
+            "to": 11,
+            "selected": false
+          },
+          {
+            "symbol": "'-'",
+            "kind": "shift",
+            "to": 12,
+            "selected": false
+          },
+          {
+            "symbol": "'/'",
+            "kind": "shift",
+            "to": 14,
+            "selected": false
+          }
+        ],
+        "reductions": [
+          {
+            "rule": "expr: expr '%' expr",
+            "lookahead": [
+              "'%'",
+              "')'",
+              "'*'",
+              "'+'",
+              "'-'",
+              "'/'",
+              "LF"
+            ],
+            "selected": [
+              "'%'",
+              "')'",
+              "'*'",
+              "'+'",
+              "'-'",
+              "'/'",
+              "LF"
+            ]
+          }
+        ],
+        "default_reduction": "expr: expr '%' expr",
+        "conflicts": [],
+        "resolutions": [
+          {
+            "symbol": "'%'",
+            "rule": "expr: expr '%' expr",
+            "which": "reduce",
+            "by_precedence": true
+          },
+          {
+            "symbol": "'*'",
+            "rule": "expr: expr '%' expr",
+            "which": "reduce",
+            "by_precedence": true
+          },
+          {
+            "symbol": "'+'",
+            "rule": "expr: expr '%' expr",
+            "which": "reduce",
+            "by_precedence": false
+          },
+          {
+            "symbol": "'-'",
+            "rule": "expr: expr '%' expr",
+            "which": "reduce",
+            "by_precedence": false
+          },
+          {
+            "symbol": "'/'",
+            "rule": "expr: expr '%' expr",
+            "which": "reduce",
+            "by_precedence": true
+          }
+        ],
+        "split_from": null
+      }
+    }
+  ]
+}

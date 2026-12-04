@@ -20,6 +20,8 @@ module Lrama
 
         attr_reader stages: Array[Symbol]
 
+        attr_reader context: Integer
+
         attr_reader similarity: Float
 
         attr_reader output: String?

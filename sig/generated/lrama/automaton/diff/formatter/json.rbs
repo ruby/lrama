@@ -1,0 +1,22 @@
+# Generated from lib/lrama/automaton/diff/formatter/json.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+    module Diff
+      module Formatter
+        class Json
+          # @rbs (Result result, Graph old_graph, Graph new_graph) -> void
+          def initialize: (Result result, Graph old_graph, Graph new_graph) -> void
+
+          # @rbs () -> String
+          def render: () -> String
+
+          private
+
+          # @rbs (StateDiff state) -> Hash[Symbol, untyped]
+          def state_record: (StateDiff state) -> Hash[Symbol, untyped]
+        end
+      end
+    end
+  end
+end

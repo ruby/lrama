@@ -87,6 +87,8 @@ Each input can also be a JSON snapshot saved by `--graph-snapshot[=FILE]`.
 
 ```sh
 lrama diff old.y new.y
+lrama diff --format=json old.y new.y
+lrama diff --format=dot --context=1 old.y new.y | dot -Tsvg -o diff.svg
 lrama diff --old-lr-type=lalr --new-lr-type=ielr parse.y parse.y
 lrama --graph-snapshot=base.json -o /dev/null parse.y
 lrama diff --exit-code base.json parse.y

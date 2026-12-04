@@ -1,0 +1,36 @@
+# Generated from lib/lrama/automaton/diff/formatter/dot.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+    module Diff
+      module Formatter
+        class Dot
+          type edge = [ String, String, String, Symbol ]
+
+          # @rbs (Result result, Graph old_graph, Graph new_graph, context: Integer) -> void
+          def initialize: (Result result, Graph old_graph, Graph new_graph, context: Integer) -> void
+
+          # @rbs () -> String
+          def render: () -> String
+
+          private
+
+          # @rbs (StateDiff state) -> String
+          def node_id: (StateDiff state) -> String
+
+          # @rbs () -> Array[edge]
+          def collect_edges: () -> Array[edge]
+
+          # @rbs (Array[edge] edges) -> Set[String]
+          def visible_nodes: (Array[edge] edges) -> Set[String]
+
+          # @rbs (String text) -> String
+          def escape: (String text) -> String
+
+          # @rbs (Symbol kind) -> String
+          def style: (Symbol kind) -> String
+        end
+      end
+    end
+  end
+end
