@@ -8,6 +8,8 @@ module Lrama
     attr_accessor :locations #: bool
     attr_accessor :header #: bool
     attr_accessor :header_file #: String?
+    attr_accessor :graph_snapshot #: bool
+    attr_accessor :graph_snapshot_file #: String?
     attr_accessor :report_file #: String?
     attr_accessor :outfile #: String
     attr_accessor :error_recovery #: bool
@@ -29,6 +31,8 @@ module Lrama
       @define = {}
       @header = false
       @header_file = nil
+      @graph_snapshot = false
+      @graph_snapshot_file = nil
       @report_file = nil
       @outfile = "y.tab.c"
       @error_recovery = false

@@ -1,0 +1,6 @@
+# Generated from lib/lrama/automaton.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+  end
+end

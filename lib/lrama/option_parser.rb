@@ -48,6 +48,11 @@ module Lrama
         @options.report_file = File.dirname(@options.grammar_file) + "/" + File.basename(@options.grammar_file, ".*") + ".output"
       end
 
+      if @options.graph_snapshot && !@options.graph_snapshot_file
+        path = @options.grammar_file
+        @options.graph_snapshot_file = File.join(File.dirname(path), File.basename(path, ".*") + ".graph.json")
+      end
+
       if !@options.header_file && @options.header
         case
         when @options.outfile
@@ -102,6 +107,10 @@ module Lrama
         o.on_tail '    all                              include all the above reports'
         o.on_tail '    none                             disable all reports'
         o.on('--report-file=FILE', 'also produce details on the automaton output to a file named FILE') {|v| @options.report_file = v }
+        o.on('--graph-snapshot[=FILE]', 'also write the automaton as a JSON snapshot') do |v|
+          @options.graph_snapshot = true
+          @options.graph_snapshot_file = v
+        end
         o.on('-o', '--output=FILE', 'leave output to FILE') {|v| @options.outfile = v }
         o.on('--trace=TRACES', Array, 'also output trace logs at runtime') {|v| @trace = v }
         o.on_tail ''

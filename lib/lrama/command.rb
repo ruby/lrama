@@ -34,6 +34,7 @@ module Lrama
       text = read_input
       grammar = build_grammar(text)
       states = @pipeline.compute_states(grammar)
+      write_graph_snapshot(grammar, states) if @options.graph_snapshot_file
       context = Lrama::Context.new(states)
       render_reports(states) if @options.report_file
       @tracer.trace(grammar)
@@ -60,6 +61,12 @@ module Lrama
       return message unless Exception.to_tty?
 
       message.gsub(/.+/, "\e[1m\\&\e[m")
+    end
+
+    def write_graph_snapshot(grammar, states)
+      graph = Automaton::GraphBuilder.build(states, grammar, lr_type: grammar.ielr_defined? ? :ielr : :lalr,
+                                            grammar_file: @options.grammar_file, defines: @options.define)
+      File.write(@options.graph_snapshot_file, Automaton::Snapshot.dump(graph))
     end
 
     def render_reports(states)

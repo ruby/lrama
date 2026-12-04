@@ -1,0 +1,30 @@
+# Generated from lib/lrama/automaton/graph_builder.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+    class GraphBuilder
+      # @rbs (States states, Grammar grammar, lr_type: Symbol, grammar_file: String, defines: Hash[String, String?]) -> Graph
+      def self.build: (States states, Grammar grammar, lr_type: Symbol, grammar_file: String, defines: Hash[String, String?]) -> Graph
+
+      # @rbs (Grammar grammar) -> void
+      def initialize: (Grammar grammar) -> void
+
+      # @rbs (States states, Meta meta) -> Graph
+      def build: (States states, Meta meta) -> Graph
+
+      private
+
+      # @rbs (State state) -> Node
+      def node: (State state) -> Node
+
+      # @rbs (State::transition action) -> Transition
+      def transition: (State::transition action) -> Transition
+
+      # @rbs (State::Action::Reduce action, bool unconditional) -> Reduction
+      def reduction: (State::Action::Reduce action, bool unconditional) -> Reduction
+
+      # @rbs (State::conflict conflict) -> Conflict
+      def conflict: (State::conflict conflict) -> Conflict
+    end
+  end
+end

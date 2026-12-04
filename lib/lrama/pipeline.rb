@@ -16,9 +16,10 @@ module Lrama
 
     # @rbs (String text, String path) -> Grammar
     def build_grammar(text, path)
-      grammar = parse(text, path)
+      defines = @define.dup
+      grammar = parse(text, path, defines)
       unless grammar.no_stdlib
-        stdlib = parse(File.read(STDLIB_FILE_PATH), STDLIB_FILE_PATH)
+        stdlib = parse(File.read(STDLIB_FILE_PATH), STDLIB_FILE_PATH, defines)
         grammar.prepend_parameterized_rules(stdlib.parameterized_rules)
       end
       grammar.prepare
@@ -36,9 +37,9 @@ module Lrama
 
     private
 
-    # @rbs (String text, String path) -> Grammar
-    def parse(text, path)
-      Parser.new(text, path, @debug, @locations, @define).parse
+    # @rbs (String text, String path, Hash[String, String?] defines) -> Grammar
+    def parse(text, path, defines)
+      Parser.new(text, path, @debug, @locations, defines).parse
     end
   end
 end

@@ -11,6 +11,10 @@ module Lrama
 
     attr_accessor header_file: String?
 
+    attr_accessor graph_snapshot: bool
+
+    attr_accessor graph_snapshot_file: String?
+
     attr_accessor report_file: String?
 
     attr_accessor outfile: String

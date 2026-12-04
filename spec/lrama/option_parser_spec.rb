@@ -58,6 +58,7 @@ RSpec.describe Lrama::OptionParser do
               -d                               also produce a header file
               -r, --report=REPORTS             also produce details on the automaton
                   --report-file=FILE           also produce details on the automaton output to a file named FILE
+                  --graph-snapshot[=FILE]      also write the automaton as a JSON snapshot
               -o, --output=FILE                leave output to FILE
                   --trace=TRACES               also output trace logs at runtime
                   --diagram=[FILE]             generate a diagram of the rules
