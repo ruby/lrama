@@ -1,0 +1,6 @@
+module Lrama
+  class Parser
+    def initialize: (String text, String path, ?bool debug, ?bool locations, ?Hash[String, String?] define) -> void
+    def parse: () -> Grammar
+  end
+end

@@ -1,16 +1,18 @@
 # frozen_string_literal: true
 
 require "stringio"
+require_relative "pipeline"
 
 module Lrama
   class Command
     LRAMA_LIB = File.realpath(File.join(File.dirname(__FILE__)))
-    STDLIB_FILE_PATH = File.join(LRAMA_LIB, 'grammar', 'stdlib.y')
+    STDLIB_FILE_PATH = Pipeline::STDLIB_FILE_PATH
 
     def initialize(argv)
       @logger = Lrama::Logger.new
       @options = OptionParser.parse(argv)
       @tracer = Tracer.new(STDERR, **@options.trace_opts)
+      @pipeline = Pipeline.new(debug: @options.debug, locations: @options.locations, define: @options.define, tracer: @tracer)
       @reporter = Reporter.new(**@options.report_opts)
       @warnings = Warnings.new(@logger, @options.warnings)
     rescue => e
@@ -31,7 +33,8 @@ module Lrama
       @tracer.enable_duration
       text = read_input
       grammar = build_grammar(text)
-      states, context = compute_status(grammar)
+      states = @pipeline.compute_states(grammar)
+      context = Lrama::Context.new(states)
       render_reports(states) if @options.report_file
       @tracer.trace(grammar)
       render_diagram(grammar)
@@ -47,11 +50,7 @@ module Lrama
     end
 
     def build_grammar(text)
-      grammar =
-        Lrama::Parser.new(text, @options.grammar_file, @options.debug, @options.locations, @options.define).parse
-      merge_stdlib(grammar)
-      prepare_grammar(grammar)
-      grammar
+      @pipeline.build_grammar(text, @options.grammar_file)
     rescue => e
       raise e if @options.debug
       abort format_error_message(e.message)
@@ -61,33 +60,6 @@ module Lrama
       return message unless Exception.to_tty?
 
       message.gsub(/.+/, "\e[1m\\&\e[m")
-    end
-
-    def merge_stdlib(grammar)
-      return if grammar.no_stdlib
-
-      stdlib_text = File.read(STDLIB_FILE_PATH)
-      stdlib_grammar = Lrama::Parser.new(
-        stdlib_text,
-        STDLIB_FILE_PATH,
-        @options.debug,
-        @options.locations,
-        @options.define,
-      ).parse
-
-      grammar.prepend_parameterized_rules(stdlib_grammar.parameterized_rules)
-    end
-
-    def prepare_grammar(grammar)
-      grammar.prepare
-      grammar.validate!
-    end
-
-    def compute_status(grammar)
-      states = Lrama::States.new(grammar, @tracer)
-      states.compute
-      states.compute_ielr if grammar.ielr_defined?
-      [states, Lrama::Context.new(states)]
     end
 
     def render_reports(states)
