@@ -49,6 +49,11 @@ module Lrama
                   lines << "  transitions"
                   node.transitions.each { |t| lines << "    #{t.symbol} -> #{t.to}" }
                 end
+                unless node.conflicts.empty?
+                  lines << "  conflicts"
+                  kind = state.new_id ? :added : :removed
+                  lines.concat(set_lines(:conflicts, { kind => node.conflict_entries }))
+                end
               end
             end
             lines.join("\n") + "\n"
@@ -101,8 +106,8 @@ module Lrama
 
           # @rbs (Symbol name, Hash[Symbol, untyped] delta) -> Array[String]
           def set_lines(name, delta)
-            %i[added removed].flat_map do |kind|
-              delta.fetch(kind).map do |item|
+            delta.flat_map do |kind, items|
+              items.map do |item|
                 text = case name
                        when :conflicts
                          "#{item[:type]} on #{item[:symbol]} (#{item[:rules].join(', ')})"

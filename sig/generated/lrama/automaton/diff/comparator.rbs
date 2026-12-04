@@ -27,9 +27,6 @@ module Lrama
         # @rbs (Array[Reduction] old, Array[Reduction] current) -> Array[change]
         def compare_reductions: (Array[Reduction] old, Array[Reduction] current) -> Array[change]
 
-        # @rbs (Array[Conflict] conflicts) -> Array[change]
-        def conflict_entries: (Array[Conflict] conflicts) -> Array[change]
-
         # @rbs (Graph graph) -> counts
         def conflict_counts: (Graph graph) -> counts
       end

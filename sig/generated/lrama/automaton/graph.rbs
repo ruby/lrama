@@ -71,6 +71,9 @@ module Lrama
     end
 
     class Node
+      # @rbs () -> Array[Hash[Symbol, untyped]]
+      def conflict_entries: () -> Array[Hash[Symbol, untyped]]
+
       # @rbs () -> void
       def sort!: () -> void
     end
