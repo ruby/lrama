@@ -1,2 +1,3 @@
 lib/lrama/parser.rb linguist-generated=true
+lib/lrama/error_spec/syntax/parser.rb linguist-generated=true
 sig/generated/** linguist-generated=true

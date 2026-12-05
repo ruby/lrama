@@ -1,0 +1,43 @@
+module Lrama
+  module ErrorSpec
+    module Syntax
+      class Parser
+        type expression = [:empty] | [:any] | [:symbol, String]
+                        | [:seq | :alt, expression, expression]
+                        | [:star | :optional | :longest_star | :reduce | :longest_reduce, expression]
+                        | [:capture, String, expression]
+                        | [:filter, String?, Array[String]]
+
+        def self.parse: (String source, String path) -> Spec
+
+        class Spec
+          attr_reader prologue: String?
+          attr_reader rules: Array[Rule]
+          attr_reader epilogue: String?
+        end
+
+        class Rule
+          attr_reader name: String
+          attr_reader params: String?
+          attr_reader start: String?
+          attr_reader clauses: Array[Clause]
+          attr_reader line: Integer
+        end
+
+        class Clause
+          attr_reader patterns: Array[Pattern]
+          attr_reader action: String
+          attr_reader partial: bool
+          attr_reader line: Integer
+          attr_reader action_line: Integer
+        end
+
+        class Pattern
+          attr_reader expr: expression
+          attr_reader lookahead: Array[[:token | :first, String]]
+          attr_reader line: Integer
+        end
+      end
+    end
+  end
+end

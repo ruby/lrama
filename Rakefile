@@ -3,9 +3,10 @@
 require "bundler/gem_tasks"
 
 namespace "build" do
-  desc "build parser from parser.y"
+  desc "build the grammar and error specification parsers"
   task :parser do
     sh "bundle exec racc parser.y --embedded --frozen -o lib/lrama/parser.rb -t --log-file=parser.output"
+    sh "bundle exec racc lib/lrama/error_spec/syntax/parser.y --embedded --frozen -o lib/lrama/error_spec/syntax/parser.rb"
   end
 end
 
