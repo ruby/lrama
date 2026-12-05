@@ -1,0 +1,39 @@
+# Generated from lib/lrama/error_spec/dfa.rb with RBS::Inline
+
+module Lrama
+  module ErrorSpec
+    # Each state is an ordered set of NFA threads. Its edges also specify
+    # where each thread's capture registers come from after the transition.
+    class Dfa
+      type move = [ Integer, Array[Integer] ]
+
+      type transition = [ Integer, Array[move] ]
+
+      type row = [ Integer, Array[[ Integer, Integer, Integer ]] ]
+
+      attr_reader rows: Array[row]
+
+      attr_reader transitions: Array[transition]
+
+      attr_reader width: Integer
+
+      # @rbs (Automaton graph, Integer entry, Integer count) -> void
+      def initialize: (Automaton graph, Integer entry, Integer count) -> void
+
+      # @rbs (Array[Integer] stack, Integer count) -> [Integer, Array[Array[Integer]]]?
+      def match: (Array[Integer] stack, Integer count) -> [ Integer, Array[Array[Integer]] ]?
+
+      private
+
+      # @rbs (Array[Integer] threads, Integer state) -> Integer
+      def transition: (Array[Integer] threads, Integer state) -> Integer
+
+      # States that satisfy the same guards have identical transitions.
+      # @rbs (Integer count) -> Array[Array[Integer]]
+      def alphabet: (Integer count) -> Array[Array[Integer]]
+
+      # @rbs (Array[Integer] edges) -> row
+      def compress: (Array[Integer] edges) -> row
+    end
+  end
+end

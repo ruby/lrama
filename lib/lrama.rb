@@ -23,4 +23,5 @@ require_relative "lrama/warnings"
 
 module Lrama
   autoload :Automaton, File.expand_path("lrama/automaton", File.dirname(__FILE__))
+  autoload :ErrorSpec, File.expand_path("lrama/error_spec", File.dirname(__FILE__))
 end

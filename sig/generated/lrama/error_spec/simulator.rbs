@@ -1,0 +1,50 @@
+# Generated from lib/lrama/error_spec/simulator.rb with RBS::Inline
+
+module Lrama
+  module ErrorSpec
+    class Simulator
+      type frame = [ Integer, frame? ]
+
+      EMPTY: ::Integer
+
+      class Result < Struct[bool | Array[Integer] | Integer]
+        attr_accessor accepted?(): bool
+
+        attr_accessor stack(): Array[Integer]
+
+        attr_accessor lookahead(): Integer
+
+        attr_accessor position(): Integer
+
+        def self.new: (?bool `accepted?`, ?Array[Integer] stack, ?Integer lookahead, ?Integer position) -> instance
+                    | (?accepted?: bool, ?stack: Array[Integer], ?lookahead: Integer, ?position: Integer) -> instance
+      end
+
+      attr_reader lhs_by_rule: Array[Integer]
+
+      attr_reader rhs_lengths: Array[Integer]
+
+      # @rbs (Context context) -> void
+      def initialize: (Context context) -> void
+
+      # Tokens use internal symbol numbers. Like yyparse, stop at the first EOF.
+      # @rbs (Array[Integer] tokens) -> Result
+      def parse: (Array[Integer] tokens) -> Result
+
+      # @rbs (Integer state, Integer token) -> Integer
+      def action: (Integer state, Integer token) -> Integer
+
+      # @rbs (Integer state, Integer lhs) -> Integer
+      def goto: (Integer state, Integer lhs) -> Integer
+
+      private
+
+      # @rbs (Integer index, Integer key) -> bool
+      def table_entry?: (Integer index, Integer key) -> bool
+
+      # Shared tails preserve the last shift without copying the stack on each token.
+      # @rbs (frame? frame) -> Array[Integer]
+      def states: (frame? frame) -> Array[Integer]
+    end
+  end
+end

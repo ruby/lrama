@@ -1,0 +1,19 @@
+module Lrama
+  class Context
+    attr_reader states: States
+    def initialize: (States states) -> void
+    def yyfinal: () -> Integer
+    def yyntokens: () -> Integer
+    def yylast: () -> Integer
+    def yypact_ninf: () -> Integer
+    def yytable_ninf: () -> Integer
+    def yypact: () -> Array[Integer]
+    def yytable: () -> Array[Integer]
+    def yycheck: () -> Array[Integer]
+    def yydefact: () -> Array[Integer]
+    def yypgoto: () -> Array[Integer]
+    def yydefgoto: () -> Array[Integer]
+    def yyr1: () -> Array[Integer]
+    def yyr2: () -> Array[Integer]
+  end
+end

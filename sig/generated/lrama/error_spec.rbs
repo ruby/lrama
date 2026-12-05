@@ -1,0 +1,11 @@
+# Generated from lib/lrama/error_spec.rb with RBS::Inline
+
+module Lrama
+  module ErrorSpec
+    class Error < StandardError
+    end
+
+    # @rbs (String path, Grammar grammar, GrammarView view) -> Codegen::C
+    def self.compile: (String path, Grammar grammar, GrammarView view) -> Codegen::C
+  end
+end

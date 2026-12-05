@@ -1,0 +1,55 @@
+# Generated from lib/lrama/error_spec/codegen/c.rb with RBS::Inline
+
+module Lrama
+  module ErrorSpec
+    module Codegen
+      class C
+        interface _ParserParameters
+          def parse_param: () -> String
+        end
+
+        # @rbs (Syntax::Parser::Spec spec, Machine machine, GrammarView view, bool locations, String path) -> void
+        def initialize: (Syntax::Parser::Spec spec, Machine machine, GrammarView view, bool locations, String path) -> void
+
+        # @rbs () -> bool
+        def needs_values?: () -> bool
+
+        # @rbs () -> bool
+        def needs_locations?: () -> bool
+
+        # @rbs (_ParserParameters output) -> String
+        def render: (_ParserParameters output) -> String
+
+        # @rbs (Array[Integer] stack, Integer lookahead) -> Array[String]
+        def matches: (Array[Integer] stack, Integer lookahead) -> Array[String]
+
+        private
+
+        # @rbs (Integer line, String message) -> bot
+        def error: (Integer line, String message) -> bot
+
+        # @rbs (String start, Integer line) -> void
+        def check_start: (String start, Integer line) -> void
+
+        # @rbs (Syntax::Parser::Clause clause, Array[Machine::Pattern] patterns, String body, Integer index) -> String
+        def render_clause: (Syntax::Parser::Clause clause, Array[Machine::Pattern] patterns, String body, Integer index) -> String
+
+        # @rbs (Syntax::Parser::Clause clause, Array[Machine::Pattern] patterns) -> String
+        def action: (Syntax::Parser::Clause clause, Array[Machine::Pattern] patterns) -> String
+
+        # @rbs (String name, Array[Machine::Pattern] patterns, Hash[String, String] declarations) -> String
+        def capture_index: (String name, Array[Machine::Pattern] patterns, Hash[String, String] declarations) -> String
+
+        # @rbs (String name, String index, Array[Integer] reduced, Integer count,
+        #       Hash[String, String] declarations, Hash[String, String] locations) -> String
+        def location_reference: (String name, String index, Array[Integer] reduced, Integer count, Hash[String, String] declarations, Hash[String, String] locations) -> String
+
+        # @rbs (Array[Machine::Pattern] patterns, String name, Syntax::Parser::Clause clause) -> String?
+        def inferred_tag: (Array[Machine::Pattern] patterns, String name, Syntax::Parser::Clause clause) -> String?
+
+        # @rbs (String range, String index) -> String
+        def range_location: (String range, String index) -> String
+      end
+    end
+  end
+end

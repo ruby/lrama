@@ -1,0 +1,18 @@
+# Generated from lib/lrama/error_spec/command.rb with RBS::Inline
+
+module Lrama
+  module ErrorSpec
+    class Command
+      # @rbs (Array[String] argv) -> void
+      def initialize: (Array[String] argv) -> void
+
+      # @rbs () -> void
+      def run: () -> void
+
+      private
+
+      # @rbs (String line, GrammarView view) -> Array[Integer]
+      def token_numbers: (String line, GrammarView view) -> Array[Integer]
+    end
+  end
+end
