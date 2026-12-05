@@ -239,6 +239,9 @@ module Lrama
     # @rbs () -> bool
     def ielr_defined?: () -> bool
 
+    # @rbs () -> bool
+    def parse_error_custom?: () -> bool
+
     private
 
     # @rbs (Node::Base node) -> void

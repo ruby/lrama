@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Report syntax errors with `%define parse.error custom`
+
+Define `yyreport_syntax_error` in the grammar epilogue to report a syntax
+error. The generated parser passes the error context followed by any
+`%parse-param` arguments. Use `yypcontext_token`, `yypcontext_location` and
+`yypcontext_expected_tokens` to inspect the error. To send the usual message
+to `yyerror`, return the result of Lrama's `yyreport_syntax_error_verbose`
+with the same arguments.
+
 ### Compare parser automata with `lrama diff`
 
 `lrama diff old.y new.y` reports changes to states, transitions, reductions

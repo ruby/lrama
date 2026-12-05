@@ -881,6 +881,25 @@ typedef struct
   yysymbol_kind_t yytoken;
   YYLTYPE *yylloc;
 } yypcontext_t;
+<%- if output.parse_error_custom? -%>
+
+YY_ATTRIBUTE_UNUSED
+static yysymbol_kind_t
+yypcontext_token (const yypcontext_t *yyctx)
+{
+  return yyctx->yytoken;
+}
+
+YY_ATTRIBUTE_UNUSED
+static YYLTYPE *
+yypcontext_location (const yypcontext_t *yyctx)
+{
+  return yyctx->yylloc;
+}
+
+static int
+yyreport_syntax_error (const yypcontext_t *yyctx<%= output.user_formals %>);
+<%- end -%>
 
 /* Put in YYARG at most YYARGN of the expected tokens given the
    current YYCTX, and return the number of tokens stored in YYARG.  If
@@ -1145,6 +1164,31 @@ yysyntax_error (YYPTRDIFF_T *yymsg_alloc, char **yymsg,
   return 0;
 }
 
+<%- if output.parse_error_custom? -%>
+/* Report the standard verbose diagnostic from a custom reporter.  */
+YY_ATTRIBUTE_UNUSED
+static int
+yyreport_syntax_error_verbose (const yypcontext_t *yyctx<%= output.user_formals %>)
+{
+  char yymsgbuf[128];
+  char *yymsg = yymsgbuf;
+  YYPTRDIFF_T yymsg_alloc = sizeof yymsgbuf;
+  int yystatus = yysyntax_error (&yymsg_alloc, &yymsg, yyctx<%= output.user_args %>);
+  if (yystatus == -1)
+    {
+      yymsg = YY_CAST (char *, YYSTACK_ALLOC (YY_CAST (YYSIZE_T, yymsg_alloc)));
+      if (!yymsg)
+        return YYENOMEM;
+      yystatus = yysyntax_error (&yymsg_alloc, &yymsg, yyctx<%= output.user_args %>);
+    }
+  if (yystatus == 0)
+    yyerror (yyctx->yylloc<%= output.user_args %>, yymsg);
+  if (yymsg != yymsgbuf)
+    YYSTACK_FREE (yymsg);
+  return yystatus;
+}
+
+<%- end -%>
 <%# b4_yydestruct_define %>
 /*-----------------------------------------------.
 | Release the memory associated to this symbol.  |
@@ -1555,11 +1599,13 @@ YYLTYPE yylloc = yyloc_default;
   int yychar_backup;
 <%- end -%>
 
+<%- unless output.parse_error_custom? -%>
   /* Buffer for error messages, and its allocated size.  */
   char yymsgbuf[128];
   char *yymsg = yymsgbuf;
   YYPTRDIFF_T yymsg_alloc = sizeof yymsgbuf;
 
+<%- end -%>
 #define YYPOPSTACK(N)   (yyvsp -= (N), yyssp -= (N), yylsp -= (N))
 
   /* The number of symbols on the RHS of the reduced rule.
@@ -1870,6 +1916,12 @@ yyerrlab:
       {
         yypcontext_t yyctx
           = {yyssp, yytoken, &yylloc};
+<%- if output.parse_error_custom? -%>
+        int yystatus = yyreport_syntax_error (&yyctx<%= output.user_args %>);
+        /* Bison custom reporters return 2 on memory exhaustion.  */
+        if (yystatus == YYENOMEM || yystatus == 2)
+          YYNOMEM;
+<%- else -%>
         char const *yymsgp = YY_("syntax error");
         int yysyntax_error_status;
         yysyntax_error_status = yysyntax_error (&yymsg_alloc, &yymsg, &yyctx<%= output.user_args %>);
@@ -1897,6 +1949,7 @@ yyerrlab:
         yyerror (<%= output.yyerror_args %>, yymsgp);
         if (yysyntax_error_status == YYENOMEM)
           YYNOMEM;
+<%- end -%>
       }
     }
 
@@ -2070,8 +2123,10 @@ yyreturnlab:
   if (yyss != yyssa)
     YYSTACK_FREE (yyss);
 #endif
+<%- unless output.parse_error_custom? -%>
   if (yymsg != yymsgbuf)
     YYSTACK_FREE (yymsg);
+<%- end -%>
   return yyresult;
 }
 
