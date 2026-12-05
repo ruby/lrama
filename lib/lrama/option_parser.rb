@@ -75,8 +75,9 @@ module Lrama
 
           Usage: lrama [options] FILE
                  lrama diff [options] OLD NEW
+                 lrama error-spec {check|interpret} [options] FILE
 
-          Use ./diff to read a grammar file named diff.
+          Use ./diff or ./error-spec to read a grammar file with the same name as a subcommand.
         BANNER
         o.separator ''
         o.separator 'STDIN mode:'
@@ -115,6 +116,7 @@ module Lrama
           @options.graph_snapshot_file = v
         end
         o.on('-o', '--output=FILE', 'leave output to FILE') {|v| @options.outfile = v }
+        o.on('--error-spec=FILE', 'embed syntax error diagnostics from FILE') {|v| @options.error_spec = v }
         o.on('--trace=TRACES', Array, 'also output trace logs at runtime') {|v| @trace = v }
         o.on_tail ''
         o.on_tail 'TRACES is a list of comma-separated words that can include:'

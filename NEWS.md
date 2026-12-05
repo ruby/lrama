@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Diagnose syntax errors with stack patterns (experimental)
+
+`lrama --error-spec=FILE grammar.y` embeds a matcher for patterns over the
+parser stack. A matching clause can report a diagnostic using captured values,
+locations and the unexpected token. Use `lrama error-spec interpret` to see which
+clauses match a token sequence. The [calculator example](sample/calc.errors)
+and [usage guide](doc/error_spec.md) show how to write and test a specification.
+
 ### Report syntax errors with `%define parse.error custom`
 
 Define `yyreport_syntax_error` in the grammar epilogue to report a syntax
