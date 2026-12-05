@@ -45,12 +45,10 @@ module Lrama
       # @rbs (Dfa dfa) -> Integer
       def covered_tops(dfa)
         masks = {} #: Hash[Integer, Integer]
-        default, exceptions = dfa.rows.fetch(0)
-        states = accepting_mask(dfa, default)
-        exceptions.each do |low, high, edge|
-          range = ((1 << (high - low + 1)) - 1) << low
+        states = 0
+        dfa.rows.fetch(0).each_with_index do |edge, group|
           accepted = masks[edge] ||= accepting_mask(dfa, edge)
-          states = (states & ~range) | (accepted & range)
+          states |= dfa.state_masks.fetch(group) & accepted
         end
         states
       end
@@ -59,12 +57,10 @@ module Lrama
       # below it immediately accepts. Deeper matches remain unproven.
       # @rbs (Dfa dfa, Integer edge) -> Integer
       def accepting_mask(dfa, edge)
-        destination = dfa.transitions.fetch(edge).first
-        return @all if destination == -2
-        return 0 if destination == -1
-        default, exceptions = dfa.rows.fetch(destination)
-        return 0 unless dfa.transitions.fetch(default).first == -2
-        return 0 unless exceptions.all? { |_, _, e| dfa.transitions.fetch(e).first == -2 }
+        destination, _, accept = dfa.transitions.fetch(edge)
+        return @all if accept
+        return 0 if destination < 0
+        return 0 unless dfa.rows.fetch(destination).all? { |e| dfa.transitions.fetch(e).last }
         @all & ~1
       end
     end

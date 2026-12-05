@@ -5,17 +5,17 @@ module Lrama
     # Each state is an ordered set of NFA threads. Its edges also specify
     # where each thread's capture registers come from after the transition.
     class Dfa
-      type move = [ Integer, Array[Integer] ]
+      type move = [ Integer, Automaton::writes ]
 
-      type transition = [ Integer, Array[move] ]
+      type transition = [ Integer, Array[move], move? ]
 
-      type row = [ Integer, Array[[ Integer, Integer, Integer ]] ]
+      attr_reader rows: Array[Array[Integer]]
 
-      attr_reader rows: Array[row]
+      attr_reader state_masks: Array[Integer]
+
+      attr_reader register_count: Integer
 
       attr_reader transitions: Array[transition]
-
-      attr_reader width: Integer
 
       # @rbs (Automaton graph, Integer entry, Integer count) -> void
       def initialize: (Automaton graph, Integer entry, Integer count) -> void
@@ -23,17 +23,29 @@ module Lrama
       # @rbs (Array[Integer] stack, Integer count) -> [Integer, Array[Array[Integer]]]?
       def match: (Array[Integer] stack, Integer count) -> [ Integer, Array[Array[Integer]] ]?
 
+      # A symbol consumes one frame, then accepts without inspecting the
+      # next one. Encode failure, zero frames and one frame as 0, 1 and 2.
+      # @rbs () -> Array[Integer]?
+      def shifted_lengths: () -> Array[Integer]?
+
+      # Follow the LR automaton backwards with the matcher. Cells outside
+      # this product cannot be read by the generated parser.
+      # @rbs (GrammarView view) -> Array[Hash[Integer, Integer]]
+      def reachable_rows: (GrammarView view) -> Array[Hash[Integer, Integer]]
+
       private
+
+      # @rbs (Integer row, Integer state) -> transition
+      def edge: (Integer row, Integer state) -> transition
+
+      # @rbs (Integer row, Integer state) -> Integer
+      def edge_id: (Integer row, Integer state) -> Integer
+
+      # @rbs (Array[Array[Integer]] registers, move move, Integer i) -> Array[Integer]
+      def transfer: (Array[Array[Integer]] registers, move move, Integer i) -> Array[Integer]
 
       # @rbs (Array[Integer] threads, Integer state) -> Integer
       def transition: (Array[Integer] threads, Integer state) -> Integer
-
-      # States that satisfy the same guards have identical transitions.
-      # @rbs (Integer count) -> Array[Array[Integer]]
-      def alphabet: (Integer count) -> Array[Array[Integer]]
-
-      # @rbs (Array[Integer] edges) -> row
-      def compress: (Array[Integer] edges) -> row
     end
   end
 end

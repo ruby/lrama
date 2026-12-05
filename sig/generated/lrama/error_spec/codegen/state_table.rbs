@@ -1,0 +1,36 @@
+# Generated from lib/lrama/error_spec/codegen/state_table.rb with RBS::Inline
+
+module Lrama
+  module ErrorSpec
+    module Codegen
+      # A row only specifies transitions for LR states reachable at that depth
+      # in a parser stack. Two rows can share storage if those transitions agree.
+      class StateTable
+        type edge = [ Integer, Integer ]
+
+        type row = Hash[Integer, edge]
+
+        attr_reader rows: Array[row]
+
+        attr_reader logical_rows: Array[Integer]
+
+        attr_reader alphabet: Array[Integer]
+
+        attr_reader entries: Array[Integer]
+
+        # A destination is relative to its pattern. Small patterns can share
+        # the same row even when they continue with different diagnostics.
+        # @rbs (Array[Array[row]] patterns, Integer state_count) -> void
+        def initialize: (Array[Array[row]] patterns, Integer state_count) -> void
+
+        # @rbs (Array[row] rows) -> [Array[Integer], Array[row]]
+        def minimize: (Array[row] rows) -> [ Array[Integer], Array[row] ]
+
+        private
+
+        # @rbs (Array[row] rows, Array[Array[Integer]] groups) -> [Array[Integer], Array[row]]
+        def partition: (Array[row] rows, Array[Array[Integer]] groups) -> [ Array[Integer], Array[row] ]
+      end
+    end
+  end
+end

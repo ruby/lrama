@@ -29,6 +29,13 @@ module Lrama
       # @rbs (Integer number) -> String
       def symbol_name: (Integer number) -> String
 
+      # The journal starts at state zero and is reset by every shift.
+      # @rbs () -> Integer
+      def stack_tops: () -> Integer
+
+      # @rbs () -> Array[Integer]
+      def stack_predecessors: () -> Array[Integer]
+
       # @rbs (Integer number) -> String?
       def symbol_tag: (Integer number) -> String?
 

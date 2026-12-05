@@ -4,7 +4,7 @@ An error specification selects a C diagnostic by matching the parser stack and
 the unexpected token. The matcher is generated alongside the parser, so it uses
 the state numbers for that grammar and its selected LR algorithm. The pattern
 language is based on [LRgrep](https://github.com/let-def/lrgrep). Lrama
-specifications use C actions and support shortest-match patterns.
+specifications use C actions, grammar symbols and Lrama's parser tables.
 
 ## Try the calculator
 
@@ -71,9 +71,11 @@ source order.
 | `X`, `'+'`, `"name"` | Consume a frame whose accessing symbol is the named grammar symbol. |
 | `_` | Consume one frame. |
 | `a; b` | Match `a` below `b` on the stack. |
-| `(a \| b)`, `a?`, `a*` | Choice, optional match and repetition. |
+| `(a \| b)`, `a?` | Choice and optional match. |
+| `p*`, `p**` | Prefer the shortest or longest repetition that lets the rest of the pattern match. |
 | `/ lhs: α . β` | Check for a matching LR item at the current frame without consuming it. `_*` matches a sequence of item symbols. |
 | `[p]` | Match the stack after possible reductions on one hypothetical lookahead. |
+| `[[p]]` | Prefer the longest matching reduction when several reductions can match. |
 | `p @ T, first(N)` | Require the actual lookahead to be `T` or in the FIRST set of nonterminal `N`. |
 | `x=X` | Bind the frame for use in the action. |
 

@@ -4,19 +4,19 @@ module Lrama
   module ErrorSpec
     module Codegen
       class Tables
-        # @rbs (Array[Machine::Pattern] patterns) -> void
-        def initialize: (Array[Machine::Pattern] patterns) -> void
+        # @rbs (Array[Machine::Pattern] patterns, GrammarView view, Array[Array[Integer]]? shifted_lengths) -> void
+        def initialize: (Array[Machine::Pattern] patterns, GrammarView view, Array[Array[Integer]]? shifted_lengths) -> void
 
         # @rbs () -> String
         def render: () -> String
 
         private
 
+        # @rbs (StateTable::edge edge, Hash[StateTable::edge, Integer] ids) -> Integer
+        def intern_edge: (StateTable::edge edge, Hash[StateTable::edge, Integer] ids) -> Integer
+
         # @rbs (Array[Integer] values) -> Integer
         def record: (Array[Integer] values) -> Integer
-
-        # @rbs (Machine::Pattern pattern) -> Array[Integer]
-        def pack: (Machine::Pattern pattern) -> Array[Integer]
       end
     end
   end

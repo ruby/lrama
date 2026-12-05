@@ -67,6 +67,9 @@ static void yyerror(YYLTYPE *loc, const char *message)
 
 static int yyreport_syntax_error(const yypcontext_t *ctx)
 {
+#ifdef TEST_STATE_MATCHER
+  return yyerror_spec_diagnose(ctx) < 0 ? YYENOMEM : 0;
+#else
   YYPTRDIFF_T i;
   for (i = 0; i <= yyerrspec_top(ctx); ++i)
     printf("%s%d", i ? "," : "", (int)yyerrspec_state(ctx, i));
@@ -76,6 +79,7 @@ static int yyreport_syntax_error(const yypcontext_t *ctx)
     printf(" %d:%d", *yyerrspec_value(ctx, i), yyerrspec_location(ctx, i)->first_column);
   putchar('\n');
   return 0;
+#endif
 }
 
 int main(int argc, char **argv)

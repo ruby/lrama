@@ -72,6 +72,23 @@ module Lrama
         @symbols.fetch(number).name
       end
 
+      # The journal starts at state zero and is reset by every shift.
+      # @rbs () -> Integer
+      def stack_tops
+        @stack_tops ||= Bitmap.from_array([0] + @states.select { |state| state.accessing_symbol.term? }.map(&:id))
+      end
+
+      # @rbs () -> Array[Integer]
+      def stack_predecessors
+        @stack_predecessors ||= begin
+          masks = Array.new(state_count, 0)
+          @states.each do |state|
+            state.transitions.each { |tr| masks[tr.to_state.id] |= 1 << state.id }
+          end
+          masks
+        end
+      end
+
       # @rbs (Integer number) -> String?
       def symbol_tag(number)
         tag = @symbols.fetch(number).tag
