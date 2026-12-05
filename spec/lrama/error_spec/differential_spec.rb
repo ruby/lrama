@@ -86,4 +86,27 @@ RSpec.describe "Error specifications for printf conversion directives" do
       end
     end
   end
+
+  it "keeps an earlier successful capture while a greedy continuation can still match" do
+    Dir.mktmpdir do |dir|
+      spec = File.join(dir, "greedy.errors")
+      File.write(spec, <<~'SPEC')
+        rule diagnose = parse error
+        | (d=DIGIT; DIGIT | d=DIGIT | d='d'; 'd'**) @ '*' { printf("ordinary %d\n", $d); }
+        | (DIGIT | '%'; d=DIGIT)**; d=DIGIT @ '%' { printf("repeated %d\n", $d); }
+        | d=DIGIT; _** @ BAD { printf("digit %d at %d\n", $d, @d.first_column); }
+        | span=[[digits]] @ YYEOF { printf("span %d..%d\n", @span.first_column, @span.last_column); }
+        | { puts("invalid"); }
+      SPEC
+      compiler = ENV.fetch("COMPILER", "cc")
+      source = File.join(dir, compiler.include?("++") ? "greedy.cpp" : "greedy.c")
+      binary = File.join(dir, "greedy")
+      Lrama::Command.new(["--error-spec=#{spec}", "-o", source, path]).run
+      _, err, status = Open3.capture3(compiler, source, "-o", binary)
+      expect(status).to be_success, err
+      out, _, status = Open3.capture3(binary, stdin_data: "%349!\n%349\n%349*\n%349%\n%9%\n")
+      expect(status).to be_success
+      expect(out).to eq("digit 3 at 2\nspan 2..5\nordinary 9\nrepeated 3\nrepeated 9\n")
+    end
+  end
 end

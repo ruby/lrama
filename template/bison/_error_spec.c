@@ -3,42 +3,104 @@ typedef struct
   YYPTRDIFF_T first, last;
 } yyerrspec_capture;
 
-/* Each row stores its default edge followed by disjoint state intervals.  */
+/* Read a base-128 offset from a packed row header.  */
+static int
+yyerrspec_unsigned (const yytype_uint8 **bytes)
+{
+  int value = 0, shift = 0;
+  int byte;
+  do
+    {
+      byte = *(*bytes)++;
+      value |= (byte & 127) << shift;
+      shift += 7;
+    }
+  while (byte & 128);
+  return value;
+}
+
 static int
 yyerrspec_edge (int row, int state)
 {
-  int base = yyerrspec_rows[row];
-  int low = 0, high = yyerrspec_data[base + 1];
-  while (low < high)
+  int key = yyerrspec_alphabet[state];
+  const yytype_uint8 *data = yyerrspec_bytes + yyerrspec_offsets[yyerrspec_rows[row]];
+  int palette = yyerrspec_unsigned (&data);
+  int width = *data++, n = yyerrspec_unsigned (&data);
+  int index = 0, i, slot = 0;
+  if (n)
     {
-      int mid = low + (high - low) / 2;
-      int entry = base + 2 + 3 * mid;
-      if (state < yyerrspec_data[entry])
-        high = mid;
-      else if (state > yyerrspec_data[entry + 1])
-        low = mid + 1;
-      else
-        return yyerrspec_data[entry + 2];
+      int low = 0, high = n - 2;
+      while (low <= high)
+        {
+          int mid = low + (high - low) / 2, x = 0;
+          for (i = YYERRSPEC_KEY_BYTES; i > 0; --i)
+            x = 256 * x + data[mid * YYERRSPEC_KEY_BYTES + i - 1];
+          if (key == x)
+            break;
+          if (key < x)
+            high = mid - 1;
+          else
+            low = mid + 1;
+        }
+      if (low > high)
+        return yyerrspec_palette[palette];
+      index = low + (high - low) / 2;
+      data += (n - 1) * YYERRSPEC_KEY_BYTES;
     }
-  return yyerrspec_data[base];
+  else
+    {
+      int bit = 1 << (key % 8), byte;
+      if (!(data[key / 8] & bit))
+        return yyerrspec_palette[palette];
+      for (i = 0; i <= key / 8; ++i)
+        {
+          byte = data[i];
+          if (i == key / 8)
+            byte &= bit - 1;
+          while (byte)
+            {
+              ++index;
+              byte &= byte - 1;
+            }
+        }
+      data += YYERRSPEC_MASK_BYTES;
+    }
+  for (i = 0; i < width; ++i)
+    {
+      YYSIZE_T pos = YY_CAST (YYSIZE_T, index) * YY_CAST (YYSIZE_T, width) + YY_CAST (YYSIZE_T, i);
+      slot |= ((data[pos / 8] >> (pos % 8)) & 1) << i;
+    }
+  return yyerrspec_palette[palette + 1 + slot];
 }
+
+#if !YYERRSPEC_SHIFTED_STATE_ONLY
+static YYPTRDIFF_T
+yyerrspec_register (const YYPTRDIFF_T *current, int source, YYPTRDIFF_T frame)
+{
+  return source < 2 ? frame + source : current[source - 2];
+}
+
+#endif
 
 /* The DFA advances once per original frame. Copy and update the capture
    registers attached to each surviving thread before moving down the stack.  */
 YY_ATTRIBUTE_UNUSED
 static int
 yyerrspec_match (const yypcontext_t *ctx, int pattern, yyerrspec_capture *result,
-              YYPTRDIFF_T *end_frame)
+              YYPTRDIFF_T *length)
 {
-  int entry = 5 * pattern;
-  int first_row = yyerrspec_patterns[entry], row = 0;
-  int count = yyerrspec_patterns[entry + 1], slots = yyerrspec_patterns[entry + 2];
-  int tokens = yyerrspec_patterns[entry + 3], n = yyerrspec_patterns[entry + 4] - 1;
-  int i, matched = 0;
+  int entry = 4 * pattern, first = yyerrspec_entries[pattern];
+  int tokens = yyerrspec_patterns[entry + 2], n = yyerrspec_patterns[entry + 3] - 1;
+  int i;
+#if !YYERRSPEC_SHIFTED_STATE_ONLY
+  int count = yyerrspec_patterns[entry], slots = yyerrspec_patterns[entry + 1];
+  int row = 0, matched = 0;
   YYPTRDIFF_T frame;
-  yyerrspec_capture local[32];
-  yyerrspec_capture *memory = local, *current, *next;
+  YYPTRDIFF_T local[64];
+  YYPTRDIFF_T *memory = local, *current, *next;
 
+
+#endif
   if (n >= 0)
     {
       for (i = 0; i < n; ++i)
@@ -47,50 +109,51 @@ yyerrspec_match (const yypcontext_t *ctx, int pattern, yyerrspec_capture *result
       if (i == n)
         return 0;
     }
-  if (slots > 16)
+#if YYERRSPEC_SHIFTED_STATE_ONLY
+  {
+    int code = yyerrspec_actions[yyerrspec_edge (first, ctx->last_shift)];
+    YY_USE (result);
+    *length = code - 1;
+    return code != 0;
+  }
+#else
+  if (slots > 32)
     {
-      if (YYSIZE_MAXIMUM / (2 * YYSIZEOF (yyerrspec_capture)) < YY_CAST (YYPTRDIFF_T, slots))
+      if (YYSIZE_MAXIMUM / (2 * YYSIZEOF (*memory)) < YY_CAST (YYPTRDIFF_T, slots))
         return YYENOMEM;
-      memory = YY_CAST (yyerrspec_capture *, YYMALLOC (2 * sizeof *memory * YY_CAST (YYSIZE_T, slots)));
+      memory = YY_CAST (YYPTRDIFF_T *, YYMALLOC (2 * sizeof *memory * YY_CAST (YYSIZE_T, slots)));
       if (!memory)
         return YYENOMEM;
     }
   current = memory;
   next = memory + slots;
-  for (i = 0; i < count; ++i)
-    current[i].first = current[i].last = -1;
+  for (i = 0; i < slots; ++i)
+    current[i] = -1;
 
   for (frame = yyerrspec_top (ctx); frame >= 0; --frame)
     {
-      int pc = yyerrspec_edge (first_row + row, yyerrspec_state (ctx, frame));
-      int moves, j;
-      yyerrspec_capture *swap;
-      row = yyerrspec_data[pc++] - 2;
+      int edge = yyerrspec_edge (first + row, yyerrspec_state (ctx, frame));
+      int action = yyerrspec_actions[edge], pc = action / 2, accept = action % 2;
+      int moves;
+      YYPTRDIFF_T *swap;
+      row = yyerrspec_destinations[edge] - 2;
       if (row == -1)
         break;
-      moves = yyerrspec_data[pc++];
-      for (j = 0; j < moves; ++j)
+      if (accept)
         {
-          const yyerrspec_capture *from = current + yyerrspec_data[pc++] * count;
-          int writes = yyerrspec_data[pc++];
-          yyerrspec_capture *to = row == -2 ? result : next + j * count;
           for (i = 0; i < count; ++i)
-            to[i] = from[i];
-          while (writes-- > 0)
             {
-              int tag = yyerrspec_data[pc++];
-              if (tag % 2)
-                to[tag / 2].last = frame;
-              else
-                to[tag / 2].first = frame + 1;
+              result[i].first = yyerrspec_register (current, yyerrspec_data[pc++], frame);
+              result[i].last = yyerrspec_register (current, yyerrspec_data[pc++], frame);
             }
-        }
-      if (row == -2)
-        {
-          *end_frame = frame;
+          *length = yyerrspec_top (ctx) - frame;
           matched = 1;
-          break;
         }
+      moves = yyerrspec_data[pc++];
+      for (i = 0; i < moves; ++i)
+        next[i] = yyerrspec_register (current, yyerrspec_data[pc++], frame);
+      if (row == -2)
+        break;
       swap = current;
       current = next;
       next = swap;
@@ -98,6 +161,7 @@ yyerrspec_match (const yypcontext_t *ctx, int pattern, yyerrspec_capture *result
   if (memory != local)
     YYFREE (memory);
   return matched;
+#endif
 }
 
 /* Alternatives share an action. The shortest match leaves the most frames
@@ -111,20 +175,20 @@ yyerrspec_choose (const yypcontext_t *ctx, int first, int count,
   YYPTRDIFF_T best = -1;
   for (pattern = first; pattern < first + count; ++pattern)
     {
-      YYPTRDIFF_T frame = -1;
-      int status = yyerrspec_match (ctx, pattern, candidate, &frame);
+      YYPTRDIFF_T length = -1;
+      int status = yyerrspec_match (ctx, pattern, candidate, &length);
       if (status < 0)
         return status;
-      if (status && frame > best)
+      if (status && (best < 0 || length < best))
         {
-          int slots = yyerrspec_patterns[5 * pattern + 1];
+          int slots = yyerrspec_patterns[4 * pattern];
           int i;
           if (winner != candidate)
             for (i = 0; i < slots; ++i)
               winner[i] = candidate[i];
           selected = pattern + 1;
-          best = frame;
-          if (frame == yyerrspec_top (ctx))
+          best = length;
+          if (!length)
             break;
         }
     }

@@ -1,21 +1,69 @@
 # rbs_inline: enabled
 # frozen_string_literal: true
 
+require_relative "state_table"
+require_relative "capture_registers"
+require_relative "row_packer"
+
 module Lrama
   module ErrorSpec
     module Codegen
       class Tables
-        # @rbs (Array[Machine::Pattern] patterns) -> void
-        def initialize(patterns)
+        # @rbs (Array[Machine::Pattern] patterns, GrammarView view, Array[Array[Integer]]? shifted_lengths) -> void
+        def initialize(patterns, view, shifted_lengths)
+          @shifted_state_only = !shifted_lengths.nil?
           @data = [] #: Array[Integer]
           @offsets = {} #: Hash[Array[Integer], Integer]
-          @rows = [] #: Array[Integer]
-          @patterns = patterns.map { |pattern| pack(pattern) }
+          patterns_rows = [] #: Array[Array[StateTable::row]]
+          @patterns = patterns.map.with_index do |pattern, index|
+            dfa = pattern.dfa
+            rows = [] #: Array[StateTable::row]
+            patterns_rows << rows
+            count = pattern.captures.size
+            if shifted_lengths
+              row = {} #: StateTable::row
+              lengths = shifted_lengths.fetch(index)
+              Bitmap.to_array(view.stack_tops).each { |state| row[state] = [-1, lengths.fetch(state)] }
+              rows << row
+              slots = 0
+            else
+              reachable = dfa.reachable_rows(view)
+              outgoing = reachable.map { |row| row.values.uniq }
+              registers = CaptureRegisters.new(count, dfa.transitions, outgoing, dfa.register_count)
+              reachable.each_with_index do |row, i|
+                edges = {} #: Hash[Integer, StateTable::edge]
+                rows << row.transform_values do |id|
+                  edges[id] ||= begin
+                    dest, _, accept = dfa.transitions.fetch(id)
+                    offset = record(registers.program(i, id))
+                    [dest, 2 * offset + (accept ? 1 : 0)]
+                  end
+                end
+              end
+              slots = registers.slots
+            end
+            allowed = pattern.lookahead
+            [count, slots, allowed ? record(allowed) : 0, allowed ? allowed.size + 1 : 0]
+          end
+          table = StateTable.new(patterns_rows, view.state_count)
+          @entries = table.entries
+          @logical_rows = table.logical_rows
+          @alphabet = table.alphabet
+          @packer = RowPacker.new((@alphabet.max || 0) + 1)
+          @destinations, @actions = [], []
+          edge_ids = {} #: Hash[StateTable::edge, Integer]
+          table.rows.each do |row|
+            @packer.append(row.transform_values { |edge| intern_edge(edge, edge_ids) })
+          end
         end
 
         # @rbs () -> String
         def render
-          tables = {"data" => @data, "rows" => @rows, "patterns" => @patterns.flatten}
+          tables = {"data" => @data, "patterns" => @patterns.flatten, "entries" => @entries,
+                    "rows" => @logical_rows, "alphabet" => @alphabet, "offsets" => @packer.offsets,
+                    "bytes" => @packer.data, "palette" => @packer.palette,
+                    "destinations" => @destinations, "actions" => @actions}
+          tables.delete("destinations") if @shifted_state_only
           declarations = tables.map do |name, numbers|
             numbers = [0] if numbers.empty?
             type = case numbers.max
@@ -27,10 +75,25 @@ module Lrama
             "static const #{type} yyerrspec_#{name}[] = {\n#{rows}\n};\n"
           end
           runtime = File.read(File.expand_path("../../../../template/bison/_error_spec.c", File.dirname(__FILE__)))
-          declarations.join("\n") + "\n" + runtime
+          sizes = <<~C
+            #define YYERRSPEC_KEY_BYTES #{@packer.key_bytes}
+            #define YYERRSPEC_MASK_BYTES #{@packer.mask_bytes}
+            #define YYERRSPEC_SHIFTED_STATE_ONLY #{@shifted_state_only ? 1 : 0}
+          C
+          sizes + declarations.join("\n") + "\n" + runtime
         end
 
         private
+
+        # @rbs (StateTable::edge edge, Hash[StateTable::edge, Integer] ids) -> Integer
+        def intern_edge(edge, ids)
+          ids[edge] ||= begin
+            dest, action = edge
+            @destinations << dest + 2
+            @actions << action
+            @actions.size - 1
+          end
+        end
 
         # @rbs (Array[Integer] values) -> Integer
         def record(values)
@@ -39,25 +102,6 @@ module Lrama
             @data.concat(values)
             start
           end
-        end
-
-        # @rbs (Machine::Pattern pattern) -> Array[Integer]
-        def pack(pattern)
-          dfa = pattern.dfa
-          first = @rows.size
-          count = pattern.captures.size
-          edges = dfa.transitions.map do |destination, moves|
-            writes = count.zero? ? [] : moves #: Array[Dfa::move]
-            # Keep destinations relative to the pattern so different DFAs can share rows.
-            # Encodings 0 and 1 represent acceptance and failure.
-            record([destination + 2, writes.size] + writes.flat_map { |source, tags| [source, tags.size] + tags })
-          end
-          dfa.rows.each do |default, exceptions|
-            ranges = exceptions.flat_map { |low, high, edge| [low, high, edges.fetch(edge)] }
-            @rows << record([edges.fetch(default), exceptions.size] + ranges)
-          end
-          allowed = pattern.lookahead
-          [first, count, count * dfa.width, allowed ? record(allowed) : 0, allowed ? allowed.size + 1 : 0]
         end
       end
     end

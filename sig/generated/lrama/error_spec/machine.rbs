@@ -3,7 +3,7 @@
 module Lrama
   module ErrorSpec
     class Machine
-      class Pattern < Struct[Integer | Array[Integer]? | Hash[String, Integer] | Hash[String, Array[Integer]?] | Array[String] | Dfa]
+      class Pattern < Struct[Integer | Array[Integer]? | Hash[String, Integer] | Hash[String, Array[Integer]?] | Array[String] | Array[Pattern]? | Dfa]
         attr_accessor id(): Integer
 
         attr_accessor line(): Integer
@@ -16,11 +16,15 @@ module Lrama
 
         attr_accessor guaranteed_captures(): Array[String]
 
+        attr_accessor variants(): Array[Pattern]?
+
         attr_accessor dfa(): Dfa
 
-        def self.new: (?Integer id, ?Integer line, ?Array[Integer]? lookahead, ?Hash[String, Integer] captures, ?Hash[String, Array[Integer]?] capture_symbols, ?Array[String] guaranteed_captures, ?Dfa dfa) -> instance
-                    | (?id: Integer, ?line: Integer, ?lookahead: Array[Integer]?, ?captures: Hash[String, Integer], ?capture_symbols: Hash[String, Array[Integer]?], ?guaranteed_captures: Array[String], ?dfa: Dfa) -> instance
+        def self.new: (?Integer id, ?Integer line, ?Array[Integer]? lookahead, ?Hash[String, Integer] captures, ?Hash[String, Array[Integer]?] capture_symbols, ?Array[String] guaranteed_captures, ?Array[Pattern]? variants, ?Dfa dfa) -> instance
+                    | (?id: Integer, ?line: Integer, ?lookahead: Array[Integer]?, ?captures: Hash[String, Integer], ?capture_symbols: Hash[String, Array[Integer]?], ?guaranteed_captures: Array[String], ?variants: Array[Pattern]?, ?dfa: Dfa) -> instance
       end
+
+      attr_reader shifted_lengths: Array[Array[Integer]]?
 
       attr_reader patterns: Array[Array[Array[Pattern]]]
 
@@ -40,6 +44,20 @@ module Lrama
 
       # @rbs (Pattern pattern, Array[Integer] stack, Integer lookahead) -> [Integer, Array[Array[Integer]]]?
       def run: (Pattern pattern, Array[Integer] stack, Integer lookahead) -> [ Integer, Array[Array[Integer]] ]?
+
+      # An ordered repetition chooses its preferred length within one path.
+      # Independent alternatives still compete on total length, including
+      # when one of them contains a longest operator and another does not.
+      # @rbs (Syntax::Parser::expression expr, ?bool ordered_sibling) -> Array[Syntax::Parser::expression]
+      def alternatives: (Syntax::Parser::expression expr, ?bool ordered_sibling) -> Array[Syntax::Parser::expression]
+
+      # @rbs (Syntax::Parser::expression expr) -> bool
+      def greedy?: (Syntax::Parser::expression expr) -> bool
+
+      # Equal-width alternatives leave the exact same suffix available, so
+      # they can share a matcher and retain their source-order tie break.
+      # @rbs (Syntax::Parser::expression expr) -> Integer?
+      def fixed_width: (Syntax::Parser::expression expr) -> Integer?
 
       # @rbs (Syntax::Parser::expression expr) -> Array[String]
       def bindings: (Syntax::Parser::expression expr) -> Array[String]

@@ -41,6 +41,36 @@ RSpec.describe Lrama::ErrorSpec::Machine do
     expect(m.match(p, walk("list", "'('", "'('", "NUM"), 0)).to eq([[3, 3]])
   end
 
+  it "keeps the deepest capture for a longest repetition and backs off to complete the pattern" do
+    expr = [:seq, [:capture, "opening", [:symbol, "'('"]], [:longest_star, [:any]]]
+    m, p = compile(expr)
+    expect(m.match(p, walk("list", "'('", "'('", "NUM"), 0)).to eq([[2, 2]])
+  end
+
+  it "compares the lengths of different ways to match a repeated operand" do
+    operand = [:alt, [:symbol, "NUM"], [:seq, [:symbol, "'('"], [:symbol, "NUM"]]]
+    expr = [:seq, [:capture, "before", [:any]], [:longest_star, operand]]
+    m, p = compile(expr)
+    expect(m.match(p, walk("list", "'('", "NUM"), 0)).to eq([[1, 1]])
+  end
+
+  it "keeps the shortest ordinary choice when an unrelated longest branch cannot match" do
+    short = [:capture, "x", [:symbol, "NUM"]]
+    long = [:seq, [:capture, "x", [:symbol, "'('"]], [:symbol, "NUM"]]
+    unreachable = [:seq, [:capture, "x", [:symbol, "'+'"]], [:longest_star, [:symbol, "'+'"]]]
+    m, p = compile([:alt, [:alt, long, short], unreachable])
+    expect(m.match(p, walk("list", "'('", "NUM"), 0)).to eq([[3, 3]])
+  end
+
+  it "retains captures inside the longest path through an ambiguous repeated operand" do
+    operand = [:alt, [:symbol, "NUM"], [:seq, [:symbol, "'('"], [:capture, "x", [:symbol, "NUM"]]]]
+    expr = [:seq, [:capture, "before", [:any]], [:longest_star, operand]]
+    m, p = compile(expr)
+    snapshot = m.match(p, walk("list", "'('", "NUM"), 0)
+    expect(snapshot.fetch(p.captures.fetch("x"))).to eq([3, 3])
+    expect(snapshot.fetch(p.captures.fetch("before"))).to eq([1, 1])
+  end
+
   it "matches the initial state with a zero-width filter, but never consumes the sentinel" do
     m, p = compile([:filter, "list", ["."]])
     expect(m.match(p, [0], 0)).to eq([])
@@ -80,6 +110,7 @@ RSpec.describe Lrama::ErrorSpec::Machine do
 
   it "accepts the shortest actual reduction chain for a single hypothetical lookahead" do
     m, p = compile([:capture, "x", [:reduce, [:symbol, "expr"]]])
+    longest, lp = compile([:capture, "x", [:longest_reduce, [:symbol, "expr"]]])
     parser = Lrama::ErrorSpec::Simulator.new(Lrama::Context.new(states))
     tokens = ["'('", "NUM", "'+'", "'*'", "')'", "LF"].map { |s| view.terminal_number(s) }
     wanted = view.symbol_number("expr")
@@ -92,6 +123,31 @@ RSpec.describe Lrama::ErrorSpec::Machine do
       spans = (0...view.term_count).flat_map { |t| reduction_spans(parser, stack, t, wanted) }
       expected = spans.max_by(&:first)
       expect(m.match(p, stack, 0)).to eq(expected && [expected]), "stack #{stack.inspect}"
+      widest = spans.min_by(&:first)
+      expect(longest.match(lp, stack, 0)).to eq(widest && [widest]), "stack #{stack.inspect}"
+    end
+  end
+
+  context "when different lookaheads reduce different numbers of frames" do
+    let(:grammar) do
+      pipeline.build_grammar(<<~GRAMMAR, "lookaheads.y")
+        %token P Q A B
+        %%
+        start: prefix value A | value B;
+        prefix: P;
+        value: short | long;
+        short: Q;
+        long: prefix Q;
+      GRAMMAR
+    end
+
+    it "chooses the longest reduction across all lookaheads and backs off for a required suffix" do
+      longest = [:capture, "x", [:longest_reduce, [:symbol, "value"]]]
+      stack = walk("prefix", "Q")
+      m, p = compile(longest)
+      expect(m.match(p, stack, 0)).to eq([[1, 2]])
+      m, p = compile([:seq, [:symbol, "prefix"], longest])
+      expect(m.match(p, stack, 0)).to eq([[2, 2]])
     end
   end
 

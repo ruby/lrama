@@ -22,6 +22,9 @@ module Lrama
 
     private
 
+    # @rbs (String path) -> String
+    def output_path: (String path) -> String
+
     # @rbs (Array[String]) -> void
     def parse_by_option_parser: (Array[String]) -> void
 

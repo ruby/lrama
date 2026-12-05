@@ -16,7 +16,7 @@ RSpec.describe "Error specification stack recording" do
       compiler = ENV["COMPILER"] || "cc"
       source = File.join(dir, compiler.include?("++") ? "journal.cpp" : "journal.c")
       binary = File.join(dir, "journal")
-      program = double(needs_values?: true, needs_locations?: true, render: "")
+      program = double(shifted_state_only?: false, needs_values?: true, needs_locations?: true, render: "")
       File.open(source, "w") do |out|
         Lrama::Output.new(out: out, output_file_path: source, template_name: "bison/yacc.c",
                           grammar_file_path: path, grammar: grammar, context: context, error_spec: program).render
@@ -79,6 +79,28 @@ RSpec.describe "Error specification stack recording" do
       expect(expected.uniq.size).to eq(inputs.size)
       actual = out.split("--\n").map { |report| report.split.first }
       expect(actual).to eq(expected)
+    end
+  end
+
+  it "diagnoses from the last shifted state across reductions and recovery without allocating a journal" do
+    Dir.mktmpdir do |dir|
+      spec = File.join(dir, "states.errors")
+      File.write(spec, <<~SPEC)
+        rule diagnose = parse error
+        | A @ BAD { puts("after A"); }
+        | ';' @ BAD { puts("after recovery"); }
+        | / lines: . @ BAD { puts("start"); }
+        | { puts("other"); }
+      SPEC
+      compiler = ENV.fetch("COMPILER", "cc")
+      source = File.join(dir, compiler.include?("++") ? "states.cpp" : "states.c")
+      binary = File.join(dir, "states")
+      Lrama::Command.new(["--error-spec=#{spec}", "-o", source, path]).run
+      _, err, status = Open3.capture3(compiler, "-DTEST_STATE_MATCHER", "-DTEST_JOURNAL_OOM=0",
+                                      "-DYYINITDEPTH=64", source, "-o", binary)
+      expect(status.success?).to be(true), err
+      out, err, status = Open3.capture3(binary, "!;a!;!;")
+      expect([status.exitstatus, out.lines.map(&:chomp), err]).to eq([0, ["start", "after A", "after recovery"], ""])
     end
   end
 

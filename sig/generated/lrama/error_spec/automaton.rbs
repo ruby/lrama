@@ -4,7 +4,13 @@ module Lrama
   module ErrorSpec
     # The graph reads the stack top first. Guards inspect a state without popping it.
     class Automaton
-      type op = [ :accept ] | [ :consume, Integer?, Integer ] | [ :guard | :save, Integer, Integer ] | [ :split, Array[Integer] ] | [ :dispatch, Hash[Integer, Array[Integer]] ]
+      type writes = Hash[Integer, Integer]
+
+      type op = [ :accept ] | [ :consume, Integer?, Integer ] | [ :guard | :save, Integer, Integer ] | [ :copy, writes, Integer ] | [ :split, Array[Integer] ] | [ :dispatch, Hash[Integer, Array[Integer]] ]
+
+      attr_reader ordered: bool
+
+      attr_reader register_count: Integer
 
       attr_reader ops: Array[op]
 
@@ -14,32 +20,50 @@ module Lrama
 
       attr_reader capture_symbols: Hash[String, Array[Integer]?]
 
-      # @rbs (GrammarView view, ?Array[String] warnings) -> void
-      def initialize: (GrammarView view, ?Array[String] warnings) -> void
+      # @rbs (GrammarView view, ?Array[String] warnings, ?Hash[String, Integer] captures,
+      #       ?Hash[String, Array[Integer]?] capture_symbols) -> void
+      def initialize: (GrammarView view, ?Array[String] warnings, ?Hash[String, Integer] captures, ?Hash[String, Array[Integer]?] capture_symbols) -> void
 
       # @rbs (:consume, Integer?, Integer) -> Integer
       #    | (:guard | :save, Integer, Integer) -> Integer
+      #    | (:copy, writes, Integer) -> Integer
       #    | (:split, Array[Integer]) -> Integer
       #    | (:dispatch, Hash[Integer, Array[Integer]]) -> Integer
       def add: (:consume, Integer?, Integer) -> Integer
              | (:guard | :save, Integer, Integer) -> Integer
+             | (:copy, writes, Integer) -> Integer
              | (:split, Array[Integer]) -> Integer
              | (:dispatch, Hash[Integer, Array[Integer]]) -> Integer
 
       # @rbs (Syntax::Parser::expression expr, ?Integer tail, ?bool in_reduction) -> Integer
       def compile: (Syntax::Parser::expression expr, ?Integer tail, ?bool in_reduction) -> Integer
 
+      # Determinize the operand before comparing lengths. Otherwise a shorter
+      # path through a choice (or a different hypothetical lookahead) can hide
+      # a longer match. Each live inner thread keeps its own capture endpoints.
+      # @rbs (Integer entry, Integer tail, Array[Integer] tags, bool longest) -> Integer
+      def ranked: (Integer entry, Integer tail, Array[Integer] tags, bool longest) -> Integer
+
       # @rbs (Array[Integer] values) -> Integer
       def bitmap: (Array[Integer] values) -> Integer
 
       # Each yielded edge carries the register writes made on its epsilon path.
-      # @rbs (Array[Integer] threads, Integer state) { (Integer?, Integer, Array[Integer]) -> void } -> void
-      def step: (Array[Integer] threads, Integer state) { (Integer?, Integer, Array[Integer]) -> void } -> void
+      # @rbs (Array[Integer] threads, Integer state) { (Integer?, Integer, writes) -> void } -> void
+      def step: (Array[Integer] threads, Integer state) { (Integer?, Integer, writes) -> void } -> void
 
       # After selecting reduction targets, different lookahead domains often
       # leave identical continuations. Merge these before subset construction.
       # @rbs (Integer entry) -> Integer
       def compact: (Integer entry) -> Integer
+
+      # States that satisfy the same guards have identical transitions.
+      # @rbs (Integer count) -> Array[Array[Integer]]
+      def alphabet: (Integer count) -> Array[Array[Integer]]
+
+      # Compare reduction targets by the guards they satisfy. Many targets
+      # differ only in LR state numbers that this particular expression ignores.
+      # @rbs (Integer entry, Array[Array[Integer]] stacks) -> Array[bool]
+      def exact_matches: (Integer entry, Array[Array[Integer]] stacks) -> Array[bool]
 
       # @rbs (Integer entry, Array[Integer] stack) -> bool
       def exact?: (Integer entry, Array[Integer] stack) -> bool

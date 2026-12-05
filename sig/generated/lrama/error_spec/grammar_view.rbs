@@ -4,6 +4,8 @@ module Lrama
   module ErrorSpec
     # Numbers in the matcher are the symbol and state indices of this parser.
     class GrammarView
+      attr_reader context: Context
+
       attr_reader start_name: String
 
       attr_reader state_count: Integer
@@ -28,6 +30,16 @@ module Lrama
 
       # @rbs (Integer number) -> String
       def symbol_name: (Integer number) -> String
+
+      # @rbs (Integer state) -> String
+      def stack_symbol: (Integer state) -> String
+
+      # The journal starts at state zero and is reset by every shift.
+      # @rbs () -> Integer
+      def stack_tops: () -> Integer
+
+      # @rbs () -> Array[Integer]
+      def stack_predecessors: () -> Array[Integer]
 
       # @rbs (Integer number) -> String?
       def symbol_tag: (Integer number) -> String?

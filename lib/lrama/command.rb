@@ -85,7 +85,16 @@ module Lrama
 
     def render_output(context, grammar)
       out = StringIO.new
-      if @options.error_spec
+      if @options.error_spec_report || @options.error_spec_strict
+        raise ErrorSpec::Error, "--error-spec-report and --error-spec-strict require --error-spec=FILE" unless @options.error_spec
+        view = ErrorSpec::GrammarView.new(grammar, context.states, context)
+        error_spec, report = ErrorSpec.analyze(@options.error_spec, grammar, view, timeout: ErrorSpec::DEFAULT_TIMEOUT)
+        formatter = ErrorSpec::ReportFormatter.new(report)
+        File.write(@options.error_spec_report, formatter.markdown(sentences: true)) if @options.error_spec_report
+        diagnostics = formatter.diagnostics.map { |msg| "#{@options.error_spec}: #{msg}" }
+        raise ErrorSpec::Error, diagnostics.join("\n") if @options.error_spec_strict && !diagnostics.empty?
+        diagnostics.each { |msg| warn msg }
+      elsif @options.error_spec
         view = ErrorSpec::GrammarView.new(grammar, context.states, context)
         error_spec = ErrorSpec.compile(@options.error_spec, grammar, view)
       end
@@ -101,7 +110,7 @@ module Lrama
         error_spec: error_spec,
       ).render
       File.write(@options.outfile, out.string)
-    rescue ErrorSpec::Error => e
+    rescue ErrorSpec::Error, SystemCallError => e
       abort format_error_message(e.message)
     end
   end
