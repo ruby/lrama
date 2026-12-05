@@ -26,6 +26,11 @@ RSpec.describe Lrama::Command do
       expect(File.read(outfile)).not_to include('"plus" =')
     end
 
+    it "warns when parse.error has an unknown value" do
+      command = described_class.new(o_option + ["-Dparse.error=unknown", fixture_path("command/basic.y")])
+      expect { command.run }.to output(/warning: .*parse\.error.*unknown/).to_stderr_from_any_process
+    end
+
     it "writes the requested graph snapshot before checking expected conflicts" do
       path = File.join(Dir.tmpdir, "grammar.graph.json")
       allow(STDIN).to receive(:read).and_return("%expect 1\n%%\nstart: %empty;\n")

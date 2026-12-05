@@ -324,6 +324,11 @@ module Lrama
       @define.key?('lr.type') && @define['lr.type'] == 'ielr'
     end
 
+    # @rbs () -> bool
+    def parse_error_custom?
+      @define['parse.error'] == 'custom'
+    end
+
     private
 
     # @rbs (Node::Base node) -> void

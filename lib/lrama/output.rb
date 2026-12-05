@@ -8,7 +8,7 @@ module Lrama
     extend Forwardable
     include Tracer::Duration
 
-    attr_reader :grammar_file_path, :context, :grammar, :error_recovery, :include_header
+    attr_reader :grammar_file_path, :context, :grammar, :error_recovery, :include_header, :error_spec
 
     def_delegators "@context", :yyfinal, :yylast, :yyntokens, :yynnts, :yynrules, :yynstates,
                                :yymaxutok, :yypact_ninf, :yytable_ninf
@@ -17,7 +17,7 @@ module Lrama
 
     def initialize(
       out:, output_file_path:, template_name:, grammar_file_path:,
-      context:, grammar:, header_out: nil, header_file_path: nil, error_recovery: false
+      context:, grammar:, header_out: nil, header_file_path: nil, error_recovery: false, error_spec: nil
     )
       @out = out
       @output_file_path = output_file_path
@@ -28,7 +28,32 @@ module Lrama
       @context = context
       @grammar = grammar
       @error_recovery = error_recovery
+      @error_spec = error_spec
       @include_header = header_file_path ? include_header_path(output_file_path, header_file_path) : nil
+    end
+
+    def parse_error_custom?
+      @grammar.parse_error_custom? || !@error_spec.nil?
+    end
+
+    def error_spec_save_depths
+      return unless @error_spec
+
+      depths = @context.yyr2
+      @context.states.rules.each do |rule|
+        next unless rule.token_code
+
+        position = rule.position_in_original_rule_rhs || rule.rhs.length
+        number = rule.id + 1
+        rule.token_code.references.each do |ref|
+          next if ref.name == "$"
+          next unless (ref.type == :dollar && @error_spec.needs_values?) ||
+                      (ref.type == :at && @error_spec.needs_locations?)
+
+          depths[number] = [depths[number], position - ref.index + 1].max
+        end
+      end
+      depths unless depths == @context.yyr2
     end
 
     if ERB.instance_method(:initialize).parameters.last.first == :key

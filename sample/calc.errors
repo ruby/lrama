@@ -1,0 +1,15 @@
+rule operators = parse error
+| base=expr; '*' @ '*'
+    { fprintf(stderr, "cannot raise %d to a power with '**'\n", $base); }
+| '/' @ '/'
+    { fputs("use a single '/' for integer division\n", stderr); }
+|
+    { if (yyreport_syntax_error_verbose(yyctx) == YYENOMEM) return YYENOMEM; }
+
+%{
+static int
+yyreport_syntax_error(const yypcontext_t *ctx)
+{
+    return yyerror_spec_operators(ctx) < 0 ? YYENOMEM : 0;
+}
+%}

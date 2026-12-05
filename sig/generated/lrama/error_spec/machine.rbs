@@ -1,0 +1,48 @@
+# Generated from lib/lrama/error_spec/machine.rb with RBS::Inline
+
+module Lrama
+  module ErrorSpec
+    class Machine
+      class Pattern < Struct[Integer | Array[Integer]? | Hash[String, Integer] | Hash[String, Array[Integer]?] | Array[String] | Dfa]
+        attr_accessor id(): Integer
+
+        attr_accessor line(): Integer
+
+        attr_accessor lookahead(): Array[Integer]?
+
+        attr_accessor captures(): Hash[String, Integer]
+
+        attr_accessor capture_symbols(): Hash[String, Array[Integer]?]
+
+        attr_accessor guaranteed_captures(): Array[String]
+
+        attr_accessor dfa(): Dfa
+
+        def self.new: (?Integer id, ?Integer line, ?Array[Integer]? lookahead, ?Hash[String, Integer] captures, ?Hash[String, Array[Integer]?] capture_symbols, ?Array[String] guaranteed_captures, ?Dfa dfa) -> instance
+                    | (?id: Integer, ?line: Integer, ?lookahead: Array[Integer]?, ?captures: Hash[String, Integer], ?capture_symbols: Hash[String, Array[Integer]?], ?guaranteed_captures: Array[String], ?dfa: Dfa) -> instance
+      end
+
+      attr_reader patterns: Array[Array[Array[Pattern]]]
+
+      # @rbs (GrammarView view, Syntax::Parser::Spec spec, String path) -> void
+      def initialize: (GrammarView view, Syntax::Parser::Spec spec, String path) -> void
+
+      # @rbs (Pattern pattern, Array[Integer] stack, Integer lookahead) -> Array[Array[Integer]]?
+      def match: (Pattern pattern, Array[Integer] stack, Integer lookahead) -> Array[Array[Integer]]?
+
+      # @rbs (Array[Pattern] patterns, Array[Integer] stack, Integer lookahead) -> [Pattern, Array[Array[Integer]]]?
+      def match_clause: (Array[Pattern] patterns, Array[Integer] stack, Integer lookahead) -> [ Pattern, Array[Array[Integer]] ]?
+
+      # @rbs () -> String
+      def render_c: () -> String
+
+      private
+
+      # @rbs (Pattern pattern, Array[Integer] stack, Integer lookahead) -> [Integer, Array[Array[Integer]]]?
+      def run: (Pattern pattern, Array[Integer] stack, Integer lookahead) -> [ Integer, Array[Array[Integer]] ]?
+
+      # @rbs (Syntax::Parser::expression expr) -> Array[String]
+      def bindings: (Syntax::Parser::expression expr) -> Array[String]
+    end
+  end
+end

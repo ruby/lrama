@@ -1,0 +1,14 @@
+rule diagnose = parse error
+| digit=DIGIT @ BAD
+    %partial {
+      if ($digit < 5) YYERROR_SPEC_REJECT;
+      printf("digit %d at %d\n", $digit, @digit.first_column);
+    }
+| size=[width] @ BAD
+    { printf("width %d..%d\n", @size.first_column, @size.last_column); }
+| @ YYEOF
+    { puts("incomplete"); }
+| / directive: . '%' _*
+    { puts("start"); }
+|
+    { puts("invalid"); }

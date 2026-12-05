@@ -43,8 +43,9 @@ RSpec.describe Lrama::OptionParser do
 
           Usage: lrama [options] FILE
                  lrama diff [options] OLD NEW
+                 lrama error-spec {check|interpret} [options] FILE
 
-          Use ./diff to read a grammar file named diff.
+          Use ./diff or ./error-spec to read a grammar file with the same name as a subcommand.
 
           STDIN mode:
           lrama [options] - FILE               read grammar from STDIN
@@ -63,6 +64,7 @@ RSpec.describe Lrama::OptionParser do
                   --report-file=FILE           also produce details on the automaton output to a file named FILE
                   --graph-snapshot[=FILE]      also write the automaton as a JSON snapshot
               -o, --output=FILE                leave output to FILE
+                  --error-spec=FILE            embed syntax error diagnostics from FILE
                   --trace=TRACES               also output trace logs at runtime
                   --diagram=[FILE]             generate a diagram of the rules
                   --profile=PROFILES           profiles parser generation parts

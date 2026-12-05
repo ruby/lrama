@@ -85,6 +85,10 @@ module Lrama
 
     def render_output(context, grammar)
       out = StringIO.new
+      if @options.error_spec
+        view = ErrorSpec::GrammarView.new(grammar, context.states, context)
+        error_spec = ErrorSpec.compile(@options.error_spec, grammar, view)
+      end
       Lrama::Output.new(
         out: out,
         output_file_path: @options.outfile,
@@ -94,8 +98,11 @@ module Lrama
         context: context,
         grammar: grammar,
         error_recovery: @options.error_recovery,
+        error_spec: error_spec,
       ).render
       File.write(@options.outfile, out.string)
+    rescue ErrorSpec::Error => e
+      abort format_error_message(e.message)
     end
   end
 end

@@ -42,3 +42,16 @@ $ exe/lrama -o parse.tmp.c --header=parse.tmp.h --profile=memory tmp/parse.tmp.y
 ```
 
 Then "tmp/memory_profiler.txt" is generated.
+
+## Error specification matcher generation
+
+To measure the cost of generating a matcher for 100 clauses on CRuby's grammar,
+use the preprocessed grammar from step 1.
+
+```sh
+ruby doc/development/error_spec_benchmark.rb tmp/parse.tmp.y
+```
+
+The timer starts after Lrama builds the parser tables. The script prints the
+matcher generation time and the bytes occupied by the matcher and parser
+integer tables. Pass a second argument to change the number of clauses.

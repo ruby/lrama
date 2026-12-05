@@ -1,0 +1,59 @@
+# Generated from lib/lrama/error_spec/grammar_view.rb with RBS::Inline
+
+module Lrama
+  module ErrorSpec
+    # Numbers in the matcher are the symbol and state indices of this parser.
+    class GrammarView
+      attr_reader start_name: String
+
+      attr_reader state_count: Integer
+
+      attr_reader term_count: Integer
+
+      attr_reader symbol_numbers: Array[Integer]
+
+      attr_reader gotos: Array[Hash[Integer, Integer]]
+
+      # @rbs (Grammar grammar, States states, Context context) -> void
+      def initialize: (Grammar grammar, States states, Context context) -> void
+
+      # @rbs (String name) -> Integer
+      def symbol_number: (String name) -> Integer
+
+      # @rbs (String name) -> Integer
+      def terminal_number: (String name) -> Integer
+
+      # @rbs (String name) -> Array[Integer]
+      def first: (String name) -> Array[Integer]
+
+      # @rbs (Integer number) -> String
+      def symbol_name: (Integer number) -> String
+
+      # @rbs (Integer number) -> String?
+      def symbol_tag: (Integer number) -> String?
+
+      # @rbs (Integer number) -> Array[Integer]
+      def symbol_states: (Integer number) -> Array[Integer]
+
+      # @rbs (String? lhs, Array[String] parts) -> Array[Integer]
+      def filter: (String? lhs, Array[String] parts) -> Array[Integer]
+
+      # @rbs () -> bool
+      def error_without_lookahead?: () -> bool
+
+      # @rbs () -> Redgraph
+      def redgraph: () -> Redgraph
+
+      # @rbs () -> Array[Array[[Integer, Integer, Integer]]]
+      def reductions: () -> Array[Array[[ Integer, Integer, Integer ]]]
+
+      private
+
+      # @rbs (Array[Integer | String] glob, Array[Integer] rhs) -> Array[Integer]
+      def matching_dots: (Array[Integer | String] glob, Array[Integer] rhs) -> Array[Integer]
+
+      # @rbs (Array[Integer | String] glob, Array[Integer] rhs) -> Array[Integer]
+      def prefix_lengths: (Array[Integer | String] glob, Array[Integer] rhs) -> Array[Integer]
+    end
+  end
+end

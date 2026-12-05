@@ -79,6 +79,20 @@ Enter the formula:
 => 9
 ```
 
+### Diagnose syntax errors with stack patterns
+
+Generate a parser with an experimental stack-pattern specification. The
+calculator reports `use a single '/' for integer division` when a user types
+two slashes.
+
+```sh
+lrama --error-spec=sample/calc.errors -o calc.c sample/calc.y
+cc calc.c -o calc
+printf '9//2\n' | ./calc
+```
+
+See the rule syntax and interpreter examples in [Syntax error specifications](doc/error_spec.md).
+
 ### Compare parser automata
 
 `lrama diff OLD NEW` compares the states, transitions, reductions and conflicts of

@@ -1,0 +1,23 @@
+# Generated from lib/lrama/error_spec/codegen/tables.rb with RBS::Inline
+
+module Lrama
+  module ErrorSpec
+    module Codegen
+      class Tables
+        # @rbs (Array[Machine::Pattern] patterns) -> void
+        def initialize: (Array[Machine::Pattern] patterns) -> void
+
+        # @rbs () -> String
+        def render: () -> String
+
+        private
+
+        # @rbs (Array[Integer] values) -> Integer
+        def record: (Array[Integer] values) -> Integer
+
+        # @rbs (Machine::Pattern pattern) -> Array[Integer]
+        def pack: (Machine::Pattern pattern) -> Array[Integer]
+      end
+    end
+  end
+end

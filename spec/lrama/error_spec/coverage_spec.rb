@@ -1,0 +1,49 @@
+# frozen_string_literal: true
+
+require "lrama/error_spec"
+require "tmpdir"
+
+RSpec.describe "Error specification coverage warnings" do
+  let(:pipeline) { Lrama::Pipeline.new }
+  let(:grammar) { pipeline.build_grammar(File.read(sample_path("calc.y")), "calc.y") }
+  let(:view) do
+    states = pipeline.compute_states(grammar)
+    Lrama::ErrorSpec::GrammarView.new(grammar, states, Lrama::Context.new(states))
+  end
+
+  def compile(body)
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "diagnostics.errors")
+      File.write(path, "\nrule diagnose = parse error\n" + body)
+      Lrama::ErrorSpec.compile(path, grammar, view)
+    end
+  end
+
+  it "names an unproven stack top and lookahead at the declaration of the rule" do
+    expect { compile("| _ {}") }.to output(
+      /diagnostics\.errors:2: warning: rule diagnose may leave syntax errors uncovered.*state 0, lookahead YYEOF/
+    ).to_stderr
+  end
+
+  it "combines a filter on the initial state with a wildcard on noninitial states" do
+    expect { compile("| / list: . {}\n| _ {}") }.not_to output.to_stderr
+  end
+
+  it "combines guarded clauses whose lookaheads partition the terminals" do
+    groups = grammar.terms.map(&:name).each_slice(4)
+    clauses = groups.map { |tokens| "| @ #{tokens.join(', ')} {}" }
+    expect { compile(clauses.join("\n")) }.not_to output.to_stderr
+    expect { compile(clauses.drop(1).join("\n")) }.to output(/lookahead YYEOF/).to_stderr
+  end
+
+  it "warns for filters that match no parser states, including filters inside reductions" do
+    expect { compile("| / {}\n| {}") }.to output(/diagnostics\.errors:3: warning: item filter \/ matches no parser states/).to_stderr
+    expect { compile("| [expr / _* . NUM NUM] {}\n| {}") }.to output(/item filter \/ _\* \. NUM NUM matches no parser states/).to_stderr
+    expect { compile("| / _* . _* {}\n| {}") }.not_to output.to_stderr
+  end
+
+  it "does not rely on partial actions to cover possible errors" do
+    expect { compile("| %partial { YYERROR_SPEC_REJECT; }") }.to output(/may leave syntax errors uncovered/).to_stderr
+    expect { compile("| %partial { YYERROR_SPEC_REJECT; }\n| {}") }.not_to output.to_stderr
+  end
+end

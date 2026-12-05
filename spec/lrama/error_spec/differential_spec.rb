@@ -1,0 +1,89 @@
+# frozen_string_literal: true
+
+require "open3"
+require "lrama/error_spec/simulator"
+require "lrama/error_spec/syntax/parser"
+
+RSpec.describe "Error specifications for printf conversion directives" do
+  let(:path) { fixture_path("error_spec/format.y") }
+  let(:spec_path) { fixture_path("error_spec/format.errors") }
+  let(:pipeline) { Lrama::Pipeline.new }
+  let(:grammar) { pipeline.build_grammar(File.read(path), path) }
+  let(:states) { pipeline.compute_states(grammar) }
+  let(:context) { Lrama::Context.new(states) }
+  let(:view) { Lrama::ErrorSpec::GrammarView.new(grammar, states, context) }
+  let(:simulator) { Lrama::ErrorSpec::Simulator.new(context) }
+  let(:machine) do
+    spec = Lrama::ErrorSpec::Syntax::Parser.parse(File.read(spec_path), spec_path)
+    Lrama::ErrorSpec::Machine.new(view, spec, spec_path)
+  end
+  let(:token_numbers) do
+    tokens = {"!" => view.terminal_number("BAD")}
+    ('0'..'9').each { |c| tokens[c] = view.terminal_number("DIGIT") }
+    %w[% - * d x].each { |c| tokens[c] = view.terminal_number("'#{c}'") }
+    tokens
+  end
+
+  def mutated_directives(count)
+    random = Random.new(733)
+    inputs = {}
+    while inputs.size < count
+      flag = random.rand(2).zero? ? "-" : ""
+      digits = Array.new(random.rand(1..14)) { random.rand(10) }.join
+      conversion = random.rand(2).zero? ? "d" : "x"
+      candidates = ["%#{flag}#{digits}!", "%#{flag}#{digits}", "%#{flag}#{digits}*",
+                    "%#{flag}#{digits}#{conversion}!", "#{digits}#{conversion}"]
+      inputs[candidates.sample(random: random)] = true
+    end
+    inputs.keys
+  end
+
+  def ruby_diagnostic(input)
+    result = simulator.parse(input.each_char.map { |char| token_numbers.fetch(char) })
+    return "accepted" if result.accepted?
+
+    machine.patterns.first.each_with_index do |patterns, index|
+      pattern = patterns.first
+      frames = machine.match(pattern, result.stack, result.lookahead)
+      next unless frames
+      # Before a conversion letter, each byte of the directive occupies one frame.
+      case index
+      when 0
+        column = frames.fetch(pattern.captures.fetch("digit")).last
+        digit = input[column - 1].to_i
+        next if digit < 5
+        return "digit #{digit} at #{column}"
+      when 1
+        first, last = frames.fetch(pattern.captures.fetch("size"))
+        return "width #{first}..#{last + 1}"
+      when 2 then return "incomplete"
+      when 3 then return "start"
+      when 4 then return "invalid"
+      end
+    end
+    raise "no matching clause for #{input.inspect}"
+  end
+
+  it "agrees on clauses, values and spans for 10,000 distinct mutations" do
+    known = {"%d" => "accepted", "%-12x" => "accepted", "%*d" => "accepted", "%%" => "accepted",
+             "%-57!" => "digit 7 at 4", "%-42!" => "width 3..5", "%!" => "width 2..2",
+             "%3" => "incomplete", "4d" => "start", "%d!" => "invalid", "%3*" => "invalid"}
+    inputs = known.keys + mutated_directives(10_000)
+    Dir.mktmpdir do |dir|
+      compiler = ENV.fetch("COMPILER", "cc")
+      source = File.join(dir, compiler.include?("++") ? "format.cpp" : "format.c")
+      binary = File.join(dir, "format")
+      Lrama::Command.new(["--error-spec=#{spec_path}", "-o", source, path]).run
+      _, error, status = Open3.capture3(compiler, source, "-o", binary)
+      expect(status.success?).to be(true), error
+      out, error, status = Open3.capture3(binary, stdin_data: inputs.join("\n") + "\n")
+      expect(status.success?).to be(true), error
+      lines = out.lines.map(&:chomp)
+      expect(lines.take(known.size)).to eq(known.values)
+      expect(lines.size).to eq(inputs.size)
+      inputs.each_with_index do |input, i|
+        expect(lines[i]).to eq(ruby_diagnostic(input)), "diagnostic mismatch for #{input.inspect}"
+      end
+    end
+  end
+end
