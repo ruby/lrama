@@ -91,7 +91,9 @@ cc calc.c -o calc
 printf '9//2\n' | ./calc
 ```
 
-See the rule syntax and interpreter examples in [Syntax error specifications](doc/error_spec.md).
+Use `lrama error-spec enumerate --sentences` to find inputs that still reach
+the fallback diagnostic. See [Syntax error specifications](doc/error_spec.md)
+for the rule syntax and examples.
 
 ### Compare parser automata
 

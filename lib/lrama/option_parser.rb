@@ -62,10 +62,26 @@ module Lrama
         end
       end
 
+      if (report = @options.error_spec_report)
+        paths = [@options.grammar_file, @options.error_spec, @options.outfile, @options.header_file,
+                 @options.report_file, @options.graph_snapshot_file]
+        paths << @options.diagram_file if @options.diagram
+        destination = output_path(report)
+        if paths.compact.any? { |path| output_path(path) == destination || File.identical?(path, report) }
+          abort "--error-spec-report must use a separate file: #{report}"
+        end
+      end
       @options
     end
 
     private
+
+    # @rbs (String path) -> String
+    def output_path(path)
+      File.realdirpath(path)
+    rescue Errno::ENOENT
+      File.expand_path(path)
+    end
 
     # @rbs (Array[String]) -> void
     def parse_by_option_parser(argv)
@@ -75,7 +91,7 @@ module Lrama
 
           Usage: lrama [options] FILE
                  lrama diff [options] OLD NEW
-                 lrama error-spec {check|interpret} [options] FILE
+                 lrama error-spec {check|interpret|enumerate} [options] FILE
 
           Use ./diff or ./error-spec to read a grammar file with the same name as a subcommand.
         BANNER
@@ -117,6 +133,8 @@ module Lrama
         end
         o.on('-o', '--output=FILE', 'leave output to FILE') {|v| @options.outfile = v }
         o.on('--error-spec=FILE', 'embed syntax error diagnostics from FILE') {|v| @options.error_spec = v }
+        o.on('--error-spec-report=FILE', 'write a Markdown coverage report') {|v| @options.error_spec_report = v }
+        o.on('--error-spec-strict', 'require complete coverage and no redundant clauses') { @options.error_spec_strict = true }
         o.on('--trace=TRACES', Array, 'also output trace logs at runtime') {|v| @trace = v }
         o.on_tail ''
         o.on_tail 'TRACES is a list of comma-separated words that can include:'

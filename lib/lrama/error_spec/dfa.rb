@@ -51,6 +51,12 @@ module Lrama
         best
       end
 
+      # @rbs (Integer row, Integer state) -> [Integer, bool]
+      def advance(row, state)
+        dest, _, accept = edge(row, state)
+        [dest, !accept.nil?]
+      end
+
       # A symbol consumes one frame, then accepts without inspecting the
       # next one. Encode failure, zero frames and one frame as 0, 1 and 2.
       # @rbs () -> Array[Integer]?

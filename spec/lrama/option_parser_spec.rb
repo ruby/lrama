@@ -43,7 +43,7 @@ RSpec.describe Lrama::OptionParser do
 
           Usage: lrama [options] FILE
                  lrama diff [options] OLD NEW
-                 lrama error-spec {check|interpret} [options] FILE
+                 lrama error-spec {check|interpret|enumerate} [options] FILE
 
           Use ./diff or ./error-spec to read a grammar file with the same name as a subcommand.
 
@@ -65,6 +65,8 @@ RSpec.describe Lrama::OptionParser do
                   --graph-snapshot[=FILE]      also write the automaton as a JSON snapshot
               -o, --output=FILE                leave output to FILE
                   --error-spec=FILE            embed syntax error diagnostics from FILE
+                  --error-spec-report=FILE     write a Markdown coverage report
+                  --error-spec-strict          require complete coverage and no redundant clauses
                   --trace=TRACES               also output trace logs at runtime
                   --diagram=[FILE]             generate a diagram of the rules
                   --profile=PROFILES           profiles parser generation parts

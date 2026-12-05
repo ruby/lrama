@@ -23,6 +23,9 @@ module Lrama
       # @rbs (Array[Integer] stack, Integer count) -> [Integer, Array[Array[Integer]]]?
       def match: (Array[Integer] stack, Integer count) -> [ Integer, Array[Array[Integer]] ]?
 
+      # @rbs (Integer row, Integer state) -> [Integer, bool]
+      def advance: (Integer row, Integer state) -> [ Integer, bool ]
+
       # A symbol consumes one frame, then accepts without inspecting the
       # next one. Encode failure, zero frames and one frame as 0, 1 and 2.
       # @rbs () -> Array[Integer]?

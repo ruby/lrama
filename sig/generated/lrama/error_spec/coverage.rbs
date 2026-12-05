@@ -2,15 +2,65 @@
 
 module Lrama
   module ErrorSpec
-    # A bit for a stack-top state means the pattern accepts whatever is below it.
     class Coverage
+      class Gap < Struct[String? | Integer | Array[Integer] | String | Array[String] | bool]
+        attr_accessor rule(): String?
+
+        attr_accessor state(): Integer
+
+        attr_accessor stack(): Array[Integer]
+
+        attr_accessor lookahead(): String
+
+        attr_accessor sentence(): Array[String]
+
+        attr_accessor pattern(): String
+
+        attr_accessor conditional(): bool
+
+        def self.new: (?String? rule, ?Integer state, ?Array[Integer] stack, ?String lookahead, ?Array[String] sentence, ?String pattern, ?bool conditional) -> instance
+                    | (?rule: String?, ?state: Integer, ?stack: Array[Integer], ?lookahead: String, ?sentence: Array[String], ?pattern: String, ?conditional: bool) -> instance
+      end
+
+      class Redundancy < Struct[String | Integer | Array[Integer]]
+        attr_accessor rule(): String
+
+        attr_accessor clause(): Integer
+
+        attr_accessor line(): Integer
+
+        attr_accessor covered_by(): Array[Integer]
+
+        def self.new: (?String rule, ?Integer clause, ?Integer line, ?Array[Integer] covered_by) -> instance
+                    | (?rule: String, ?clause: Integer, ?line: Integer, ?covered_by: Array[Integer]) -> instance
+      end
+
+      class Report < Struct[bool | Array[Gap] | Array[Redundancy]]
+        attr_accessor complete(): bool
+
+        attr_accessor uncovered(): Array[Gap]
+
+        attr_accessor redundant(): Array[Redundancy]
+
+        def self.new: (?bool complete, ?Array[Gap] uncovered, ?Array[Redundancy] redundant) -> instance
+                    | (?complete: bool, ?uncovered: Array[Gap], ?redundant: Array[Redundancy]) -> instance
+      end
+
+      type gap_key = [ String?, Integer, Integer, bool ]
+
       # @rbs (GrammarView view) -> void
       def initialize: (GrammarView view) -> void
 
       # @rbs (Syntax::Parser::Spec spec, Machine machine, String path) -> void
       def warn_uncovered: (Syntax::Parser::Spec spec, Machine machine, String path) -> void
 
+      # @rbs (?Syntax::Parser::Spec? spec, ?Machine? machine, ?timeout: Numeric) -> Report
+      def analyze: (?Syntax::Parser::Spec? spec, ?Machine? machine, ?timeout: Numeric) -> Report
+
       private
+
+      # @rbs (Reachability search, Syntax::Parser::Rule? rule, Array[Array[Machine::Pattern]] patterns, Hash[gap_key, Gap] gaps) -> Array[Redundancy]
+      def analyze_rule: (Reachability search, Syntax::Parser::Rule? rule, Array[Array[Machine::Pattern]] patterns, Hash[gap_key, Gap] gaps) -> Array[Redundancy]
 
       # @rbs (Dfa dfa) -> Integer
       def covered_tops: (Dfa dfa) -> Integer

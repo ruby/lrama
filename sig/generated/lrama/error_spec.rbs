@@ -5,7 +5,15 @@ module Lrama
     class Error < StandardError
     end
 
+    DEFAULT_TIMEOUT: ::Integer
+
     # @rbs (String path, Grammar grammar, GrammarView view) -> Codegen::C
     def self.compile: (String path, Grammar grammar, GrammarView view) -> Codegen::C
+
+    # @rbs (String? path, Grammar grammar, GrammarView view, timeout: Numeric) -> [Codegen::C?, Coverage::Report]
+    def self.analyze: (String? path, Grammar grammar, GrammarView view, timeout: Numeric) -> [ Codegen::C?, Coverage::Report ]
+
+    # @rbs (String path, Grammar grammar, GrammarView view) -> [Syntax::Parser::Spec, Machine, Codegen::C]
+    def self.prepare: (String path, Grammar grammar, GrammarView view) -> [ Syntax::Parser::Spec, Machine, Codegen::C ]
   end
 end

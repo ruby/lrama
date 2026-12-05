@@ -1,10 +1,34 @@
 # rbs_inline: enabled
 # frozen_string_literal: true
 
+require_relative "reachability"
+
 module Lrama
   module ErrorSpec
-    # A bit for a stack-top state means the pattern accepts whatever is below it.
     class Coverage
+      Gap = Struct.new(
+        :rule,        #: String?
+        :state,       #: Integer
+        :stack,       #: Array[Integer]
+        :lookahead,   #: String
+        :sentence,    #: Array[String]
+        :pattern,     #: String
+        :conditional, #: bool
+      )
+      Redundancy = Struct.new(
+        :rule,       #: String
+        :clause,     #: Integer
+        :line,       #: Integer
+        :covered_by, #: Array[Integer]
+      )
+      Report = Struct.new(
+        :complete,   #: bool
+        :uncovered,  #: Array[Gap]
+        :redundant,  #: Array[Redundancy]
+      )
+      # @rbs!
+      #   type gap_key = [String?, Integer, Integer, bool]
+
       # @rbs (GrammarView view) -> void
       def initialize(view)
         @view = view
@@ -40,7 +64,64 @@ module Lrama
         end
       end
 
+      # @rbs (?Syntax::Parser::Spec? spec, ?Machine? machine, ?timeout: Numeric) -> Report
+      def analyze(spec = nil, machine = nil, timeout: 30)
+        gaps = {} #: Hash[gap_key, Gap]
+        redundant = [] #: Array[Redundancy]
+        begin
+          search = Reachability.new(@view, timeout)
+          search.build
+          if spec && machine
+            spec.rules.each_with_index do |rule, r|
+              redundant.concat(analyze_rule(search, rule, machine.patterns.fetch(r), gaps))
+            end
+          else
+            analyze_rule(search, nil, [], gaps)
+          end
+        rescue Reachability::Incomplete
+          return Report.new(false, gaps.values, [])
+        end
+        Report.new(true, gaps.values, redundant)
+      end
+
       private
+
+      # @rbs (Reachability search, Syntax::Parser::Rule? rule, Array[Array[Machine::Pattern]] patterns, Hash[gap_key, Gap] gaps) -> Array[Redundancy]
+      def analyze_rule(search, rule, patterns, gaps)
+        reachable = {} #: Hash[Integer, bool]
+        shadowed = Hash.new { |h, k| h[k] = [] } #: Hash[Integer, Array[Integer]]
+        clauses = {} #: Hash[Integer, Integer]
+        patterns.each_with_index { |group, c| group.each { |p| clauses[p.id] = c } }
+        search.errors(patterns.flatten(1)) do |top, token, matches, prefix|
+          total = nil #: Integer?
+          matches.map { |id| clauses.fetch(id) }.uniq.each do |c|
+            if total
+              shadowed[c] << total + 1 unless shadowed[c].include?(total + 1)
+            else
+              reachable[c] = true
+              total = c unless rule && rule.clauses.fetch(c).partial
+            end
+          end
+          next if total
+          conditional = !matches.empty?
+          key = [rule && rule.name, top, token, conditional] #: gap_key
+          previous = gaps[key]
+          length = prefix.length + (token == Simulator::EMPTY ? 0 : 1)
+          next if previous && previous.sentence.length <= length
+          sentence = prefix.tokens { search.check_time }
+          sentence << token unless token == Simulator::EMPTY
+          result = search.parser.parse(sentence) { search.check_time }
+          symbols = result.stack.drop(1).map { |s| @view.stack_symbol(s) }
+          guard = token == Simulator::EMPTY ? "" : "@ #{@view.symbol_name(token)}"
+          pattern = [symbols.join("; "), guard].reject(&:empty?).join(" ")
+          gaps[key] = Gap.new(rule && rule.name, top, result.stack, @view.symbol_name(token),
+                              sentence.map { |t| @view.symbol_name(t) }, pattern, conditional)
+        end
+        return [] unless rule
+        rule.clauses.each_with_index.map do |clause, c|
+          Redundancy.new(rule.name, c + 1, clause.line, shadowed[c].sort) unless reachable[c]
+        end.compact
+      end
 
       # @rbs (Dfa dfa) -> Integer
       def covered_tops(dfa)
