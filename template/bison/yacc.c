@@ -266,6 +266,21 @@ typedef int yy_state_fast_t;
 # endif
 #endif
 
+/* Tell the compiler that EXPR is rarely true, so that the code for it is
+   kept out of the hot path.  */
+#ifndef YY_UNLIKELY
+# if defined __GNUC__ || defined __clang__
+#  define YY_UNLIKELY(Expr) __builtin_expect (!!(Expr), 0)
+# elif defined __has_builtin
+#  if __has_builtin (__builtin_expect)
+#   define YY_UNLIKELY(Expr) __builtin_expect (!!(Expr), 0)
+#  endif
+# endif
+#endif
+#ifndef YY_UNLIKELY
+# define YY_UNLIKELY(Expr) (Expr)
+#endif
+
 /* Suppress unused-variable warnings by "using" E.  */
 #if ! defined lint || defined __GNUC__
 # define YY_USE(E) ((void) (E))
@@ -655,7 +670,7 @@ enum { YYENOMEM = -2 };
 
 # define YYDPRINTF(Args)                        \
 do {                                            \
-  if (yydebug)                                  \
+  if (YY_UNLIKELY (yydebug))                    \
     YYFPRINTF Args;                             \
 } while (0)
 
@@ -722,7 +737,7 @@ yy_location_print_ (FILE *yyo, YYLTYPE const * const yylocp)
 
 # define YY_SYMBOL_PRINT(Title, Kind, Value, Location<%= output.user_args %>) \
 do {                                                                      \
-  if (yydebug)                                                            \
+  if (YY_UNLIKELY (yydebug))                                              \
     {                                                                     \
       YYFPRINTF (stderr, "%s ", Title);                                   \
       yy_symbol_print (stderr,                                            \
@@ -793,7 +808,7 @@ yy_stack_print (yy_state_t *yybottom, yy_state_t *yytop<%= output.user_formals %
 
 # define YY_STACK_PRINT(Bottom, Top<%= output.user_args %>)     \
 do {                                                            \
-  if (yydebug)                                                  \
+  if (YY_UNLIKELY (yydebug))                                    \
     yy_stack_print ((Bottom), (Top)<%= output.user_args %>);    \
 } while (0)
 
@@ -825,7 +840,7 @@ yy_reduce_print (yy_state_t *yyssp, YYSTYPE *yyvsp, YYLTYPE *yylsp,
 
 # define YY_REDUCE_PRINT(Rule<%= output.user_args %>) \
 do {                                    \
-  if (yydebug)                          \
+  if (YY_UNLIKELY (yydebug))            \
     yy_reduce_print (yyssp, yyvsp, yylsp, Rule<%= output.user_args %>); \
 } while (0)
 
