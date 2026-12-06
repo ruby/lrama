@@ -236,6 +236,11 @@ module Lrama
       end.join
     end
 
+    # @rbs () -> bool
+    def eliminate_unit_rules?
+      @grammar.eliminate_unit_rules?
+    end
+
     # b4_user_actions
     def user_actions
       action = @context.states.rules.map do |rule|

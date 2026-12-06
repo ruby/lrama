@@ -596,6 +596,14 @@ static const <%= output.int_type_for(output.context.yyr2) %> yyr2[] =
 {
 <%= output.int_array_to_string(output.context.yyr2) %>
 };
+<%- if output.eliminate_unit_rules? -%>
+
+/* YYUNIT[RULE-NUM] -- Whether RULE-NUM is a unit rule without semantic action.  */
+static const <%= output.int_type_for(output.context.yyunit) %> yyunit[] =
+{
+<%= output.int_array_to_string(output.context.yyunit) %>
+};
+<%- end -%>
 
 
 enum { YYENOMEM = -2 };
@@ -1798,6 +1806,29 @@ yydefault:
 | yyreduce -- do a reduction.  |
 `-----------------------------*/
 yyreduce:
+<%- if output.eliminate_unit_rules? -%>
+  /* A unit rule without semantic action only replaces the state on the top.  */
+  if (yyunit[yyn]
+#if YYDEBUG
+      && !yydebug
+#endif
+      )
+    {
+      const int yylhs = yyr1[yyn] - YYNTOKENS;
+      const int yyi = yypgoto[yylhs] + yyssp[-1];
+      yystate = (0 <= yyi && yyi <= YYLAST && yycheck[yyi] == yyssp[-1]
+                 ? yytable[yyi]
+                 : yydefgoto[yylhs]);
+      yyerror_range[1] = *yylsp;
+      YY_IGNORE_USELESS_CAST_BEGIN
+      *yyssp = YY_CAST (yy_state_t, yystate);
+      YY_IGNORE_USELESS_CAST_END
+      if (yystate == YYFINAL)
+        YYACCEPT;
+      goto yybackup;
+    }
+
+<%- end -%>
   /* yyn is the number of a rule to reduce with.  */
   yylen = yyr2[yyn];
 

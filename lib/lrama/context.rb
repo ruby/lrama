@@ -163,6 +163,18 @@ module Lrama
       return a
     end
 
+    # Mapping from rule number to whether the rule is a unit rule without
+    # semantic action.
+    def yyunit
+      a = [0]
+
+      @states.rules.each do |rule|
+        a << (unit_rule_without_action?(rule) ? 1 : 0)
+      end
+
+      return a
+    end
+
     private
 
     # Compute these
@@ -205,6 +217,35 @@ module Lrama
       @states.states.count + (nterm_number - @states.terms.count)
     end
 
+    # @rbs (Grammar::Rule rule) -> bool
+    def unit_rule_without_action?(rule)
+      rule.rhs.count == 1 && rule.token_code.nil? && !rule.initial_rule?
+    end
+
+    # Returns `A: X`, a unit rule without semantic action, if reducing by it
+    # is the only action of the state. Then a transition by X into the state
+    # can go directly to the destination of A from the same state.
+    #
+    # @rbs (State state) -> Grammar::Rule?
+    def eliminable_unit_rule(state)
+      return nil unless @states.eliminate_unit_rules?
+
+      rule = state.default_reduction_rule
+      return nil unless rule && unit_rule_without_action?(rule)
+      return nil unless state.term_transitions.empty? && state.nterm_transitions.empty?
+      return nil unless state.reduces.count == 1
+
+      rule
+    end
+
+    # @rbs (State from_state, State to_state) -> State
+    def follow_eliminated_unit_rules(from_state, to_state)
+      while (rule = eliminable_unit_rule(to_state))
+        to_state = from_state.transition(rule.lhs)
+      end
+      to_state
+    end
+
     def compute_yydefact
       # Default action (shift/reduce/error) for each state.
       # Index is state id, value is `rule id + 1` of a default reduction.
@@ -230,7 +271,7 @@ module Lrama
 
         # Shift is selected when S/R conflict exists.
         state.selected_term_transitions.each do |shift|
-          actions[shift.next_sym.number] = shift.to_state.id
+          actions[shift.next_sym.number] = follow_eliminated_unit_rules(state, shift.to_state).id
         end
 
         state.resolved_conflicts.select do |conflict|
@@ -296,7 +337,7 @@ module Lrama
         state.nterm_transitions.each do |goto|
           key = goto.next_sym
           nterm_to_to_states[key] ||= []
-          nterm_to_to_states[key] << [state, goto.to_state] # [from_state, to_state]
+          nterm_to_to_states[key] << [state, follow_eliminated_unit_rules(state, goto.to_state)] # [from_state, to_state]
         end
       end
 

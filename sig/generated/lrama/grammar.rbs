@@ -241,6 +241,9 @@ module Lrama
     # @rbs () -> bool
     def ielr_defined?: () -> bool
 
+    # @rbs () -> bool
+    def eliminate_unit_rules?: () -> bool
+
     private
 
     # @rbs (Node::Base node) -> void

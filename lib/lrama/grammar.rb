@@ -336,6 +336,11 @@ module Lrama
       @define.key?('lr.type') && @define['lr.type'] == 'ielr'
     end
 
+    # @rbs () -> bool
+    def eliminate_unit_rules?
+      @define.key?('lr.eliminate-unit-rules') && @define['lr.eliminate-unit-rules'] != 'false'
+    end
+
     private
 
     # @rbs (Node::Base node) -> void
