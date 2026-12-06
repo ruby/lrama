@@ -4,6 +4,11 @@ source 'https://rubygems.org'
 
 gemspec
 
+if Gem.ruby_version >= Gem::Version.new("3.4")
+  gem "flexr", "3.1.0", require: false
+  gem "parser", "~> 3.3", require: false
+end
+
 gem "memory_profiler"
 gem "pry"
 gem "racc", "1.8.1"

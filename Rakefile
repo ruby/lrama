@@ -7,6 +7,11 @@ namespace "build" do
   task :parser do
     sh "bundle exec racc parser.y --embedded --frozen -o lib/lrama/parser.rb -t --log-file=parser.output"
   end
+
+  desc "build the lexer from grammar.l"
+  task :lexer do
+    sh "bundle exec flexr generate grammar.l --standalone --ruby-regexp --target-ruby 2.5 -o lib/lrama/lexer/grammar_scanner.rb"
+  end
 end
 
 require 'rspec/core/rake_task'

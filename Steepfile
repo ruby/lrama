@@ -11,6 +11,7 @@ target :lib do
   check "lib/lrama/grammar"
   check "lib/lrama/automaton"
   check "lib/lrama/lexer"
+  ignore "lib/lrama/lexer/grammar_scanner.rb"
   check "lib/lrama/reporter"
   check "lib/lrama/state"
   check "lib/lrama/states"

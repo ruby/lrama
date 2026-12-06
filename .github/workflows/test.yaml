@@ -136,6 +136,10 @@ jobs:
         run: |
           bundle exec rake build:parser
           git diff --color --no-ext-diff --ignore-submodules --exit-code lib/lrama/parser.rb
+      - name: Check that the lexer is up to date
+        run: |
+          bundle exec rake build:lexer
+          git diff --exit-code lib/lrama/lexer/grammar_scanner.rb
   steep-check:
     runs-on: ubuntu-22.04
     strategy:
