@@ -322,7 +322,7 @@ rule
           )
           result.append(node)
         }
-    | rule_rhs symbol parameterized_suffix
+    | rule_rhs symbol parameterized_suffix named_ref? TAG?
         {
           on_action_error("intermediate %prec in a rule", val[1]) if @trailing_prec_seen
           argument = Grammar::Node::RuleRhs::Symbol.new(
@@ -330,7 +330,8 @@ rule
           )
           node = Grammar::Node::RuleRhs::InstantiateRule.new(
             name: parameterized_rule_name(val[2]), args: [argument],
-            location: val[1].loc
+            alias_name: val[3], lhs_tag: val[4],
+            location: merge_locations(val[1].loc, val[4]&.loc)
           )
           result.append(node)
         }
