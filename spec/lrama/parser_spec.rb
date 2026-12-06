@@ -3017,6 +3017,220 @@ RSpec.describe Lrama::Parser do
           end
         end
 
+        context "when nested rules with suffixes and tags" do
+          let(:path) { "parameterized/user_defined/nested_rules_with_suffixes_and_tags.y" }
+
+          it "expands parameterized rules" do
+            expect(grammar.nterms.sort_by(&:number)).to match_symbols([
+              Sym.new(id: Sym::Id.new(name: "$accept", kind: :ident), alias_name: nil, number: 5, tag: nil, term: false, token_id: 0, nullable: false),
+              Sym.new(id: Sym::Id.new(name: "option_number", kind: :ident), alias_name: nil, number: 6, tag: T::Tag.new(s_value: "<i>"), term: false, token_id: 1, nullable: true),
+              Sym.new(id: Sym::Id.new(name: "nonempty_list_number", kind: :ident), alias_name: nil, number: 7, tag: T::Tag.new(s_value: "<i>"), term: false, token_id: 2, nullable: false),
+              Sym.new(id: Sym::Id.new(name: "list_number", kind: :ident), alias_name: nil, number: 8, tag: T::Tag.new(s_value: "<i>"), term: false, token_id: 3, nullable: true),
+              Sym.new(id: Sym::Id.new(name: "suffixes_number", kind: :ident), alias_name: nil, number: 9, tag: T::Tag.new(s_value: "<i>"), term: false, token_id: 4, nullable: false),
+              Sym.new(id: Sym::Id.new(name: "option_number_alias", kind: :ident), alias_name: nil, number: 10, tag: T::Tag.new(s_value: "<i>"), term: false, token_id: 5, nullable: true),
+              Sym.new(id: Sym::Id.new(name: "nonempty_list_number_alias", kind: :ident), alias_name: nil, number: 11, tag: T::Tag.new(s_value: "<i>"), term: false, token_id: 6, nullable: false),
+              Sym.new(id: Sym::Id.new(name: "list_number_alias", kind: :ident), alias_name: nil, number: 12, tag: T::Tag.new(s_value: "<i>"), term: false, token_id: 7, nullable: true),
+              Sym.new(id: Sym::Id.new(name: "named_suffixes_number_alias", kind: :ident), alias_name: nil, number: 13, tag: T::Tag.new(s_value: "<i>"), term: false, token_id: 8, nullable: false),
+              Sym.new(id: Sym::Id.new(name: "program", kind: :ident), alias_name: nil, number: 14, tag: nil, term: false, token_id: 9, nullable: false),
+            ])
+
+            expect(grammar.rules).to eq([
+              Rule.new(
+                id: 0,
+                lhs: grammar.find_symbol_by_s_value!("$accept"),
+                rhs: [
+                  grammar.find_symbol_by_s_value!("program"),
+                  grammar.find_symbol_by_s_value!("YYEOF"),
+                ],
+                token_code: nil,
+                nullable: false,
+                precedence_sym: grammar.find_symbol_by_s_value!("YYEOF"),
+                lineno: 25,
+              ),
+              Rule.new(
+                id: 1,
+                lhs: grammar.find_symbol_by_s_value!("option_number"),
+                rhs: [],
+                lhs_tag: T::Tag.new(s_value: "<i>"),
+                token_code: nil,
+                nullable: true,
+                precedence_sym: nil,
+                lineno: 25,
+              ),
+              Rule.new(
+                id: 2,
+                lhs: grammar.find_symbol_by_s_value!("option_number"),
+                rhs: [
+                  grammar.find_symbol_by_s_value!("number"),
+                ],
+                lhs_tag: T::Tag.new(s_value: "<i>"),
+                token_code: nil,
+                nullable: false,
+                precedence_sym: grammar.find_symbol_by_s_value!("number"),
+                lineno: 25,
+              ),
+              Rule.new(
+                id: 3,
+                lhs: grammar.find_symbol_by_s_value!("nonempty_list_number"),
+                rhs: [
+                  grammar.find_symbol_by_s_value!("number"),
+                ],
+                lhs_tag: T::Tag.new(s_value: "<i>"),
+                token_code: nil,
+                nullable: false,
+                precedence_sym: grammar.find_symbol_by_s_value!("number"),
+                lineno: 25,
+              ),
+              Rule.new(
+                id: 4,
+                lhs: grammar.find_symbol_by_s_value!("nonempty_list_number"),
+                rhs: [
+                  grammar.find_symbol_by_s_value!("nonempty_list_number"),
+                  grammar.find_symbol_by_s_value!("number"),
+                ],
+                lhs_tag: T::Tag.new(s_value: "<i>"),
+                token_code: nil,
+                nullable: false,
+                precedence_sym: grammar.find_symbol_by_s_value!("number"),
+                lineno: 25,
+              ),
+              Rule.new(
+                id: 5,
+                lhs: grammar.find_symbol_by_s_value!("list_number"),
+                rhs: [],
+                lhs_tag: T::Tag.new(s_value: "<i>"),
+                token_code: nil,
+                nullable: true,
+                precedence_sym: nil,
+                lineno: 25,
+              ),
+              Rule.new(
+                id: 6,
+                lhs: grammar.find_symbol_by_s_value!("list_number"),
+                rhs: [
+                  grammar.find_symbol_by_s_value!("list_number"),
+                  grammar.find_symbol_by_s_value!("number"),
+                ],
+                lhs_tag: T::Tag.new(s_value: "<i>"),
+                token_code: nil,
+                nullable: false,
+                precedence_sym: grammar.find_symbol_by_s_value!("number"),
+                lineno: 25,
+              ),
+              Rule.new(
+                id: 7,
+                lhs: grammar.find_symbol_by_s_value!("suffixes_number"),
+                rhs: [
+                  grammar.find_symbol_by_s_value!("option_number"),
+                  grammar.find_symbol_by_s_value!("nonempty_list_number"),
+                  grammar.find_symbol_by_s_value!("list_number"),
+                ],
+                lhs_tag: T::Tag.new(s_value: "<i>"),
+                token_code: T::UserCode.new(s_value: " $$ = $1 + $2 + $3; "),
+                nullable: false,
+                precedence_sym: nil,
+                lineno: 25,
+              ),
+              Rule.new(
+                id: 8,
+                lhs: grammar.find_symbol_by_s_value!("option_number_alias"),
+                rhs: [],
+                lhs_tag: T::Tag.new(s_value: "<i>"),
+                token_code: nil,
+                nullable: true,
+                precedence_sym: nil,
+                lineno: 25,
+              ),
+              Rule.new(
+                id: 9,
+                lhs: grammar.find_symbol_by_s_value!("option_number_alias"),
+                rhs: [
+                  grammar.find_symbol_by_s_value!("number_alias"),
+                ],
+                lhs_tag: T::Tag.new(s_value: "<i>"),
+                token_code: nil,
+                nullable: false,
+                precedence_sym: grammar.find_symbol_by_s_value!("number_alias"),
+                lineno: 25,
+              ),
+              Rule.new(
+                id: 10,
+                lhs: grammar.find_symbol_by_s_value!("nonempty_list_number_alias"),
+                rhs: [
+                  grammar.find_symbol_by_s_value!("number_alias"),
+                ],
+                lhs_tag: T::Tag.new(s_value: "<i>"),
+                token_code: nil,
+                nullable: false,
+                precedence_sym: grammar.find_symbol_by_s_value!("number_alias"),
+                lineno: 25,
+              ),
+              Rule.new(
+                id: 11,
+                lhs: grammar.find_symbol_by_s_value!("nonempty_list_number_alias"),
+                rhs: [
+                  grammar.find_symbol_by_s_value!("nonempty_list_number_alias"),
+                  grammar.find_symbol_by_s_value!("number_alias"),
+                ],
+                lhs_tag: T::Tag.new(s_value: "<i>"),
+                token_code: nil,
+                nullable: false,
+                precedence_sym: grammar.find_symbol_by_s_value!("number_alias"),
+                lineno: 25,
+              ),
+              Rule.new(
+                id: 12,
+                lhs: grammar.find_symbol_by_s_value!("list_number_alias"),
+                rhs: [],
+                lhs_tag: T::Tag.new(s_value: "<i>"),
+                token_code: nil,
+                nullable: true,
+                precedence_sym: nil,
+                lineno: 25,
+              ),
+              Rule.new(
+                id: 13,
+                lhs: grammar.find_symbol_by_s_value!("list_number_alias"),
+                rhs: [
+                  grammar.find_symbol_by_s_value!("list_number_alias"),
+                  grammar.find_symbol_by_s_value!("number_alias"),
+                ],
+                lhs_tag: T::Tag.new(s_value: "<i>"),
+                token_code: nil,
+                nullable: false,
+                precedence_sym: grammar.find_symbol_by_s_value!("number_alias"),
+                lineno: 25,
+              ),
+              Rule.new(
+                id: 14,
+                lhs: grammar.find_symbol_by_s_value!("named_suffixes_number_alias"),
+                rhs: [
+                  grammar.find_symbol_by_s_value!("option_number_alias"),
+                  grammar.find_symbol_by_s_value!("nonempty_list_number_alias"),
+                  grammar.find_symbol_by_s_value!("list_number_alias"),
+                ],
+                lhs_tag: T::Tag.new(s_value: "<i>"),
+                token_code: T::UserCode.new(s_value: " $$ = $x + $y + $z; "),
+                nullable: false,
+                precedence_sym: nil,
+                lineno: 25,
+              ),
+              Rule.new(
+                id: 15,
+                lhs: grammar.find_symbol_by_s_value!("program"),
+                rhs: [
+                  grammar.find_symbol_by_s_value!("suffixes_number"),
+                  grammar.find_symbol_by_s_value!("named_suffixes_number_alias"),
+                ],
+                token_code: nil,
+                nullable: false,
+                precedence_sym: nil,
+                lineno: 25,
+              ),
+            ])
+          end
+        end
+
         context "when nested rules in rhs with named ref" do
           let(:path) { "parameterized/user_defined/nested_rules_in_rhs_with_named_ref.y" }
 
