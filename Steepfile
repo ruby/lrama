@@ -8,6 +8,7 @@ target :lib do
   library "json"
 
   check "lib/lrama/counterexamples"
+  check "lib/lrama/diagnostics"
   check "lib/lrama/grammar"
   check "lib/lrama/automaton"
   check "lib/lrama/lexer"

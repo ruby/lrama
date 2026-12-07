@@ -11,6 +11,7 @@ module Lrama
     def initialize(argv)
       @logger = Lrama::Logger.new
       @options = OptionParser.parse(argv)
+      Diagnostics::Color.setup(@options.color, $stderr)
       @tracer = Tracer.new(STDERR, **@options.trace_opts)
       @pipeline = Pipeline.new(debug: @options.debug, locations: @options.locations, define: @options.define, tracer: @tracer)
       @reporter = Reporter.new(**@options.report_opts)
