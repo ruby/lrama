@@ -20,6 +20,18 @@ module Lrama
           !!@empty
         end
 
+        # Returning nil preserves the reference as it was written.
+        # @rbs () { (Lrama::Grammar::Reference) -> String? } -> String
+        def replace_references
+          code = s_value.dup
+          references.reverse_each do |ref|
+            if (replacement = yield ref)
+              code[ref.first_column...ref.last_column] = replacement
+            end
+          end
+          code
+        end
+
         private
 
         # @rbs () -> Array[Lrama::Grammar::Reference]
