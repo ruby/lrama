@@ -8,7 +8,6 @@ require_relative "grammar/code"
 require_relative "grammar/counter"
 require_relative "grammar/destructor"
 require_relative "grammar/error_token"
-require_relative "grammar/inline"
 require_relative "grammar/node"
 require_relative "grammar/parameterized"
 require_relative "grammar/percent_code"
@@ -22,6 +21,7 @@ require_relative "grammar/symbols"
 require_relative "grammar/type"
 require_relative "grammar/union"
 require_relative "lexer"
+require_relative "grammar/inline"
 
 module Lrama
   # Grammar is the result of parsing an input grammar file
@@ -104,6 +104,7 @@ module Lrama
     attr_accessor :define #: Hash[String, String?]
     attr_accessor :required #: bool
     attr_accessor :nodes #: Array[Node::Base]
+    attr_accessor :no_inline #: bool
 
     def_delegators "@symbols_resolver", :symbols, :nterms, :terms, :add_nterm, :add_term, :find_term_by_s_value,
                                         :find_symbol_by_number!, :find_symbol_by_id!,
@@ -141,6 +142,7 @@ module Lrama
       @precedences = []
       @start_nterm = nil
       @nodes = nil
+      @no_inline = false
 
       append_special_symbols
     end
@@ -267,7 +269,17 @@ module Lrama
 
     # @rbs () -> void
     def prepare
-      resolve_inline_rules
+      @parameterized_resolver.union_defined = !@union.nil?
+      validate_inline_rules
+      if @no_inline
+        convert_inline_rules_to_regular_rules
+      else
+        inline_names = parameterized_rules.select { |rule| rule.inline? && rule.parameters.empty? }.map(&:name)
+        inline_types = @types.select { |type| inline_names.include?(type.id.name) }
+        @parameterized_resolver.inline_tags = inline_types.map { |type| [type.id.name, type.tag] }.to_h
+        @parameterized_resolver.locations = @locations || inline_locations?
+        resolve_inline_rules
+      end
       normalize_rules
       collect_symbols
       set_lhs_and_rhs
@@ -499,10 +511,14 @@ module Lrama
         when Grammar::Node::ParameterizedRule
           rhs_list = node.rhs_list.map do |rhs|
             builder = Grammar::Parameterized::Rhs.new
+            first = rhs.first
+            first = rhs[1] if first.is_a?(Node::RuleRhs::Empty)
+            builder.location = (first || node).location
 
             rhs.each do |rhs_node|
               case rhs_node
               when Node::RuleRhs::Empty
+                builder.explicit_empty = true
               when Node::RuleRhs::Symbol
                 builder.symbols << rhs_node
               when Node::RuleRhs::InstantiateRule
@@ -692,9 +708,13 @@ module Lrama
     end
 
     # @rbs () -> void
-    def resolve_inline_rules
-      validate_inline_rules!
+    def validate_inline_rules
+      validator = Inline::Validator.new(@parameterized_resolver, @start_nterm)
+      validator.validate!(no_inline: @no_inline)
+    end
 
+    # @rbs () -> void
+    def resolve_inline_rules
       while @rule_builders.any?(&:has_inline_rules?) do
         @rule_builders = @rule_builders.flat_map do |builder|
           if builder.has_inline_rules?
@@ -707,39 +727,42 @@ module Lrama
     end
 
     # @rbs () -> void
-    def validate_inline_rules!
-      visiting = {} #: Hash[Parameterized::Rule, bool]
-      visited = {} #: Hash[Parameterized::Rule, bool]
+    def convert_inline_rules_to_regular_rules
+      inline_rules, remaining_rules = @parameterized_resolver.rules.partition { |rule| rule.inline? && rule.parameters.empty? }
+      @parameterized_resolver.rules = remaining_rules.map do |rule|
+        next rule unless rule.inline?
 
-      parameterized_rules.select(&:inline?).each do |rule|
-        validate_inline_rule!(rule, visiting, visited)
+        Parameterized::Rule.new(rule.name, rule.parameters, rule.rhs, tag: rule.tag, is_inline: false)
       end
-    end
 
-    # @rbs (Parameterized::Rule rule, Hash[Parameterized::Rule, bool] visiting, Hash[Parameterized::Rule, bool] visited) -> void
-    def validate_inline_rule!(rule, visiting, visited)
-      return if visited[rule]
-      raise "Recursive inline rule: #{rule.name}" if visiting[rule]
-
-      visiting[rule] = true
-      rule.rhs.each do |rhs|
-        rhs.symbols.each do |symbol|
-          next if rule.parameters.any? { |parameter| parameter.s_value == symbol.name }
-
-          inline_rule = @parameterized_resolver.find_inline(symbol)
-          validate_inline_rule!(inline_rule, visiting, visited) if inline_rule
+      inline_rules.each do |inline_rule|
+        lhs = Grammar::Symbol::Id.new(name: inline_rule.name, kind: :ident)
+        inline_rule.rhs.each do |rhs|
+          rule_builder = RuleBuilder.new(@rule_counter, @midrule_action_counter, @parameterized_resolver, lhs_tag: inline_rule.tag)
+          rule_builder.lhs = lhs
+          rule_builder.lhs_location = rhs.location
+          rule_builder.line = rhs.location&.first_line
+          rule_builder.explicit_empty = rhs.explicit_empty
+          rhs.symbols.each { |sym| rule_builder.add_rhs(sym) }
+          rule_builder.precedence_sym = rhs.precedence_sym
+          if (action = rhs.action)
+            rule_builder.add_rhs(action)
+          end
+          rule_builder.complete_input
+          add_rule_builder(rule_builder)
         end
       end
-      visiting.delete(rule)
-      visited[rule] = true
     end
 
     # @rbs () -> void
     def normalize_rules
       add_accept_rule
       setup_rules
+      seen = Set.new #: Set[Integer]
       @rule_builders.each do |builder|
         builder.rules.each do |rule|
+          next unless seen.add?(rule.id)
+
           symbol = add_nterm(id: rule._lhs, tag: rule.lhs_tag, location: rule._lhs_location)
           symbol.midrule = true if rule.original_rule
           @rules << rule
@@ -828,7 +851,9 @@ module Lrama
     # @rbs () -> Array[Grammar::Symbol]
     def fill_symbols
       fill_symbol_number
-      fill_nterm_type(@types)
+      fill_nterm_type(@types.reject do |type|
+        @parameterized_resolver.inline_tags.key?(type.id.name) && nterms.none? { |symbol| symbol.id == type.id }
+      end)
       fill_printer(@printers)
       fill_destructor(@destructors)
       fill_error_token(@error_tokens)
@@ -896,6 +921,62 @@ module Lrama
     # @rbs () -> void
     def set_locations
       @locations = @locations || @rules.any? {|rule| rule.contains_at_reference? }
+    end
+
+    # @rbs (Node::RuleRhs::Action? action) -> bool
+    def uses_locations?(action)
+      return false unless action
+
+      action.code.references.any? { |ref| ref.type == :at }
+    end
+
+    # @rbs () -> bool
+    def inline_locations?
+      return true if @rule_builders.any? { |builder| rule_uses_locations?(builder) }
+      return false unless parameterized_rules.any? { |rule| rule.rhs.any? { |rhs| uses_locations?(rhs.action) } }
+
+      reachable_template_alternatives.any? { |rhs| uses_locations?(rhs.action) }
+    end
+
+    # @rbs (RuleBuilder builder) -> bool
+    def rule_uses_locations?(builder)
+      uses_locations?(builder.action) ||
+        builder.rhs.any? { |node| node.is_a?(Node::RuleRhs::Action) && uses_locations?(node) }
+    end
+
+    # @rbs () -> Enumerator[Parameterized::Rhs, void]
+    def reachable_template_alternatives
+      # An unused template must not add a location argument to yylex.
+      Enumerator.new do |alternatives|
+        pending = @rule_builders.flat_map(&:rhs)
+        visited = Set.new #: Set[[Parameterized::Rule, String]]
+        while (node = pending.pop)
+          instance = resolve_location_template(node)
+          next unless instance
+          rule, key, bindings = instance
+          next unless visited.add?([rule, key])
+
+          rule.rhs.each do |rhs|
+            alternatives << rhs
+            rhs.symbols.each { |symbol| pending << (bindings ? bindings.resolve_symbol(symbol) : symbol) }
+          end
+        end
+      end
+    end
+
+    # @rbs (Node::RuleRhs::rhs node) -> [Parameterized::Rule, String, Binding?]?
+    def resolve_location_template(node)
+      case node
+      when Node::RuleRhs::InstantiateRule
+        rule = @parameterized_resolver.find_inline(node) || @parameterized_resolver.find_rule(node)
+        return unless rule
+
+        bindings = Binding.new(rule.parameters, node.args)
+        [rule, bindings.concatenated_args_str(node), bindings]
+      when Node::RuleRhs::Symbol
+        rule = @parameterized_resolver.find_inline(node)
+        [rule, node.name, nil] if rule
+      end
     end
   end
 end

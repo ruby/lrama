@@ -15,6 +15,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <ctype.h>
+
+static int add(int a, int b) { return a + b; }
+static int subtract(int a, int b) { return a - b; }
+static int multiply(int a, int b) { return a * b; }
+static int divide(int a, int b) { return a / b; }
 %}
 
 %code provides {
@@ -24,6 +29,7 @@ static int yyerror(YYLTYPE *loc, const char *str);
 
 %union {
     int val;
+    int (*fn)(int, int);
 }
 %token LF
 %token <val> NUM
@@ -33,11 +39,11 @@ static int yyerror(YYLTYPE *loc, const char *str);
 
 %locations
 
-%rule %inline op    : '+' { + }
-                    | '-' { - }
-                    | '*' { * }
-                    | '/' { / }
-                    ;
+%rule %inline op <fn>: '+' { $$ = add; }
+                     | '-' { $$ = subtract; }
+                     | '*' { $$ = multiply; }
+                     | '/' { $$ = divide; }
+                     ;
 
 %%
 
@@ -46,7 +52,7 @@ list : /* empty */
      | list expr LF { printf("=> %d\n", $2); }
      ;
 expr : NUM
-     | expr op expr { $$ = $1 $2 $3; }
+     | expr op expr { $$ = $2($1, $3); }
      | '(' expr ')'  { $$ = $2; }
      ;
 

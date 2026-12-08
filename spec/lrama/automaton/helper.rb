@@ -2,7 +2,13 @@
 
 module AutomatonSpecHelper
   def graph_fixture_paths
-    invalid = %w[common/unexpected_token.y parameterized/error/invalid_argument_number.y parameterized/error/invalid_rule_name.y]
+    invalid = %w[
+      common/unexpected_token.y
+      inlining/recursive_direct.y
+      inlining/recursive_mutual.y
+      parameterized/error/invalid_argument_number.y
+      parameterized/error/invalid_rule_name.y
+    ]
     Dir[fixture_path("**/*.y")] - invalid.map { |path| fixture_path(path) }
   end
 

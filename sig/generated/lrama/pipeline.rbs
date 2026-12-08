@@ -8,8 +8,8 @@ module Lrama
     # @rbs (?debug: bool, ?locations: bool, ?define: Hash[String, String?], ?tracer: Tracer) -> void
     def initialize: (?debug: bool, ?locations: bool, ?define: Hash[String, String?], ?tracer: Tracer) -> void
 
-    # @rbs (String text, String path) -> Grammar
-    def build_grammar: (String text, String path) -> Grammar
+    # @rbs (String text, String path, ?no_inline: bool) -> Grammar
+    def build_grammar: (String text, String path, ?no_inline: bool) -> Grammar
 
     # @rbs (Grammar grammar, ?ielr: bool) -> States
     def compute_states: (Grammar grammar, ?ielr: bool) -> States

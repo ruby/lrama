@@ -39,6 +39,7 @@ module Lrama
       render_reports(states) if @options.report_file
       @tracer.trace(grammar)
       render_diagram(grammar)
+      @warnings.warn_inline_midrules(grammar)
       states.validate!(@logger)
       render_output(context, grammar)
       @warnings.warn(grammar, states)
@@ -51,7 +52,7 @@ module Lrama
     end
 
     def build_grammar(text)
-      @pipeline.build_grammar(text, @options.grammar_file)
+      @pipeline.build_grammar(text, @options.grammar_file, no_inline: @options.no_inline)
     rescue => e
       raise e if @options.debug
       abort format_error_message(e.message)
