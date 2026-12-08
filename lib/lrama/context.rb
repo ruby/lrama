@@ -17,6 +17,7 @@ module Lrama
       @states = states
       @yydefact = nil
       @yydefgoto = nil
+      @eliminable_unit_rules = {}
       # Array of array
       @_actions = []
 
@@ -229,13 +230,14 @@ module Lrama
     # @rbs (State state) -> Grammar::Rule?
     def eliminable_unit_rule(state)
       return nil unless @states.eliminate_unit_rules?
+      return @eliminable_unit_rules[state.id] if @eliminable_unit_rules.key?(state.id)
 
       rule = state.default_reduction_rule
-      return nil unless rule && unit_rule_without_action?(rule)
-      return nil unless state.term_transitions.empty? && state.nterm_transitions.empty?
-      return nil unless state.reduces.count == 1
-
-      rule
+      @eliminable_unit_rules[state.id] =
+        if rule && unit_rule_without_action?(rule) &&
+           state.term_transitions.empty? && state.nterm_transitions.empty? && state.reduces.count == 1
+          rule
+        end
     end
 
     # @rbs (State from_state, State to_state) -> State
