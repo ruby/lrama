@@ -18,6 +18,8 @@ module Lrama
 
         attr_accessor rules: Array[Rule]
 
+        attr_reader instantiations: Hash[String, Node::RuleRhs::InstantiateRule]
+
         attr_accessor created_lhs_list: Array[Grammar::Symbol::Id]
 
         # @rbs () -> void

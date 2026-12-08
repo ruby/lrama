@@ -1,0 +1,32 @@
+# Generated from lib/lrama/grammar_printer/names.rb with RBS::Inline
+
+module Lrama
+  class GrammarPrinter
+    class Names
+      PUNCTUATION_NAMES: Hash[Integer, String]
+
+      IDENTIFIER: Regexp
+
+      QUOTED_LITERAL: Regexp
+
+      attr_reader origins: Hash[String, [ String, String ]]
+
+      # @rbs (Grammar grammar, Set[Grammar::Symbol] shared) -> void
+      def initialize: (Grammar grammar, Set[Grammar::Symbol] shared) -> void
+
+      # @rbs (String name) -> String
+      def output: (String name) -> String
+
+      private
+
+      # @rbs (String name) -> String
+      def mangle: (String name) -> String
+
+      # @rbs (String base) -> String
+      def reserve_name: (String base) -> String
+
+      # @rbs (Grammar::Node::RuleRhs::InstantiateRule invocation) -> String
+      def expression: (Grammar::Node::RuleRhs::InstantiateRule invocation) -> String
+    end
+  end
+end

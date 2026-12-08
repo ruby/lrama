@@ -62,6 +62,11 @@ module Lrama
       def add_rhs(rhs)
         @line ||= rhs.location.first_line
 
+        if rhs.is_a?(Node::RuleRhs::Empty)
+          @explicit_empty = true
+          return
+        end
+
         @rhs << rhs
         @trailing_precedence = false
       end
@@ -187,6 +192,7 @@ module Lrama
               lhs_id = Grammar::Symbol::Id.new(name: lhs_s_value, kind: :ident)
               replaced_rhs << lhs_id
               @parameterized_resolver.created_lhs_list << lhs_id
+              @parameterized_resolver.instantiations[lhs_id.name] = node
               parameterized_rule.rhs.each do |r|
                 rule_builder = RuleBuilder.new(@rule_counter, @midrule_action_counter, @parameterized_resolver, lhs_tag: node.lhs_tag || parameterized_rule.tag)
                 rule_builder.lhs = lhs_id
@@ -213,8 +219,6 @@ module Lrama
             replaced_rhs << lhs
             replaced_rhs_locations << nil
             @rule_builders_for_derived_rules << rule_builder
-          when Node::RuleRhs::Empty
-            # Noop
           else
             raise "Unexpected node. #{node}"
           end
