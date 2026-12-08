@@ -58,7 +58,7 @@ RSpec.describe Lrama::Grammar do
     end
 
     it 'raises an error with any other value' do
-      %w[flase no 0].each do |value|
+      %w[yes no 0].each do |value|
         expect { eliminate_unit_rules?({ 'lr.eliminate-unit-rules' => value }) }
           .to raise_error(RuntimeError, "invalid value for %define Boolean variable 'lr.eliminate-unit-rules'")
       end
