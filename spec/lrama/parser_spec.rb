@@ -3504,7 +3504,7 @@ RSpec.describe Lrama::Parser do
             Sym.new(id: Sym::Id.new(name: "expression", kind: :ident), alias_name: nil, number: 11, tag:  T::Tag.new(s_value: "<i>"), term: false, token_id: 1, nullable: false),
           ])
 
-          expect(grammar.rules).to eq([
+          expect(grammar.rules).to match([
             Rule.new(
               id: 0,
               lhs: grammar.find_symbol_by_s_value!("$accept"),
@@ -3528,7 +3528,7 @@ RSpec.describe Lrama::Parser do
               precedence_sym: grammar.find_symbol_by_s_value!("NUM"),
               lineno: 26,
             ),
-            Rule.new(
+            have_attributes(
               id: 2,
               lhs: grammar.find_symbol_by_s_value!("expression"),
               rhs: [
@@ -3536,12 +3536,12 @@ RSpec.describe Lrama::Parser do
                 grammar.find_symbol_by_s_value!("'+'"),
                 grammar.find_symbol_by_s_value!("expression"),
               ],
-              token_code: T::UserCode.new(s_value: " $$ = $1  +  $3; "),
+              token_code: have_attributes(s_value: include("yyinline_1.i = 1;", "$$ = $1 + yyinline_1.i + $3;")),
               nullable: false,
               precedence_sym: grammar.find_symbol_by_s_value!("'+'"),
               lineno: 27,
             ),
-            Rule.new(
+            have_attributes(
               id: 3,
               lhs: grammar.find_symbol_by_s_value!("expression"),
               rhs: [
@@ -3549,12 +3549,12 @@ RSpec.describe Lrama::Parser do
                 grammar.find_symbol_by_s_value!("'-'"),
                 grammar.find_symbol_by_s_value!("expression"),
               ],
-              token_code: T::UserCode.new(s_value: " $$ = $1  -  $3; "),
+              token_code: have_attributes(s_value: include("yyinline_2.i = 2;", "$$ = $1 + yyinline_2.i + $3;")),
               nullable: false,
               precedence_sym: grammar.find_symbol_by_s_value!("'-'"),
               lineno: 27,
             ),
-            Rule.new(
+            have_attributes(
               id: 4,
               lhs: grammar.find_symbol_by_s_value!("expression"),
               rhs: [
@@ -3562,12 +3562,12 @@ RSpec.describe Lrama::Parser do
                 grammar.find_symbol_by_s_value!("'*'"),
                 grammar.find_symbol_by_s_value!("expression"),
               ],
-              token_code: T::UserCode.new(s_value: " $$ = $1  *  $3; "),
+              token_code: have_attributes(s_value: include("yyinline_3.i = 3;", "$$ = $1 + yyinline_3.i + $3;")),
               nullable: false,
               precedence_sym: grammar.find_symbol_by_s_value!("'*'"),
               lineno: 27,
             ),
-            Rule.new(
+            have_attributes(
               id: 5,
               lhs: grammar.find_symbol_by_s_value!("expression"),
               rhs: [
@@ -3575,12 +3575,12 @@ RSpec.describe Lrama::Parser do
                 grammar.find_symbol_by_s_value!("'/'"),
                 grammar.find_symbol_by_s_value!("expression"),
               ],
-              token_code: T::UserCode.new(s_value: " $$ = $1  /  $3; "),
+              token_code: have_attributes(s_value: include("yyinline_4.i = 4;", "$$ = $1 + yyinline_4.i + $3;")),
               nullable: false,
               precedence_sym: grammar.find_symbol_by_s_value!("'/'"),
               lineno: 27,
             ),
-            Rule.new(
+            have_attributes(
               id: 6,
               lhs: grammar.find_symbol_by_s_value!("expression"),
               rhs: [
@@ -3588,12 +3588,12 @@ RSpec.describe Lrama::Parser do
                 grammar.find_symbol_by_s_value!("'%'"),
                 grammar.find_symbol_by_s_value!("expression"),
               ],
-              token_code: T::UserCode.new(s_value: " $$ = $1  + 1 +  $3; "),
+              token_code: have_attributes(s_value: include("yyinline_5.i = 5;", "$$ = $1 - yyinline_5.i - $3;")),
               nullable: false,
               precedence_sym: grammar.find_symbol_by_s_value!("'%'"),
               lineno: 28,
             ),
-            Rule.new(
+            have_attributes(
               id: 7,
               lhs: grammar.find_symbol_by_s_value!("expression"),
               rhs: [
@@ -3601,7 +3601,7 @@ RSpec.describe Lrama::Parser do
                 grammar.find_symbol_by_s_value!("'&'"),
                 grammar.find_symbol_by_s_value!("expression"),
               ],
-              token_code: T::UserCode.new(s_value: " $$ = $1  - 1 -  $3; "),
+              token_code: have_attributes(s_value: include("yyinline_6.i = 6;", "$$ = $1 - yyinline_6.i - $3;")),
               nullable: false,
               precedence_sym: grammar.find_symbol_by_s_value!("'&'"),
               lineno: 28,
@@ -3621,7 +3621,7 @@ RSpec.describe Lrama::Parser do
         end
 
         it "raises an error" do
-          expect { Timeout.timeout(1) { grammar } }.to raise_error(RuntimeError, "Recursive inline rule: a")
+          expect { Timeout.timeout(1) { grammar } }.to raise_error(Lrama::Grammar::Inline::Validator::RecursiveInlineError, /a -> a/)
         end
       end
 
@@ -3635,7 +3635,7 @@ RSpec.describe Lrama::Parser do
             Sym.new(id: Sym::Id.new(name: "option_'-'", kind: :ident), alias_name: nil, number: 8, tag:  nil, term: false, token_id: 2, nullable: true),
           ])
 
-          expect(grammar.rules).to eq([
+          expect(grammar.rules).to match([
             Rule.new(
               id: 0,
               lhs: grammar.find_symbol_by_s_value!("$accept"),
@@ -3659,7 +3659,7 @@ RSpec.describe Lrama::Parser do
               precedence_sym: grammar.find_symbol_by_s_value!("NUM"),
               lineno: 24,
             ),
-            Rule.new(
+            have_attributes(
               id: 2,
               lhs: grammar.find_symbol_by_s_value!("expression"),
               rhs: [
@@ -3667,7 +3667,7 @@ RSpec.describe Lrama::Parser do
                 grammar.find_symbol_by_s_value!("'+'"),
                 grammar.find_symbol_by_s_value!("expression"),
               ],
-              token_code: T::UserCode.new(s_value: " $$ = $1  +  $3; "),
+              token_code: have_attributes(s_value: include("yyinline_1.i = 1;", "$$ = $1 + yyinline_1.i + $3;")),
               nullable: false,
               precedence_sym: grammar.find_symbol_by_s_value!("'+'"),
               lineno: 25,
@@ -3692,7 +3692,7 @@ RSpec.describe Lrama::Parser do
               precedence_sym: grammar.find_symbol_by_s_value!("'-'"),
               lineno: 25,
             ),
-            Rule.new(
+            have_attributes(
               id: 5,
               lhs: grammar.find_symbol_by_s_value!("expression"),
               rhs: [
@@ -3701,7 +3701,7 @@ RSpec.describe Lrama::Parser do
                 grammar.find_symbol_by_s_value!("'-'"),
                 grammar.find_symbol_by_s_value!("expression"),
               ],
-              token_code: T::UserCode.new(s_value: " $$ = $1  -  $4; "),
+              token_code: have_attributes(s_value: include("yyinline_2.i = 2;", "$$ = $1 + yyinline_2.i + $4;")),
               nullable: false,
               precedence_sym: grammar.find_symbol_by_s_value!("'-'"),
               lineno: 25,
@@ -3719,7 +3719,7 @@ RSpec.describe Lrama::Parser do
             Sym.new(id: Sym::Id.new(name: "expression", kind: :ident), alias_name: nil, number: 7, tag:  T::Tag.new(s_value: "<i>"), term: false, token_id: 1, nullable: false),
           ])
 
-          expect(grammar.rules).to eq([
+          expect(grammar.rules).to match([
             Rule.new(
               id: 0,
               lhs: grammar.find_symbol_by_s_value!("$accept"),
@@ -3743,7 +3743,7 @@ RSpec.describe Lrama::Parser do
               precedence_sym: grammar.find_symbol_by_s_value!("NUM"),
               lineno: 24,
             ),
-            Rule.new(
+            have_attributes(
               id: 2,
               lhs: grammar.find_symbol_by_s_value!("expression"),
               rhs: [
@@ -3751,12 +3751,12 @@ RSpec.describe Lrama::Parser do
                 grammar.find_symbol_by_s_value!("'+'"),
                 grammar.find_symbol_by_s_value!("expression"),
               ],
-              token_code: T::UserCode.new(s_value: " $$ = $1  +  $3; "),
+              token_code: have_attributes(s_value: include("yyinline_1.i = 1;", "$$ = $1 + yyinline_1.i + $3;")),
               nullable: false,
               precedence_sym: grammar.find_symbol_by_s_value!("'+'"),
               lineno: 25,
             ),
-            Rule.new(
+            have_attributes(
               id: 3,
               lhs: grammar.find_symbol_by_s_value!("expression"),
               rhs: [
@@ -3764,7 +3764,7 @@ RSpec.describe Lrama::Parser do
                 grammar.find_symbol_by_s_value!("'-'"),
                 grammar.find_symbol_by_s_value!("expression"),
               ],
-              token_code: T::UserCode.new(s_value: " $$ = $1  -  $3; "),
+              token_code: have_attributes(s_value: include("yyinline_2.i = 2;", "$$ = $1 + yyinline_2.i + $3;")),
               nullable: false,
               precedence_sym: grammar.find_symbol_by_s_value!("'-'"),
               lineno: 25,
@@ -3842,7 +3842,7 @@ RSpec.describe Lrama::Parser do
         end
       end
 
-      context 'when inline with resolve index `@n` style' do
+      context 'when inlining renumbers semantic value references' do
         let(:path) { "inlining/resolve_index.y" }
 
         it "expands inlining rules" do
@@ -3851,7 +3851,7 @@ RSpec.describe Lrama::Parser do
             Sym.new(id: Sym::Id.new(name: "expression", kind: :ident), alias_name: nil, number: 7, tag:  T::Tag.new(s_value: "<i>"), term: false, token_id: 1, nullable: false),
           ])
 
-          expect(grammar.rules).to eq([
+          expect(grammar.rules).to match([
             Rule.new(
               id: 0,
               lhs: grammar.find_symbol_by_s_value!("$accept"),
@@ -3875,7 +3875,7 @@ RSpec.describe Lrama::Parser do
               precedence_sym: grammar.find_symbol_by_s_value!("NUM"),
               lineno: 24,
             ),
-            Rule.new(
+            have_attributes(
               id: 2,
               lhs: grammar.find_symbol_by_s_value!("expression"),
               rhs: [
@@ -3883,12 +3883,12 @@ RSpec.describe Lrama::Parser do
                 grammar.find_symbol_by_s_value!("'+'"),
                 grammar.find_symbol_by_s_value!("expression"),
               ],
-              token_code: T::UserCode.new(s_value: " $$ = $1  +  $3; "),
+              token_code: have_attributes(s_value: include("yyinline_1.i = 1;", "$$ = $1 + yyinline_1.i + $3;")),
               nullable: false,
               precedence_sym: grammar.find_symbol_by_s_value!("'+'"),
               lineno: 25,
             ),
-            Rule.new(
+            have_attributes(
               id: 3,
               lhs: grammar.find_symbol_by_s_value!("expression"),
               rhs: [
@@ -3897,7 +3897,7 @@ RSpec.describe Lrama::Parser do
                 grammar.find_symbol_by_s_value!("'='"),
                 grammar.find_symbol_by_s_value!("expression"),
               ],
-              token_code: T::UserCode.new(s_value: " $$ = $1  +=  $4; "),
+              token_code: have_attributes(s_value: include("yyinline_2.i = 2;", "$$ = $1 + yyinline_2.i + $4;")),
               nullable: false,
               precedence_sym: grammar.find_symbol_by_s_value!("'='"),
               lineno: 25,
@@ -3906,7 +3906,7 @@ RSpec.describe Lrama::Parser do
         end
       end
 
-      context 'when inline with resolve index' do
+      context 'when inlining renumbers location references' do
         let(:path) { "inlining/resolve_index_at.y" }
 
         it "expands inlining rules" do
@@ -3915,7 +3915,7 @@ RSpec.describe Lrama::Parser do
             Sym.new(id: Sym::Id.new(name: "expression", kind: :ident), alias_name: nil, number: 7, tag:  T::Tag.new(s_value: "<i>"), term: false, token_id: 1, nullable: false),
           ])
 
-          expect(grammar.rules).to eq([
+          expect(grammar.rules).to match([
             Rule.new(
               id: 0,
               lhs: grammar.find_symbol_by_s_value!("$accept"),
@@ -3939,7 +3939,7 @@ RSpec.describe Lrama::Parser do
               precedence_sym: grammar.find_symbol_by_s_value!("NUM"),
               lineno: 24,
             ),
-            Rule.new(
+            have_attributes(
               id: 2,
               lhs: grammar.find_symbol_by_s_value!("expression"),
               rhs: [
@@ -3947,12 +3947,12 @@ RSpec.describe Lrama::Parser do
                 grammar.find_symbol_by_s_value!("'+'"),
                 grammar.find_symbol_by_s_value!("expression"),
               ],
-              token_code: T::UserCode.new(s_value: " $$ = @1  +  @3; "),
+              token_code: have_attributes(s_value: include("yyinline_1.i = 1;", "$$ = @1.first_line + yyinline_1.i + @3.last_line;")),
               nullable: false,
               precedence_sym: grammar.find_symbol_by_s_value!("'+'"),
               lineno: 25,
             ),
-            Rule.new(
+            have_attributes(
               id: 3,
               lhs: grammar.find_symbol_by_s_value!("expression"),
               rhs: [
@@ -3961,7 +3961,7 @@ RSpec.describe Lrama::Parser do
                 grammar.find_symbol_by_s_value!("'='"),
                 grammar.find_symbol_by_s_value!("expression"),
               ],
-              token_code: T::UserCode.new(s_value: " $$ = @1  +=  @4; "),
+              token_code: have_attributes(s_value: include("yyinline_2.i = 2;", "$$ = @1.first_line + yyinline_2.i + @4.last_line;")),
               nullable: false,
               precedence_sym: grammar.find_symbol_by_s_value!("'='"),
               lineno: 25,
@@ -3970,7 +3970,7 @@ RSpec.describe Lrama::Parser do
         end
       end
 
-      context 'when inline with resolve reverse index' do
+      context 'when semantic value references appear out of order' do
         let(:path) { "inlining/resolve_index_reverse.y" }
 
         it "expands inlining rules" do
@@ -3979,7 +3979,7 @@ RSpec.describe Lrama::Parser do
             Sym.new(id: Sym::Id.new(name: "expression", kind: :ident), alias_name: nil, number: 7, tag:  T::Tag.new(s_value: "<i>"), term: false, token_id: 1, nullable: false),
           ])
 
-          expect(grammar.rules).to eq([
+          expect(grammar.rules).to match([
             Rule.new(
               id: 0,
               lhs: grammar.find_symbol_by_s_value!("$accept"),
@@ -4003,7 +4003,7 @@ RSpec.describe Lrama::Parser do
               precedence_sym: grammar.find_symbol_by_s_value!("NUM"),
               lineno: 24,
             ),
-            Rule.new(
+            have_attributes(
               id: 2,
               lhs: grammar.find_symbol_by_s_value!("expression"),
               rhs: [
@@ -4011,12 +4011,12 @@ RSpec.describe Lrama::Parser do
                 grammar.find_symbol_by_s_value!("'+'"),
                 grammar.find_symbol_by_s_value!("expression"),
               ],
-              token_code: T::UserCode.new(s_value: " $$ = $3  +  $1; "),
+              token_code: have_attributes(s_value: include("yyinline_1.i = 1;", "$$ = $3 - yyinline_1.i - $1;")),
               nullable: false,
               precedence_sym: grammar.find_symbol_by_s_value!("'+'"),
               lineno: 25,
             ),
-            Rule.new(
+            have_attributes(
               id: 3,
               lhs: grammar.find_symbol_by_s_value!("expression"),
               rhs: [
@@ -4025,7 +4025,7 @@ RSpec.describe Lrama::Parser do
                 grammar.find_symbol_by_s_value!("'='"),
                 grammar.find_symbol_by_s_value!("expression"),
               ],
-              token_code: T::UserCode.new(s_value: " $$ = $4  +=  $1; "),
+              token_code: have_attributes(s_value: include("yyinline_2.i = 2;", "$$ = $4 - yyinline_2.i - $1;")),
               nullable: false,
               precedence_sym: grammar.find_symbol_by_s_value!("'='"),
               lineno: 25,
@@ -4039,7 +4039,7 @@ RSpec.describe Lrama::Parser do
           %union { int i; }
           %token <i> N
           %type <i> expression
-          %rule %inline op : '+' '=' { /* 展開 */ 42 } ;
+          %rule %inline op <i> : '+' '=' { /* 展開 */ $$ = 42; } ;
           %%
           expression : op N { /* 日本 */ $$ = f($1, $2, @2, $:2); } ;
         GRAMMAR
@@ -4049,8 +4049,14 @@ RSpec.describe Lrama::Parser do
         grammar.validate!
         rule = grammar.rules.last
 
-        expect(rule.token_code.s_value).to eq(" /* 日本 */ $$ = f( /* 展開 */ 42 , $3, @3, $:3); ")
-        expect(rule.translated_code(grammar)).to eq(" /* 日本 */ (yyval.i) = f( /* 展開 */ 42 , (yyvsp[0].i), (yylsp[0]), (0 - 1)); ")
+        expect(rule.token_code.s_value).to include(
+          "/* 展開 */ yyinline_1.i = 42;",
+          "/* 日本 */ $$ = f(yyinline_1.i, $3, @3, $:3);"
+        )
+        expect(rule.translated_code(grammar)).to include(
+          "/* 展開 */ yyinline_1.i = 42;",
+          "/* 日本 */ (yyval.i) = f(yyinline_1.i, (yyvsp[0].i), (yylsp[0]), (0 - 1));"
+        )
       end
 
       it "renumbers each positional reference once when expanding an inline rule" do
@@ -4059,7 +4065,7 @@ RSpec.describe Lrama::Parser do
           %token <i> N
           %type <i> expression
 
-          %rule %inline op : '+' '=' { "\1" } ;
+          %rule %inline op <i> : '+' '=' { $$ = escaped("\1"); } ;
 
           %%
 
@@ -4072,7 +4078,191 @@ RSpec.describe Lrama::Parser do
         grammar.prepare
         rule = grammar.rules.last
 
-        expect(rule.token_code.s_value).to eq(%q{ $$ = f( "\1" , $3, $4, $11, @2, @3, @11); })
+        expect(rule.token_code.s_value).to include(
+          %q{yyinline_1.i = escaped("\1");},
+          "$$ = f(yyinline_1.i, $3, $4, $11, yyinline_1_loc, @3, @11);"
+        )
+      end
+
+      it "requires a tag for an inline value when a union is declared" do
+        grammar = Lrama::Parser.new(<<~GRAMMAR, "inline.y").parse
+          %union { int i; }
+          %rule %inline op : '+' { $$ = 1; } ;
+          %%
+          expression : op { consume($1); } ;
+        GRAMMAR
+
+        expect { grammar.prepare }.to raise_error(RuntimeError, "Tag is not specified for inline rule 'op'")
+      end
+
+      it "uses the location default for an actionless single-symbol inline rule" do
+        grammar = Lrama::Parser.new(<<~GRAMMAR, "inline.y").parse
+          %rule %inline token : '+' ;
+          %%
+          expression : token { use(@1); } ;
+        GRAMMAR
+        grammar.prepare
+        expect(grammar.rules.last.token_code.s_value).to include(
+          "YYLLOC_DEFAULT(yyinline_1_loc, rhs, 1)", "use(yyinline_1_loc);"
+        )
+      end
+
+      it "runs sibling and nested inline actions in reduction order" do
+        grammar = Lrama::Parser.new(<<~GRAMMAR, "inline.y").parse
+          %rule %inline inner : 'i' { mark_inner(); } ;
+          %rule %inline left : inner { mark_left(); } ;
+          %rule %inline right : 'r' { mark_right(); } ;
+          %%
+          expression : left right { mark_outer(); } ;
+        GRAMMAR
+        grammar.prepare
+        expect(grammar.rules.last.token_code.s_value.scan(/mark_\w+/)).to eq(%w[mark_inner mark_left mark_right mark_outer])
+      end
+
+      it "runs an inline action and returns its value through an implicit outer action" do
+        grammar = Lrama::Parser.new(<<~GRAMMAR, "inline.y").parse
+          %union { int i; }
+          %token <i> NUM
+          %type <i> expression
+          %rule %inline number <i> : NUM { $$ = next($1); } ;
+          %%
+          expression : number ;
+        GRAMMAR
+        grammar.prepare
+        code = grammar.rules.last.translated_code(grammar)
+        expect(code).to include("next((yyvsp[0].i))")
+        expect(code).to match(/yyval = yyinline_\d+/)
+      end
+
+      it "runs an inline action once when the outer action discards its value" do
+        y = <<~GRAMMAR
+          %rule %inline op : '+' { record_op(); /* done */ } ;
+          %%
+          expression : op { finish(); } ;
+        GRAMMAR
+
+        grammar = Lrama::Parser.new(y, "parse.y").parse
+        grammar.prepare
+        code = grammar.rules.last.token_code.s_value
+        expect(code.scan("record_op();")).to eq(["record_op();"])
+        expect(code.index("record_op();")).to be < code.index("finish();")
+      end
+
+      context 'when inline has direct recursion' do
+        let(:path) { "inlining/recursive_direct.y" }
+
+        it "raises RecursiveInlineError" do
+          expect { grammar }.to raise_error(
+            Lrama::Grammar::Inline::Validator::RecursiveInlineError,
+            /Recursive inline definition detected/
+          )
+        end
+      end
+
+      context 'when inline has mutual recursion' do
+        let(:path) { "inlining/recursive_mutual.y" }
+
+        it "raises RecursiveInlineError" do
+          expect { grammar }.to raise_error(
+            Lrama::Grammar::Inline::Validator::RecursiveInlineError,
+            /Recursive inline definition detected/
+          )
+        end
+      end
+
+      context 'when inline expansion for precedence resolution (Menhir core use case)' do
+        let(:path) { "inlining/precedence_test.y" }
+
+        it "expands inline rules and inherits correct precedence from terminals" do
+          expect(grammar.rules.size).to eq(4)
+
+          plus_rule = grammar.rules.find do |r|
+            r.rhs.any? { |s| s.name == "PLUS" }
+          end
+
+          times_rule = grammar.rules.find do |r|
+            r.rhs.any? { |s| s.name == "TIMES" }
+          end
+
+          expect(plus_rule).not_to be_nil
+          expect(plus_rule.precedence_sym.name).to eq("PLUS")
+
+          expect(times_rule).not_to be_nil
+          expect(times_rule.precedence_sym.name).to eq("TIMES")
+        end
+      end
+
+      context 'when a typed inline action returns a function pointer' do
+        let(:path) { "inlining/function_pointer.y" }
+
+        it "binds the function pointer for the enclosing action" do
+          expect(grammar.rules.size).to eq(4)
+
+          plus_rule = grammar.rules.find do |r|
+            r.rhs.any? { |s| s.name == "'+'" }
+          end
+
+          times_rule = grammar.rules.find do |r|
+            r.rhs.any? { |s| s.name == "'*'" }
+          end
+
+          expect(plus_rule).not_to be_nil
+          expect(times_rule).not_to be_nil
+
+          expect(plus_rule.token_code.s_value).to include("YYSTYPE yyinline_1")
+          expect(plus_rule.token_code.s_value).to include("yyinline_1.fn = add")
+          expect(plus_rule.token_code.s_value).to include("$$ = yyinline_1.fn($1, $3)")
+
+          expect(times_rule.token_code.s_value).to include("YYSTYPE yyinline_2")
+          expect(times_rule.token_code.s_value).to include("yyinline_2.fn = mul")
+          expect(times_rule.token_code.s_value).to include("$$ = yyinline_2.fn($1, $3)")
+        end
+      end
+
+      context 'when no_inline is true' do
+        let(:path) { "inlining/basic.y" }
+        let(:grammar) do
+          grammar = Lrama::Parser.new(y, path).parse
+          stdlib_grammar = Lrama::Parser.new(File.read("lib/lrama/grammar/stdlib.y"), "lib/lrama/grammar/stdlib.y").parse
+          grammar.prepend_parameterized_rules(stdlib_grammar.parameterized_rules)
+          grammar.no_inline = true
+          grammar.prepare
+          grammar.validate!
+          grammar
+        end
+
+        it "treats inline rules as regular non-terminal rules" do
+          nterm_names = grammar.nterms.map(&:name)
+          expect(nterm_names).to include("op")
+          expect(nterm_names).to include("other_op")
+
+          expression_rules = grammar.rules.select { |r| r.lhs.name == "expression" }
+          op_referenced = expression_rules.any? do |r|
+            r.rhs.any? { |s| s.name == "op" }
+          end
+          other_op_referenced = expression_rules.any? do |r|
+            r.rhs.any? { |s| s.name == "other_op" }
+          end
+          expect(op_referenced).to be true
+          expect(other_op_referenced).to be true
+        end
+
+        context "when an inline alternative is empty" do
+          let(:y) do
+            <<~GRAMMAR
+              %rule %inline maybe :
+                  %empty
+                | 'x' ;
+              %%
+              program : maybe ;
+            GRAMMAR
+          end
+
+          it "uses the declaration line for an empty alternative" do
+            empty_rule = grammar.rules.find { |rule| rule.lhs.name == "maybe" && rule.rhs.empty? }
+            expect(empty_rule.lineno).to eq(1)
+          end
+        end
       end
     end
 

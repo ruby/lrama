@@ -15,23 +15,23 @@ static int yyerror(YYLTYPE *loc, const char *str);
 %token <i> NUM
 %type <i> expression
 
-%rule %inline op  : '+' { + }
-                  | '-' { - }
-                  | '*' { * }
-                  | '/' { / }
-                  ;
+%rule %inline op <i> : '+' { $$ = 1; }
+                     | '-' { $$ = 2; }
+                     | '*' { $$ = 3; }
+                     | '/' { $$ = 4; }
+                     ;
 
 %%
 
 expression      : NUM
-                | expression op expression { $$ = $1 $2 $3; }
-                | expression other_op expression { $$ = $1 $2 $3; }
+                | expression op expression { $$ = $1 + $2 + $3; }
+                | expression other_op expression { $$ = $1 - $2 - $3; }
                 ;
 
 
-%rule %inline other_op : '%' { + 1 + }
-                       | '&' { - 1 - }
-                       ;
+%rule %inline other_op <i> : '%' { $$ = 5; }
+                           | '&' { $$ = 6; }
+                           ;
 
 %%
 

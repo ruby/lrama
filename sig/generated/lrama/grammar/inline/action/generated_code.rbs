@@ -1,0 +1,17 @@
+# Generated from lib/lrama/grammar/inline/action/generated_code.rb with RBS::Inline
+
+module Lrama
+  class Grammar
+    class Inline
+      class Action
+        # Keep a whole YYSTYPE copy together when a later expansion replaces its source.
+        class GeneratedCode < Lexer::Token::UserCode
+          private
+
+          # @rbs (StringScanner scanner) -> Reference?
+          def scan_reference: (StringScanner scanner) -> Reference?
+        end
+      end
+    end
+  end
+end

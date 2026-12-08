@@ -18,6 +18,37 @@ RSpec.describe Lrama::Warnings::ImplicitEmpty do
       STR
     end
 
+    context "when --no-inline is specified" do
+      def warn_for_inline_alternative(alternative)
+        Dir.mktmpdir do |dir|
+          path = File.join(dir, "inline.y")
+          File.write(path, <<~GRAMMAR)
+            %token A
+            %%
+            program: prefix A ;
+            %rule %inline prefix: #{alternative} ;
+          GRAMMAR
+          Lrama::Command.new(["--no-inline", "-W", "-o", File::NULL, path]).run
+        end
+      end
+
+      it "accepts an explicitly empty inline alternative without a warning" do
+        expect { warn_for_inline_alternative("%empty") }.not_to output.to_stderr_from_any_process
+      end
+
+      it "warns with the source location for an implicitly empty inline alternative" do
+        expect { warn_for_inline_alternative("") }.to output(
+          /inline\.y:4:0: empty rule for prefix without %empty/
+        ).to_stderr_from_any_process
+      end
+
+      it "rejects a semantic reference to the empty alternative's nonexistent first component" do
+        expect {
+          expect { warn_for_inline_alternative('%empty { (void)$1; }') }.to raise_error(SystemExit)
+        }.to output(/Can not refer following component/).to_stderr_from_any_process
+      end
+    end
+
     context "when warnings true" do
       it "warns with the rule location" do
         grammar = Lrama::Parser.new(y, "states/empty.y").parse

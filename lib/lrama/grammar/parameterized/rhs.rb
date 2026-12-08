@@ -5,6 +5,8 @@ module Lrama
   class Grammar
     class Parameterized
       class Rhs
+        attr_accessor :location #: Lexer::Location?
+        attr_accessor :explicit_empty #: bool
         attr_accessor :symbols #: Array[Node::RuleRhs::value]
         attr_accessor :action #: Node::RuleRhs::Action?
         attr_accessor :precedence_sym #: Grammar::Symbol?
@@ -14,6 +16,7 @@ module Lrama
           @symbols = []
           @action = nil
           @precedence_sym = nil
+          @explicit_empty = false
         end
 
         # @rbs (Grammar::Binding bindings) -> Node::RuleRhs::Action?

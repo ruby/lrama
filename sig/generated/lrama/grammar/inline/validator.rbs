@@ -1,0 +1,31 @@
+# Generated from lib/lrama/grammar/inline/validator.rb with RBS::Inline
+
+module Lrama
+  class Grammar
+    class Inline
+      # Validates inline rules according to Menhir specification.
+      # Detects:
+      # - Direct recursion (inline rule references itself)
+      # - Mutual recursion (inline rules reference each other in a cycle)
+      # - Start symbol declared as inline
+      class Validator
+        # @rbs (Lrama::Grammar::Parameterized::Resolver parameterized_resolver, Lexer::Token::Base? start_nterm) -> void
+        def initialize: (Lrama::Grammar::Parameterized::Resolver parameterized_resolver, Lexer::Token::Base? start_nterm) -> void
+
+        # @rbs (?no_inline: bool) -> void
+        def validate!: (?no_inline: bool) -> void
+
+        private
+
+        # @rbs (Array[Lrama::Grammar::Parameterized::Rule] inline_rules) -> void
+        def validate_no_start_symbol_inline: (Array[Lrama::Grammar::Parameterized::Rule] inline_rules) -> void
+
+        # @rbs (Parameterized::Rule rule, Array[Parameterized::Rule] visiting, Hash[Parameterized::Rule, Set[String]] used_parameters) -> Set[String]
+        def check_recursion: (Parameterized::Rule rule, Array[Parameterized::Rule] visiting, Hash[Parameterized::Rule, Set[String]] used_parameters) -> Set[String]
+
+        # @rbs (Node::RuleRhs::value symbol, Array[Parameterized::Rule] visiting, Hash[Parameterized::Rule, Set[String]] used_parameters) -> Array[String]
+        def check_symbol: (Node::RuleRhs::value symbol, Array[Parameterized::Rule] visiting, Hash[Parameterized::Rule, Set[String]] used_parameters) -> Array[String]
+      end
+    end
+  end
+end

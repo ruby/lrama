@@ -1,0 +1,12 @@
+# Generated from lib/lrama/grammar/inline/action/stack_action.rb with RBS::Inline
+
+module Lrama
+  class Grammar
+    class Inline
+      class Action
+        class StackAction < ExpandedAction
+        end
+      end
+    end
+  end
+end

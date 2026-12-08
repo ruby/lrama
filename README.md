@@ -38,7 +38,7 @@ Lrama (pronounced in the same way as the noun “llama” in English) is LALR (1
   * The definition of a non-terminal symbol can be parameterized with other (terminal or non-terminal) symbols.
   * Providing a generic definition of parameterized rules as a [standard library](lib/lrama/grammar/stdlib.y).
 * Inlining
-  * The %inline directive causes all references to symbols to be replaced with its definition.
+  * `%inline` expands a rule at each use. Its actions can return a typed semantic value through `$$`.
   * Resolve shift/reduce conflicts without artificially altering the grammar file.
 * Syntax Diagrams
   * Easily generate syntax diagrams from the grammar file.

@@ -14,14 +14,15 @@ module Lrama
       @tracer = tracer
     end
 
-    # @rbs (String text, String path) -> Grammar
-    def build_grammar(text, path)
+    # @rbs (String text, String path, ?no_inline: bool) -> Grammar
+    def build_grammar(text, path, no_inline: false)
       defines = @define.dup
       grammar = parse(text, path, defines)
       unless grammar.no_stdlib
         stdlib = parse(File.read(STDLIB_FILE_PATH), STDLIB_FILE_PATH, defines)
         grammar.prepend_parameterized_rules(stdlib.parameterized_rules)
       end
+      grammar.no_inline = no_inline
       grammar.prepare
       grammar.validate!
       grammar

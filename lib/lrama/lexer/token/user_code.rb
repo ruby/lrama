@@ -14,6 +14,12 @@ module Lrama
           @references ||= _references
         end
 
+        # @rbs () -> bool
+        def empty?
+          references
+          !!@empty
+        end
+
         private
 
         # @rbs () -> Array[Lrama::Grammar::Reference]
@@ -21,8 +27,10 @@ module Lrama
           scanner = StringScanner.new(s_value)
           references = [] #: Array[Grammar::Reference]
 
+          has_code = false
           until scanner.eos? do
             case
+            when scanner.skip(/\s+/)
             when reference = scan_reference(scanner)
               references << reference
             when scanner.scan(/\/\*/)
@@ -30,11 +38,14 @@ module Lrama
             when scanner.scan(%r{//(?:\\\r?\n|[^\n])*})
             when quote = scanner.scan(/["']/)
               skip_quoted_literal(scanner, quote)
+              has_code = true
             else
               scanner.getch
+              has_code = true
             end
           end
 
+          @empty = !has_code && references.empty?
           references
         end
 

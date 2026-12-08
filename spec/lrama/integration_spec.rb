@@ -336,6 +336,78 @@ RSpec.describe "integration" do
     end
   end
 
+  it "does not splice an inline action into the enclosing C expression" do
+    Dir.mktmpdir do |directory|
+      grammar_path = File.join(directory, "inline_fragment.y")
+      c_path = File.join(directory, "inline_fragment#{file_extension}")
+      File.write(grammar_path, <<~YACC)
+        %locations
+        %code provides {
+        static int yylex(YYSTYPE *value, YYLTYPE *location) { return 0; }
+        static void yyerror(YYLTYPE *location, const char *message) {}
+        }
+        %rule %inline op: '+' { + };
+        %%
+        expression: op { $$ = 1 $1 2; };
+      YACC
+      Lrama::Command.new(["-o", c_path, grammar_path]).run
+      _, _, status = Open3.capture3(compiler, "-fsyntax-only", c_path)
+
+      expect(status.success?).to be(false)
+    end
+  end
+
+  [[], ["--no-inline"]].each do |options|
+    it "preserves inline values and locations with #{options.first || 'inlining enabled'}" do
+      Dir.mktmpdir do |directory|
+        c_path = File.join(directory, "inline_actions#{file_extension}")
+        obj_path = File.join(directory, "inline_actions")
+        generate_object(fixture_path("integration/inline_actions.y"), c_path, obj_path, command_args: options)
+
+        {
+          "12345" => "249",
+          "n3" => "31 31 1",
+          "u7" => "3",
+          "cpab" => "4",
+          "xpab" => "1..3",
+          "xp" => "1..7",
+          "ypab" => "1..3 1..3",
+          "yp" => "1..7 1..7",
+          "v7" => "10",
+          "b7" => "7",
+          "d2" => "20 1",
+          "s4" => "0 40",
+          "s-4" => "1 40",
+          "lab9" => "1..3 2..3",
+          "l9" => "1..1 1..1",
+          "m2345" => "203/41/1[1..4] 203/41/5",
+          "k23" => "2 3",
+          "k-23" => "2 3",
+          "o9" => "9",
+          "o-9" => "9",
+          "p9" => "1..1 1 1",
+          "p-9" => "1..2 2 2",
+          "p--9" => "1..3 3 3",
+          "q9" => "6..6 6 6",
+          "q-9" => "1..2 2 2",
+          "q--9" => "1..3 3 3",
+          "qab9" => "2..2 2 2",
+          "j-9" => "2..2 2 2",
+          "f9" => "6..6 1",
+          "fab9" => "2..2 1",
+          "r-9" => "7..7 2 7",
+          "t9" => "6..6 6",
+          "w-9" => "6 6",
+          "zgh-9" => "7 7",
+        }.each do |input, expected|
+          output, error, status = Open3.capture3(obj_path, input)
+          expect(status.success?).to be(true), "#{input}: #{error}"
+          expect(output).to eq(expected), "input #{input.inspect} produced #{output.inspect}"
+        end
+      end
+    end
+  end
+
   describe "user defined parameterized rules" do
     it "prints messages corresponding to rules" do
       expected = <<~STR
@@ -502,8 +574,12 @@ RSpec.describe "integration" do
     let(:obj_path) { Dir.tmpdir + "/test" }
 
     describe "calc.y" do
-      it "works without errors" do
-        expect { generate_object(sample_path("calc.y"), c_path, obj_path) }.not_to raise_error
+      it "evaluates expressions with operator precedence" do
+        generate_object(sample_path("calc.y"), c_path, obj_path)
+        output, error, status = Open3.capture3(obj_path, stdin_data: "1+2*3\n(1+2)*3\n8/2-1\n")
+
+        expect(status.success?).to be(true), error
+        expect(output.lines.map(&:chomp)).to eq(["Enter the formula:", "=> 7", "=> 9", "=> 3"])
       end
     end
 
