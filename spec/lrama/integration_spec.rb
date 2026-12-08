@@ -613,6 +613,7 @@ RSpec.describe "integration" do
       ].each do |input, result, reduces, eliminated_reduces|
         test_parser("eliminate_unit_rules_hooks", input, "#{result} reduces #{reduces}\n")
         test_parser("eliminate_unit_rules_hooks", input, "#{result} reduces #{eliminated_reduces}\n", lrama_command_args: args)
+        test_parser("eliminate_unit_rules_hooks", input, "#{result} reduces #{reduces}\n", lrama_command_args: %w[-Dlr.eliminate-unit-rules=false])
       end
     end
 

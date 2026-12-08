@@ -338,10 +338,24 @@ module Lrama
 
     # @rbs () -> bool
     def eliminate_unit_rules?
-      @define.key?('lr.eliminate-unit-rules') && @define['lr.eliminate-unit-rules'] != 'false'
+      define_boolean?('lr.eliminate-unit-rules')
     end
 
     private
+
+    # @rbs (String name) -> bool
+    def define_boolean?(name)
+      return false unless @define.key?(name)
+
+      case @define[name]
+      when nil, '', 'true'
+        true
+      when 'false'
+        false
+      else
+        raise "invalid value for %define Boolean variable '#{name}'"
+      end
+    end
 
     # @rbs (Node::Base node) -> void
     def validate_character_literals_in(node)

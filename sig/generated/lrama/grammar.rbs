@@ -246,6 +246,9 @@ module Lrama
 
     private
 
+    # @rbs (String name) -> bool
+    def define_boolean?: (String name) -> bool
+
     # @rbs (Node::Base node) -> void
     def validate_character_literals_in: (Node::Base node) -> void
 
