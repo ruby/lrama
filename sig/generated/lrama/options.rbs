@@ -17,6 +17,8 @@ module Lrama
 
     attr_accessor report_file: String?
 
+    attr_accessor only_preprocess: Symbol?
+
     attr_accessor outfile: String
 
     attr_accessor error_recovery: bool

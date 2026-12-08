@@ -11,6 +11,7 @@ module Lrama
     #   @trace: Array[String]
     #   @report: Array[String]
     #   @profile: Array[String]
+    #   @explicit_output: bool
 
     # @rbs (Array[String]) -> Lrama::Options
     def self.parse(argv)
@@ -23,11 +24,13 @@ module Lrama
       @trace = []
       @report = []
       @profile = []
+      @explicit_output = false
     end
 
     # @rbs (Array[String]) -> Lrama::Options
     def parse(argv)
       parse_by_option_parser(argv)
+      validate_preprocess_options
 
       @options.trace_opts = validate_trace(@trace)
       report_opts = @options.report_opts = validate_report(@report)
@@ -67,6 +70,18 @@ module Lrama
 
     private
 
+    # @rbs () -> void
+    def validate_preprocess_options
+      return unless @options.only_preprocess
+
+      if @explicit_output || @options.header || @options.report_file || @options.diagram || @options.graph_snapshot
+        abort "--only-preprocess cannot be combined with -o, -H, -d, -v, --report, --report-file, --diagram, or --graph-snapshot"
+      end
+      if !@trace.empty? && @trace != ["none"]
+        abort "--only-preprocess cannot be combined with --trace"
+      end
+    end
+
     # @rbs (Array[String]) -> void
     def parse_by_option_parser(argv)
       ::OptionParser.new do |o|
@@ -93,9 +108,10 @@ module Lrama
         end
         o.separator ''
         o.separator 'Output:'
+        o.on('--only-preprocess=MODE', %w[bare], 'print the expanded grammar to stdout') { @options.only_preprocess = :bare }
         o.on('-H', '--header=[FILE]', 'also produce a header file named FILE') {|v| @options.header = true; @options.header_file = v }
         o.on('-d', 'also produce a header file') { @options.header = true }
-        o.on('-r', '--report=REPORTS', Array, 'also produce details on the automaton') {|v| @report.concat(v) }
+        o.on('-r', '--report=REPORTS', Array, 'also produce details on the automaton') {|v| @explicit_output = true; @report.concat(v) }
         o.on_tail ''
         o.on_tail 'REPORTS is a list of comma-separated words that can include:'
         o.on_tail '    states                           describe the states'
@@ -114,7 +130,7 @@ module Lrama
           @options.graph_snapshot = true
           @options.graph_snapshot_file = v
         end
-        o.on('-o', '--output=FILE', 'leave output to FILE') {|v| @options.outfile = v }
+        o.on('-o', '--output=FILE', 'leave output to FILE') {|v| @explicit_output = true; @options.outfile = v }
         o.on('--trace=TRACES', Array, 'also output trace logs at runtime') {|v| @trace = v }
         o.on_tail ''
         o.on_tail 'TRACES is a list of comma-separated words that can include:'
@@ -135,7 +151,7 @@ module Lrama
         o.on_tail 'PROFILES is a list of comma-separated words that can include:'
         o.on_tail '    call-stack                       use sampling call-stack profiler (stackprof gem)'
         o.on_tail '    memory                           use memory profiler (memory_profiler gem)'
-        o.on('-v', '--verbose', "same as '--report=states'") {|_v| @report << 'states' }
+        o.on('-v', '--verbose', "same as '--report=states'") {|_v| @explicit_output = true; @report << 'states' }
         o.separator ''
         o.separator 'Diagnostics:'
         o.on('-W', '--warnings', 'report the warnings') {|v| @options.warnings = true }

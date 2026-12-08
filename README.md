@@ -79,6 +79,12 @@ Enter the formula:
 => 9
 ```
 
+### Inspect the expanded rules
+
+`lrama --only-preprocess=bare grammar.y` writes the expanded rule structure to
+stdout with C code and midrule actions omitted. Omitting midrule actions can
+change the automaton and its conflicts.
+
 ### Compare parser automata
 
 `lrama diff OLD NEW` compares the states, transitions, reductions and conflicts of

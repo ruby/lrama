@@ -11,6 +11,7 @@ module Lrama
     attr_accessor :graph_snapshot #: bool
     attr_accessor :graph_snapshot_file #: String?
     attr_accessor :report_file #: String?
+    attr_accessor :only_preprocess #: Symbol?
     attr_accessor :outfile #: String
     attr_accessor :error_recovery #: bool
     attr_accessor :grammar_file #: String
@@ -35,6 +36,7 @@ module Lrama
       @graph_snapshot = false
       @graph_snapshot_file = nil
       @report_file = nil
+      @only_preprocess = nil
       @outfile = "y.tab.c"
       @error_recovery = false
       @grammar_file = ''

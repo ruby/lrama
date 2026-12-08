@@ -23,6 +23,38 @@ RSpec.describe Lrama::OptionParser do
     end
   end
 
+  describe "--only-preprocess" do
+    it "selects bare mode" do
+      expect(described_class.parse(["--only-preprocess=bare", "-", "input.y"]).only_preprocess).to eq(:bare)
+    end
+
+    it "rejects unknown modes" do
+      expect { described_class.parse(["--only-preprocess=unknown", "-", "input.y"]) }.to raise_error(::OptionParser::InvalidArgument)
+    end
+
+    it "names -v in the output option diagnostic" do
+      expect do
+        expect { described_class.parse(%w[--only-preprocess=bare -v - input.y]) }.to raise_error(SystemExit)
+      end.to output(/--only-preprocess cannot be combined.*-v/).to_stderr
+    end
+
+    it "reports that rule tracing is unavailable" do
+      expect do
+        expect { described_class.parse(%w[--only-preprocess=bare --trace=rules - input.y]) }.to raise_error(SystemExit)
+      end.to output(/--only-preprocess cannot be combined.*--trace/).to_stderr
+    end
+
+    [%w[-o y.tab.c], %w[-H], %w[-d], %w[--report=none], %w[--report-file=grammar.output],
+     %w[--diagram], %w[--graph-snapshot], %w[-v]].each do |args|
+      it "rejects #{args.join(' ')} in preprocess mode" do
+        argv = args + ["--only-preprocess=bare", "-", "input.y"]
+        expect do
+          expect { described_class.parse(argv) }.to raise_error(SystemExit)
+        end.to output(/--only-preprocess cannot be combined/).to_stderr
+      end
+    end
+  end
+
   describe "version option" do
     it "print Lrama version and exit" do
       result = Open3.popen3("ruby", exe_path("lrama"), "--version") do |stdin, stdout, stderr, wait_thr|
@@ -57,6 +89,7 @@ RSpec.describe Lrama::OptionParser do
               -D, --define=NAME[=VALUE]        similar to '%define NAME VALUE'
 
           Output:
+                  --only-preprocess=MODE       print the expanded grammar to stdout
               -H, --header=[FILE]              also produce a header file named FILE
               -d                               also produce a header file
               -r, --report=REPORTS             also produce details on the automaton
