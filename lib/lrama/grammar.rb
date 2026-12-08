@@ -41,6 +41,7 @@ module Lrama
     #     def nterms: () -> Array[Grammar::Symbol]
     #     def find_symbol_by_s_value!: (::String s_value) -> Grammar::Symbol
     #     def ielr_defined?: () -> bool
+    #     def eliminate_unit_rules?: () -> bool
     #   end
     #
     #   include Symbols::Resolver::_DelegatedMethods
