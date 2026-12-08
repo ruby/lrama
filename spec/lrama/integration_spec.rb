@@ -617,6 +617,19 @@ RSpec.describe "integration" do
       end
     end
 
+    it "calls the hooks in the same way with the trace" do
+      ENV["YYDEBUG"] = "1"
+      [
+        ["1 + 2 * 3", "=> 7 (7) depth 1", 3],
+        ["(1 + 2) * (3)", "=> 9 (9) depth 1", 5],
+        ["2 * (1 + ) + 3", "error (-1) => 3 (3) depth 1", 4],
+      ].each do |input, result, eliminated_reduces|
+        test_parser("eliminate_unit_rules_hooks", input, "#{result} reduces #{eliminated_reduces}\n", lrama_command_args: args)
+      end
+    ensure
+      ENV.delete("YYDEBUG")
+    end
+
     it "discards the same symbols on errors" do
       expected = <<~STR
         destructor for expr: 1

@@ -1,6 +1,8 @@
 %{
 
+#define YYDEBUG 1
 #include <stdio.h>
+#include <stdlib.h>
 #include "eliminate_unit_rules_hooks.h"
 #include "eliminate_unit_rules_hooks-lexer.h"
 
@@ -93,6 +95,7 @@ int main(int argc, char *argv[]) {
         yy_scan_string(argv[1]);
     }
 
+    yydebug = getenv("YYDEBUG") != NULL;
     int result = yyparse();
     /* The hooks see fewer reductions with the option.  */
     printf(" reduces %d\n", reduces);

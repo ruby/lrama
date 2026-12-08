@@ -1808,11 +1808,7 @@ yydefault:
 yyreduce:
 <%- if output.eliminate_unit_rules? -%>
   /* A unit rule without semantic action only replaces the state on the top.  */
-  if (yyunit[yyn]
-#if YYDEBUG
-      && !yydebug
-#endif
-      )
+  if (yyunit[yyn])
     {
       const int yylhs = yyr1[yyn] - YYNTOKENS;
       const int yyi = yypgoto[yylhs] + yyssp[-1];
@@ -1820,6 +1816,13 @@ yyreduce:
                  ? yytable[yyi]
                  : yydefgoto[yylhs]);
       yyerror_range[1] = *yylsp;
+#if YYDEBUG
+      if (YY_UNLIKELY (yydebug))
+        {
+          yy_reduce_print (yyssp, yyvsp, yylsp, yyn<%= output.user_args %>);
+          goto yysetstate;
+        }
+#endif
       YY_IGNORE_USELESS_CAST_BEGIN
       *yyssp = YY_CAST (yy_state_t, yystate);
       YY_IGNORE_USELESS_CAST_END
