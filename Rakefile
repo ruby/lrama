@@ -28,7 +28,12 @@ task :manual do
   require "fileutils"
   require_relative "lib/lrama/version"
 
-  html = RDoc::Markdown.parse(File.read("doc/manual/manual.md")).accept(RDoc::Markup::ToHtml.new(RDoc::Options.new))
+  formatter = if Gem::Version.new(RDoc::VERSION) >= Gem::Version.new("8")
+    RDoc::Markup::ToHtml.new
+  else
+    RDoc::Markup::ToHtml.new(RDoc::Options.new)
+  end
+  html = RDoc::Markdown.parse(File.read("doc/manual/manual.md")).accept(formatter)
   html = html.gsub(%r{<span id="label-[^"]*" class="legacy-anchor"></span>\n}, "")
   title = html[%r{<h1 id="[^"]*"><a [^>]*>(.*?)</a></h1>}, 1]
   html = html.sub(%r{<h1 .*?</h1>\n}, "")
