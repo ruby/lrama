@@ -55,6 +55,7 @@ REF_TARGET      (?<number>[0-9]+)|(?<name>{C_IDENT})|\[(?<label>{IDENTIFIER})\]|
 <C>(?m:.)                                      close_at_custom_end
 <C><<EOF>>                                     c_eof
 
+<REF>"(yyvsp[1 + $:"(?<number>[0-9]+)"])"      stack_value_reference
 <REF>\$(?<tag>{TAG_PATTERN})?{REF_TARGET}      emit_reference(:dollar)
 <REF>@{REF_TARGET}                             emit_reference(:at)
 <REF>\$:{REF_TARGET}                           emit_reference(:index)
@@ -62,7 +63,7 @@ REF_TARGET      (?<number>[0-9]+)|(?<name>{C_IDENT})|\[(?<label>{IDENTIFIER})\]|
 <REF>{C_LINE_COMMENT}                          skip
 <REF>(?m:\"(?:\\.|[^\"\\])*\"?|'(?:\\.|[^'\\])*'?)  @has_code = true
 <REF>\s+                                       skip
-<REF>[^$@\"'\/]+                               @has_code = true
+<REF>[^($@\"'\/]+                              @has_code = true
 <REF>(?m:.)                                    @has_code = true
 
 %%
@@ -169,8 +170,9 @@ module Lrama
         end
       end
 
-      def scan_user_code
+      def scan_user_code(inline:)
         begin_state(:REF)
+        @inline = inline
         @has_code = false
         @reference_byte = @reference_column = 0
         result = []
@@ -178,6 +180,15 @@ module Lrama
           result << token.last
         end
         [result, result.empty? && !@has_code]
+      end
+
+      def stack_value_reference
+        if @inline
+          emit_reference(:stack_value)
+        else
+          less(1)
+          @has_code = true
+        end
       end
 
       def emit_reference(type)
@@ -190,7 +201,9 @@ module Lrama
         tag = reference_capture(:tag)
         reference = Grammar::Reference.new(type: type, first_column: @reference_column - text_bytesize,
                                            last_column: @reference_column, ex_tag: tag && Token::Tag.new(s_value: tag))
-        if (number = captures[:number])
+        if type == :stack_value
+          reference.index = captures.fetch(:number).to_i
+        elsif (number = captures[:number])
           reference.number = reference.index = Integer(number)
         else
           reference.name = reference_capture(:name) || reference_capture(:label) || "$"

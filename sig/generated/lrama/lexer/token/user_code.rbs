@@ -20,6 +20,9 @@ module Lrama
 
         # @rbs () -> [Array[Lrama::Grammar::Reference], bool]
         def scan_user_code: () -> [ Array[Lrama::Grammar::Reference], bool ]
+
+        # @rbs () -> bool
+        def generated_inline?: () -> bool
       end
     end
   end

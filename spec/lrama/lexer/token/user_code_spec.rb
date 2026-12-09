@@ -11,6 +11,15 @@ RSpec.describe Lrama::Lexer::Token::UserCode do
   end
 
   describe "#references" do
+    it "recognizes a whole stack value only in generated inline actions" do
+      text = 'a(yyvsp[1 + $:2])'
+      user = described_class.new(s_value: text).references.fetch(0)
+      generated = Lrama::Grammar::Inline::Action::GeneratedCode.new(s_value: text).references.fetch(0)
+
+      expect([user.type, user.index, text[user.first_column...user.last_column]]).to eq([:index, 2, '$:2'])
+      expect([generated.type, generated.index, text[generated.first_column...generated.last_column]]).to eq([:stack_value, 2, '(yyvsp[1 + $:2])'])
+    end
+
     let(:grammar_file) { Lrama::Lexer::GrammarFile.new("test.y", "") }
     let(:location) { Lrama::Lexer::Location.new(grammar_file: grammar_file, first_line: 1, first_column: 0, last_line: 1, last_column: 2) }
 

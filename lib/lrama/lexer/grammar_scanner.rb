@@ -266,7 +266,7 @@ module Lrama
                   if (@__flexr_size = __flexr_scanner.skip(/\s+/))
                     @__flexr_position = @__flexr_start + @__flexr_size
                     true
-                  elsif (@__flexr_size = __flexr_scanner.skip(/[^$@\"'\/]+/))
+                  elsif (@__flexr_size = __flexr_scanner.skip(/[^($@\"'\/]+/))
                     @__flexr_position = @__flexr_start + @__flexr_size
                     @has_code = true
                     true
@@ -303,6 +303,19 @@ module Lrama
                   else
                     false
                   end
+                when 40
+                  if (@__flexr_size = __flexr_scanner.skip(/\(yyvsp\[1\ \+\ \$:(?<number>[0-9]+)\]\)/))
+                    @__flexr_position = @__flexr_start + @__flexr_size
+                    @__flexr_capture_names = ["number"]
+                    begin
+                      stack_value_reference
+                    ensure
+                      @__flexr_capture_names = @__flexr_captures = nil
+                    end
+                    true
+                  else
+                    false
+                  end
                 when 47
                   if (@__flexr_size = __flexr_scanner.skip(/\/\*(?:[^*]|\*+[^*\/])*\**\/?/))
                     @__flexr_position = @__flexr_start + @__flexr_size
@@ -327,7 +340,7 @@ module Lrama
                     false
                   end
                 else
-                  if (@__flexr_size = __flexr_scanner.skip(/[^$@\"'\/]+/))
+                  if (@__flexr_size = __flexr_scanner.skip(/[^($@\"'\/]+/))
                     @__flexr_position = @__flexr_start + @__flexr_size
                     @has_code = true
                     true
@@ -473,6 +486,7 @@ module Lrama
 
 
 
+
       def start_c
         raise "end_symbol is not set" unless @end_symbol
         @custom_end = nil
@@ -571,8 +585,9 @@ module Lrama
         end
       end
 
-      def scan_user_code
+      def scan_user_code(inline:)
         begin_state(:REF)
+        @inline = inline
         @has_code = false
         @reference_byte = @reference_column = 0
         result = []
@@ -580,6 +595,15 @@ module Lrama
           result << token.last
         end
         [result, result.empty? && !@has_code]
+      end
+
+      def stack_value_reference
+        if @inline
+          emit_reference(:stack_value)
+        else
+          less(1)
+          @has_code = true
+        end
       end
 
       def emit_reference(type)
@@ -592,7 +616,9 @@ module Lrama
         tag = reference_capture(:tag)
         reference = Grammar::Reference.new(type: type, first_column: @reference_column - text_bytesize,
                                            last_column: @reference_column, ex_tag: tag && Token::Tag.new(s_value: tag))
-        if (number = captures[:number])
+        if type == :stack_value
+          reference.index = captures.fetch(:number).to_i
+        elsif (number = captures[:number])
           reference.number = reference.index = Integer(number)
         else
           reference.name = reference_capture(:name) || reference_capture(:label) || "$"

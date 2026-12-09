@@ -33,7 +33,12 @@ module Lrama
 
         # @rbs () -> [Array[Lrama::Grammar::Reference], bool]
         def scan_user_code
-          @scan_user_code ||= GrammarScanner.new(GrammarFile.new("(user code)", s_value)).scan_user_code
+          @scan_user_code ||= GrammarScanner.new(GrammarFile.new("(user code)", s_value)).scan_user_code(inline: generated_inline?)
+        end
+
+        # @rbs () -> bool
+        def generated_inline?
+          false
         end
       end
     end
