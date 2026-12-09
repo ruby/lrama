@@ -4,6 +4,9 @@ module Lrama
   class Lexer
     module Token
       class Char < Base
+        # @rbs (String literal) -> Integer?
+        def self.codepoint: (String literal) -> Integer?
+
         # @rbs () -> void
         def validate: () -> void
 

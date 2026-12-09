@@ -33,8 +33,9 @@ module Lrama
       @tracer.enable_duration
       text = read_input
       grammar = build_grammar(text)
-      if @options.only_preprocess
-        GrammarPrinter.new(grammar, source_path: @options.grammar_file).write($stdout)
+      if (mode = @options.only_preprocess)
+        logger = @logger if @options.warnings
+        GrammarPrinter.new(grammar, mode: mode, source_path: @options.grammar_file, logger: logger).write($stdout)
         return
       end
       states = @pipeline.compute_states(grammar)

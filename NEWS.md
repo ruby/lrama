@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Print expanded grammars with `--only-preprocess`
+
+`lrama --only-preprocess grammar.y > expanded.y` expands parameterized and inline
+rules and writes a grammar that Lrama can read. Bison 3.8 can read the subset
+that uses its declaration and action syntax. Expanded inline actions can use
+Lrama references or its C skeleton. Use `lrama diff --exit-code grammar.y expanded.y`
+to compare the default `full` output with the original automaton.
+`--only-preprocess=bare` omits actions so you can inspect the rule structure.
+
 ### Compare parser automata with `lrama diff`
 
 `lrama diff old.y new.y` reports changes to states, transitions, reductions

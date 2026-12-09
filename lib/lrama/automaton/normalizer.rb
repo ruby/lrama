@@ -1,11 +1,15 @@
 # rbs_inline: enabled
 # frozen_string_literal: true
 
+require_relative "../preprocessed_grammar_header"
+
 module Lrama
   module Automaton
     class Normalizer
       # @rbs (Grammar grammar) -> void
       def initialize(grammar)
+        source = grammar.nodes&.first&.location&.grammar_file&.text
+        @symbol_names = PreprocessedGrammarHeader.original_names(source || "")
         @midrule_keys = {} #: Hash[Integer, String]
         @rule_keys = {} #: Hash[Integer, String]
         @duplicate_suffixes = {} #: Hash[Integer, String]
@@ -23,7 +27,7 @@ module Lrama
 
       # @rbs (Grammar::Symbol symbol) -> String
       def symbol_key(symbol)
-        @midrule_keys[symbol.number] || symbol.name
+        @midrule_keys[symbol.number] || @symbol_names.fetch(symbol.name, symbol.name)
       end
 
       # @rbs (Grammar::Rule rule) -> String
@@ -49,7 +53,7 @@ module Lrama
         by_prefix = midrules.group_by do |rule|
           parent = rule.original_rule
           prefix = parent.rhs.take(rule.position_in_original_rule_rhs).map { |sym| unnumbered_name(sym) }
-          "#{unnumbered_name(rule.lhs)}{#{["#{parent.lhs.name}:", *prefix].join(' ')}}"
+          "#{unnumbered_name(rule.lhs)}{#{["#{symbol_key(parent.lhs)}:", *prefix].join(' ')}}"
         end
         by_prefix.each do |key, group|
           if group.size > 1
@@ -67,7 +71,10 @@ module Lrama
       # The marker's position in the parent production identifies the action.
       # @rbs (Grammar::Symbol symbol) -> String
       def unnumbered_name(symbol)
-        symbol.midrule? ? symbol.name.delete("0-9") : symbol.name
+        return symbol.name.delete("0-9") if symbol.midrule?
+
+        key = symbol_key(symbol)
+        key[/\A(\$?@)\{/, 1] || key
       end
     end
   end

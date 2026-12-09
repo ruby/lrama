@@ -24,6 +24,12 @@ RSpec.describe Lrama::OptionParser do
   end
 
   describe "--only-preprocess" do
+    ["--only-preprocess", "--only-preprocess=full"].each do |option|
+      it "selects full mode with #{option}" do
+        expect(described_class.parse([option, "-", "input.y"]).only_preprocess).to eq(:full)
+      end
+    end
+
     it "selects bare mode" do
       expect(described_class.parse(["--only-preprocess=bare", "-", "input.y"]).only_preprocess).to eq(:bare)
     end
@@ -89,7 +95,7 @@ RSpec.describe Lrama::OptionParser do
               -D, --define=NAME[=VALUE]        similar to '%define NAME VALUE'
 
           Output:
-                  --only-preprocess=MODE       print the expanded grammar to stdout
+                  --only-preprocess[=MODE]     print the expanded grammar to stdout
               -H, --header=[FILE]              also produce a header file named FILE
               -d                               also produce a header file
               -r, --report=REPORTS             also produce details on the automaton

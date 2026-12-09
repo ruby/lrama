@@ -294,38 +294,7 @@ module Lrama
             end
 
             if sym.character?
-              # Ignore ' on both sides.
-              code =
-                case sym.name[1..-2]
-                when "\\a"
-                  7
-                when "\\b"
-                  8
-                when "\\f"
-                  12
-                when "\\n"
-                  10
-                when "\\r"
-                  13
-                when "\\t"
-                  9
-                when "\\v"
-                  11
-                when "\\\""
-                  34
-                when "\\'"
-                  39
-                when "\\?"
-                  63
-                when "\\\\"
-                  92
-                when /\A\\([0-7]{1,3})\z/
-                  Integer($1, 8)
-                when /\A\\[xuU]([0-9a-fA-F]+)\z/
-                  Integer($1, 16)
-                when /\A(.)\z/
-                  $1&.bytes&.first
-                end
+              code = Lexer::Token::Char.codepoint(sym.name)
 
               raise "Unknown Char s_value #{sym}" unless code
 

@@ -108,7 +108,9 @@ module Lrama
         end
         o.separator ''
         o.separator 'Output:'
-        o.on('--only-preprocess=MODE', %w[bare], 'print the expanded grammar to stdout') { @options.only_preprocess = :bare }
+        o.on('--only-preprocess[=MODE]', %w[full bare], 'print the expanded grammar to stdout') do |mode|
+          @options.only_preprocess = (mode || 'full').to_sym
+        end
         o.on('-H', '--header=[FILE]', 'also produce a header file named FILE') {|v| @options.header = true; @options.header_file = v }
         o.on('-d', 'also produce a header file') { @options.header = true }
         o.on('-r', '--report=REPORTS', Array, 'also produce details on the automaton') {|v| @explicit_output = true; @report.concat(v) }

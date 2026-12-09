@@ -12,6 +12,7 @@ module Lrama
         attr_reader :inline_midrules #: Hash[Lexer::Location, String]
         attr_reader :inline_stack_builders #: Hash[Inline::Action::StackAction, RuleBuilder]
         attr_accessor :rules #: Array[Rule]
+        attr_reader :instantiations #: Hash[String, Node::RuleRhs::InstantiateRule]
         attr_accessor :created_lhs_list #: Array[Grammar::Symbol::Id]
 
         # @rbs () -> void
@@ -23,6 +24,7 @@ module Lrama
           @inline_midrules = {}
           @inline_stack_builders = {}
           @rules = []
+          @instantiations = {}
           @created_lhs_list = []
         end
 

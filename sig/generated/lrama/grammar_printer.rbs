@@ -2,25 +2,38 @@
 
 module Lrama
   class GrammarPrinter
-    PUNCTUATION_NAMES: Hash[String, String]
+    SYMBOL_DIRECTIVES: Hash[Class, String]
 
-    IDENTIFIER: Regexp
+    DEFINE_VALUE: Regexp
 
-    QUOTED_LITERAL: Regexp
-
-    # @rbs (Grammar grammar, source_path: String) -> void
-    def initialize: (Grammar grammar, source_path: String) -> void
+    # @rbs (Grammar grammar, mode: Symbol, source_path: String, ?logger: Logger?) -> void
+    def initialize: (Grammar grammar, mode: Symbol, source_path: String, ?logger: Logger?) -> void
 
     # @rbs (IO | StringIO io) -> void
     def write: (IO | StringIO io) -> void
 
     private
 
-    # @rbs (String name) -> String
-    def output_name: (String name) -> String
+    # @rbs (Grammar::Node::Base node) -> String?
+    def declaration: (Grammar::Node::Base node) -> String?
 
-    # @rbs () -> Hash[String, String]
-    def generated_names: () -> Hash[String, String]
+    # @rbs (Grammar::Node::Base node) -> String?
+    def full_declaration: (Grammar::Node::Base node) -> String?
+
+    # @rbs (IO | StringIO io) -> void
+    def print_expansion_declarations: (IO | StringIO io) -> void
+
+    # @rbs (IO | StringIO io) -> void
+    def print_command_line_defines: (IO | StringIO io) -> void
+
+    # @rbs (String value) -> String
+    def define_value: (String value) -> String
+
+    # @rbs (IO | StringIO io) -> void
+    def print_generated_types: (IO | StringIO io) -> void
+
+    # @rbs () -> void
+    def warn_about_rule_order: () -> void
 
     # @rbs (Lexer::Location loc) -> String
     def source_text: (Lexer::Location loc) -> String
@@ -31,7 +44,19 @@ module Lrama
     # @rbs (IO | StringIO io) -> void
     def print_rules: (IO | StringIO io) -> void
 
+    # @rbs (Grammar::Rule rule) -> bool
+    def printable_rule?: (Grammar::Rule rule) -> bool
+
     # @rbs (Grammar::Rule rule) -> String
     def rule_rhs: (Grammar::Rule rule) -> String
+
+    # @rbs (Grammar::Symbol symbol) -> String?
+    def rhs_part: (Grammar::Symbol symbol) -> String?
+
+    # @rbs (Grammar::Rule rule) -> String?
+    def trailing_action: (Grammar::Rule rule) -> String?
+
+    # @rbs (Grammar::Rule rule) -> String?
+    def action: (Grammar::Rule rule) -> String?
   end
 end
