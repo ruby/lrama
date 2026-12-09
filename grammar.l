@@ -35,7 +35,7 @@ REF_TARGET      (?<number>[0-9]+)|(?<name>{C_IDENT})|\[(?<label>{IDENTIFIER})\]|
 {PERCENT_TOKENS}(?![-a-zA-Z0-9_.])             token
 %[-a-zA-Z0-9_.]+                               grammar_error("Unexpected token")
 {TAG_PATTERN}                                  token :TAG
-\"(?:\\.|[^\"\\\n])*\"                         token :STRING
+\"(?:\\.|[^\"\\\n])*\"                         token :STRING, "#{source_text}"
 {ESCAPED_CHAR}                                 token :CHARACTER
 '[^'\\\n]+'                                    character_token
 [0-9]+                                         token :INTEGER

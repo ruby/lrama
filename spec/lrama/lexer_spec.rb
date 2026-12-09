@@ -16,6 +16,16 @@ RSpec.describe Lrama::Lexer do
       expect(token.s_value).to be_frozen
     end
 
+    it 'returns UTF-8 for ASCII-only string literals in a Shift_JIS grammar' do
+      source = %q["ok" "ソ"].encode("Shift_JIS")
+      lexer = described_class.new(described_class::GrammarFile.new("strings.y", source))
+
+      ascii = lexer.next_token.last.s_value
+      expect([ascii, ascii.encoding]).to eq(['"ok"', Encoding::UTF_8])
+      non_ascii = lexer.next_token.last.s_value
+      expect([non_ascii, non_ascii.encoding]).to eq(['"ソ"'.encode("Shift_JIS"), Encoding::Shift_JIS])
+    end
+
     context 'identifier lookahead' do
       it 'leaves the colon for the next token in a large grammar' do
         grammar_file = Lrama::Lexer::GrammarFile.new("large.y", "rule: TOKEN;\n" * 1_000)

@@ -78,7 +78,7 @@ module Lrama
                 when 34
                   if (@__flexr_size = __flexr_scanner.skip(/\"(?:\\.|[^\"\\\n])*\"/))
                     @__flexr_position = @__flexr_start + @__flexr_size
-                    token :STRING
+                    token :STRING, "#{source_text}"
                     true
                   else
                     false
