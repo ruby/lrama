@@ -342,6 +342,19 @@ module Lrama
       define_boolean?('lr.eliminate-unit-rules')
     end
 
+    # @rbs () -> bool
+    def api_token_raw?
+      value = @define.fetch("api.token.raw", "false")
+      case value
+      when nil, "", '""', "true", '"true"'
+        true
+      when "false", '"false"'
+        false
+      else
+        raise "invalid value for %define Boolean variable 'api.token.raw': #{value.inspect}"
+      end
+    end
+
     private
 
     # @rbs (String name) -> bool
@@ -870,7 +883,7 @@ module Lrama
 
     # @rbs () -> Array[Grammar::Symbol]
     def fill_symbols
-      fill_symbol_number
+      fill_symbol_number(api_token_raw: api_token_raw?)
       fill_nterm_type(@types.reject do |type|
         @parameterized_resolver.inline_tags.key?(type.id.name) && nterms.none? { |symbol| symbol.id == type.id }
       end)

@@ -18,7 +18,7 @@ module Lrama
         #     def find_term_by_s_value: (::String s_value) -> Grammar::Symbol?
         #     def find_symbol_by_s_value!: (::String s_value) -> Grammar::Symbol
         #     def fill_nterm_type: (Array[Grammar::Type] types) -> void
-        #     def fill_symbol_number: () -> void
+        #     def fill_symbol_number: (?api_token_raw: bool) -> void
         #     def fill_printer: (Array[Grammar::Printer] printers) -> void
         #     def fill_destructor: (Array[Destructor] destructors) -> (Destructor | bot)
         #     def fill_error_token: (Array[Grammar::ErrorToken] error_tokens) -> void
@@ -180,14 +180,14 @@ module Lrama
           sym
         end
 
-        # @rbs () -> void
-        def fill_symbol_number
+        # @rbs (?api_token_raw: bool) -> void
+        def fill_symbol_number(api_token_raw: false)
           # YYEMPTY = -2
           # YYEOF   =  0
           # YYerror =  1
           # YYUNDEF =  2
           @number = 3
-          fill_terms_number
+          fill_terms_number(api_token_raw)
           fill_nterms_number
         end
 
@@ -270,8 +270,8 @@ module Lrama
           end || (raise "Symbol not found. #{id}")
         end
 
-        # @rbs () -> void
-        def fill_terms_number
+        # @rbs (bool api_token_raw) -> void
+        def fill_terms_number(api_token_raw)
           # Like Bison, allocate above explicit token codes and the character range.
           token_ids = @terms.map(&:token_id).compact
           token_id = [256, token_ids.max || 0].max + 1
@@ -293,7 +293,13 @@ module Lrama
               @number += 1
             end
 
-            if sym.character?
+            if api_token_raw
+              if sym.character?
+                raise "character literal #{sym.name} cannot be used with %define api.token.raw"
+              end
+
+              sym.token_id = sym.number
+            elsif sym.character?
               code = Lexer::Token::Char.codepoint(sym.name)
 
               raise "Unknown Char s_value #{sym}" unless code

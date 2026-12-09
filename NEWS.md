@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Use raw token numbers with `%define api.token.raw`
+
+The generated parser uses the same numbers for lexer tokens and parser symbols
+and omits the token translation table. Grammars in this mode must use named
+tokens or string aliases in place of character literals.
+
 ### Print expanded grammars with `--only-preprocess`
 
 `lrama --only-preprocess grammar.y > expanded.y` expands parameterized and inline

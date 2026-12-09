@@ -242,7 +242,7 @@ The text between `%{` and `%}` is copied to the generated parser before the pars
 | `%start` | `%start symbol` | Selects the start symbol. The default is the left-hand side of the first rule. Lrama rejects more than one `%start`. |
 | `%union` | `%union { ... }` | Defines the members of `YYSTYPE`. See [Semantic values](#semantic-values). |
 | `%expect` | `%expect N` | Declares the expected number of shift/reduce conflicts. See [Conflicts](#conflicts). |
-| `%define` | `%define name [value]`, `%define name { value }` | Sets a variable. Lrama uses only `lr.type`; see [IELR(1)](#ielr1). Other names are accepted and ignored. |
+| `%define` | `%define name [value]`, `%define name { value }` | Sets a variable. Examples include `lr.type` (see [IELR(1)](#ielr1)) and `api.token.raw`. |
 | `%locations` | `%locations` | Enables location tracking. |
 | `%lex-param` | `%lex-param { type name }` | Adds a parameter to `yylex`. |
 | `%parse-param` | `%parse-param { type name }` | Adds a parameter to `yyparse` and `yyerror`. |
@@ -258,6 +258,11 @@ The text between `%{` and `%}` is copied to the generated parser before the pars
 | `%require` | `%require "VERSION"` | Accepted and ignored. `-W` reports that it has no effect. |
 
 In `%destructor`, `%printer` and `%error-token`, a `<tag>` applies the code to every symbol with that tag.
+
+`%define api.token.raw` makes the lexer token numbers match the parser's internal symbol numbers and omits the token translation table.
+Return the generated token constants from the lexer. Lrama ignores explicit nonzero token numbers in this mode and keeps token number `0` for end of input.
+Use named tokens or string aliases in place of character literals such as `'+'`.
+The default is `false`. A bare directive or a value of `true` enables the mode.
 
 ### Rules
 

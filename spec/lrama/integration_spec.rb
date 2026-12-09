@@ -87,6 +87,33 @@ RSpec.describe "integration" do
 
   include IntegrationHelper
 
+  describe "api.token.raw" do
+    it "emits symbol numbers in the generated token enum and omits the translation table" do
+      Dir.mktmpdir do |directory|
+        c_path = File.join(directory, "raw.c")
+        h_path = File.join(directory, "raw.h")
+        grammar_path = fixture_path("integration/api_token_raw.y")
+        Lrama::Command.new(["-H#{h_path}", "-o", c_path, grammar_path]).run
+
+        token_enum = File.read(h_path)[/enum yytokentype\b[^}]+/]
+        expect(token_enum.scan(/(\w+) = (-?\d+)/)).to eq(
+          [["YYEMPTY", "-2"], ["YYEOF", "0"], ["YYerror", "1"], ["YYUNDEF", "2"],
+           ["NUM", "3"], ["PLUS", "4"], ["MINUS", "5"], ["STAR", "6"],
+           ["SLASH", "7"], ["LPAREN", "8"], ["RPAREN", "9"]]
+        )
+        expect(File.read(c_path)).not_to match(/\byytranslate\s*\[/)
+      end
+    end
+
+    it "parses an expression with the generated token constants" do
+      test_parser("api_token_raw", "( 1 + 2 ) * 3", "=> 9")
+    end
+
+    it "parses an expression when error recovery is enabled" do
+      test_parser("api_token_raw", "( 1 + 2 ) * 3", "=> 9", lrama_command_args: ["-e"])
+    end
+  end
+
   [:lalr, :ielr].each do |lr_type|
     it "preserves nonassociative errors after removing obsolete #{lr_type} S/R conflicts" do
       Dir.mktmpdir do |directory|
