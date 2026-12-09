@@ -27,7 +27,7 @@ REF_TARGET      (?<number>[0-9]+)|(?<name>{C_IDENT})|\[(?<label>{IDENTIFIER})\]|
 \n\s*                                          consume_trivia
 [^\S\n]+                                       skip
 {LINE_COMMENT}                                 skip
-{BLOCK_COMMENT}                                consume_block_comment
+{BLOCK_COMMENT}                                consume_trivia
 "/*"                                           unterminated_grammar_comment
 
 {PUNCTUATION}                                  token
@@ -300,14 +300,6 @@ module Lrama
 
       def consume_trivia
         advance_location(byte_pos - text_bytesize, byte_pos)
-      end
-
-      def consume_block_comment
-        lines = text.count("\n")
-        if lines > 0
-          @grammar_line += lines
-          @line_start = byte_pos
-        end
       end
 
       def raise_at(message, finish)

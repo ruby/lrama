@@ -26,6 +26,15 @@ RSpec.describe Lrama::Lexer do
       expect([non_ascii, non_ascii.encoding]).to eq(['"ソ"'.encode("Shift_JIS"), Encoding::Shift_JIS])
     end
 
+    it 'counts columns from the last newline inside a block comment' do
+      source = "/* first\n second\n あ */ NAME ~"
+      lexer = described_class.new(described_class::GrammarFile.new("comment.y", source))
+
+      token = lexer.next_token.last
+      expect([token.first_line, token.first_column, token.last_column]).to eq([3, 6, 10])
+      expect { lexer.next_token }.to raise_error(ParseError, /comment\.y:3:11: Unexpected token/)
+    end
+
     context 'identifier lookahead' do
       it 'leaves the colon for the next token in a large grammar' do
         grammar_file = Lrama::Lexer::GrammarFile.new("large.y", "rule: TOKEN;\n" * 1_000)

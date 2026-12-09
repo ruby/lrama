@@ -145,7 +145,7 @@ module Lrama
                     true
                   elsif (@__flexr_size = __flexr_scanner.skip(/(?:\/\*(?:[^*]|\*+[^*\/])*\*+\/)/))
                     @__flexr_position = @__flexr_start + @__flexr_size
-                    consume_block_comment
+                    consume_trivia
                     true
                   elsif (@__flexr_size = __flexr_scanner.skip(/\/\*/))
                     @__flexr_position = @__flexr_start + @__flexr_size
@@ -688,14 +688,6 @@ module Lrama
 
       def consume_trivia
         advance_location(byte_pos - text_bytesize, byte_pos)
-      end
-
-      def consume_block_comment
-        lines = text.count("\n")
-        if lines > 0
-          @grammar_line += lines
-          @line_start = byte_pos
-        end
       end
 
       def raise_at(message, finish)
