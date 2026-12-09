@@ -22,4 +22,48 @@ RSpec.describe "Lrama::Pipeline" do
     expect(ielr).to be_ielr_defined
     expect(lalr).not_to be_ielr_defined
   end
+
+  describe "%define api.token.raw" do
+    let(:pipeline) { Lrama::Pipeline.new }
+
+    it "uses symbol numbers for tokens while preserving a named end-of-input token" do
+      grammar = pipeline.build_grammar(<<~YACC, "raw.y")
+        %define api.token.raw
+        %token END 0 NUMBER 301
+        %%
+        start: NUMBER;
+      YACC
+
+      expect(grammar.terms.map { |term| [term.name, term.token_id] }).to eq(
+        [["END", 0], ["YYerror", 1], ["YYUNDEF", 2], ["NUMBER", 3]]
+      )
+    end
+
+    ["", "true", '""', '"true"', "{}", "{true}"].each do |value|
+      it "enables raw token numbers with #{value.inspect}" do
+        grammar = pipeline.build_grammar("%define api.token.raw #{value}\n%token NUMBER\n%%\nstart: NUMBER;", "raw.y")
+
+        expect(grammar.terms.last.token_id).to eq(3)
+      end
+    end
+
+    ["false", '"false"', "{false}"].each do |value|
+      it "keeps normal token numbers and allows character literals with #{value.inspect}" do
+        grammar = pipeline.build_grammar("%define api.token.raw #{value}\n%%\nstart: '+';", "normal.y")
+
+        expect(grammar.terms.last.token_id).to eq(43)
+        expect(grammar.undef_symbol.token_id).to eq(257)
+      end
+    end
+
+    it "rejects invalid Boolean values" do
+      expect { pipeline.build_grammar("%define api.token.raw yes\n%%\nstart: %empty;", "raw.y") }
+        .to raise_error(/invalid value for %define Boolean variable 'api\.token\.raw'/)
+    end
+
+    it "rejects character literals in raw mode" do
+      expect { pipeline.build_grammar("%define api.token.raw\n%%\nstart: '+';", "raw.y") }
+        .to raise_error(/character literal '\+' cannot be used with %define api\.token\.raw/)
+    end
+  end
 end

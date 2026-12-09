@@ -246,6 +246,9 @@ module Lrama
     # @rbs () -> bool
     def eliminate_unit_rules?: () -> bool
 
+    # @rbs () -> bool
+    def api_token_raw?: () -> bool
+
     private
 
     # @rbs (String name) -> bool
