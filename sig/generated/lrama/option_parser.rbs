@@ -11,6 +11,8 @@ module Lrama
 
     @profile: Array[String]
 
+    @explicit_output: bool
+
     # @rbs (Array[String]) -> Lrama::Options
     def self.parse: (Array[String]) -> Lrama::Options
 
@@ -21,6 +23,9 @@ module Lrama
     def parse: (Array[String]) -> Lrama::Options
 
     private
+
+    # @rbs () -> void
+    def validate_preprocess_options: () -> void
 
     # @rbs (Array[String]) -> void
     def parse_by_option_parser: (Array[String]) -> void

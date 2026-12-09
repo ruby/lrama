@@ -33,6 +33,10 @@ module Lrama
       @tracer.enable_duration
       text = read_input
       grammar = build_grammar(text)
+      if @options.only_preprocess
+        GrammarPrinter.new(grammar, source_path: @options.grammar_file).write($stdout)
+        return
+      end
       states = @pipeline.compute_states(grammar)
       write_graph_snapshot(grammar, states) if @options.graph_snapshot_file
       context = Lrama::Context.new(states)

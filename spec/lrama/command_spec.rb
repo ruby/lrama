@@ -16,6 +16,19 @@ RSpec.describe Lrama::Command do
       end
     end
 
+    it "prints a bare preprocessed grammar without generating parser files or states" do
+      Dir.mktmpdir do |dir|
+        source = "%expect 1\n%%\nstart: option('x') { $$ = $1; };\n"
+        stdout, stderr, status = Open3.capture3(RbConfig.ruby, exe_path("lrama"), "--only-preprocess=bare",
+                                               "-", "input.y", stdin_data: source, chdir: dir)
+
+        expect([status.exitstatus, stderr]).to eq([0, ""])
+        expect(stdout).to include("%start start", "option_x78")
+        expect(stdout).not_to include("%expect", "$$")
+        expect(Dir.children(dir)).to be_empty
+      end
+    end
+
     it "warns about redeclared aliases without -W and still generates a parser" do
       y = "%token PLUS \"+\"\n%token PLUS \"plus\"\n%%\nstart: PLUS \"+\" \"plus\";\n"
       allow(STDIN).to receive(:read).and_return(y)
