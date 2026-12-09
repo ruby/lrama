@@ -24,6 +24,8 @@ module Lrama
       def find_symbol_by_s_value!: (::String s_value) -> Grammar::Symbol
 
       def ielr_defined?: () -> bool
+
+      def eliminate_unit_rules?: () -> bool
     end
 
     include Symbols::Resolver::_DelegatedMethods
@@ -241,7 +243,13 @@ module Lrama
     # @rbs () -> bool
     def ielr_defined?: () -> bool
 
+    # @rbs () -> bool
+    def eliminate_unit_rules?: () -> bool
+
     private
+
+    # @rbs (String name) -> bool
+    def define_boolean?: (String name) -> bool
 
     # @rbs (Node::Base node) -> void
     def validate_character_literals_in: (Node::Base node) -> void

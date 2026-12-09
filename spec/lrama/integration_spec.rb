@@ -591,6 +591,66 @@ RSpec.describe "integration" do
     end
   end
 
+  describe "%define lr.eliminate-unit-rules" do
+    let(:args) { %w[-Dlr.eliminate-unit-rules] }
+
+    it "returns the values and the locations of the unit rules" do
+      test_parser("eliminate_unit_rules", "1 + 2 * 3", "factor 1.8-1.9 term 1.4-1.9 => 7 1.0-1.9", lrama_command_args: args)
+      test_parser("eliminate_unit_rules", "(1 + 2) * (3)", "term 1.5-1.6 factor 1.10-1.13 => 9 1.0-1.13", lrama_command_args: args)
+    end
+
+    it "discards the symbols reduced by the unit rules on errors" do
+      test_parser("eliminate_unit_rules", "1 + )", "discard expr 1 ", expect_success: false, lrama_command_args: args)
+    end
+
+    # The hooks are not called for the reductions eliminated, which change
+    # nothing on the value stack, so a stack kept by the hooks stays the same.
+    it "keeps a stack of the hooks in sync with the value stack" do
+      [
+        ["1 + 2 * 3", "=> 7 (7) depth 1", 9, 3],
+        ["(1 + 2) * (3)", "=> 9 (9) depth 1", 15, 5],
+        ["2 * (1 + ) + 3", "error (-1) => 3 (3) depth 1", 12, 4],
+      ].each do |input, result, reduces, eliminated_reduces|
+        test_parser("eliminate_unit_rules_hooks", input, "#{result} reduces #{reduces}\n")
+        test_parser("eliminate_unit_rules_hooks", input, "#{result} reduces #{eliminated_reduces}\n", lrama_command_args: args)
+        test_parser("eliminate_unit_rules_hooks", input, "#{result} reduces #{reduces}\n", lrama_command_args: %w[-Dlr.eliminate-unit-rules=false])
+      end
+    end
+
+    it "calls the hooks in the same way with the trace" do
+      ENV["YYDEBUG"] = "1"
+      [
+        ["1 + 2 * 3", "=> 7 (7) depth 1", 3],
+        ["(1 + 2) * (3)", "=> 9 (9) depth 1", 5],
+        ["2 * (1 + ) + 3", "error (-1) => 3 (3) depth 1", 4],
+      ].each do |input, result, eliminated_reduces|
+        test_parser("eliminate_unit_rules_hooks", input, "#{result} reduces #{eliminated_reduces}\n", lrama_command_args: args)
+      end
+    ensure
+      ENV.delete("YYDEBUG")
+    end
+
+    it "discards the same symbols on errors" do
+      expected = <<~STR
+        destructor for expr: 1
+        line for expr: 45
+      STR
+      test_parser("destructors", "1 +", expected, expect_success: false, lrama_command_args: args)
+
+      expected = <<~STR
+        destructor for val4: 10
+        line for val4: 40
+        destructor for expr: 1
+        line for expr: 45
+      STR
+      test_parser("destructors", "1 * ", expected, expect_success: false, lrama_command_args: args)
+    end
+
+    it "recovers from errors" do
+      test_parser("error_recovery", "(1+)", "=> 101", lrama_command_args: args + %w[-e])
+    end
+  end
+
   describe "sample files" do
     let(:c_path)   { Dir.tmpdir + "/test#{file_extension}" }
     let(:obj_path) { Dir.tmpdir + "/test" }

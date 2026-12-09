@@ -41,6 +41,7 @@ module Lrama
     #     def nterms: () -> Array[Grammar::Symbol]
     #     def find_symbol_by_s_value!: (::String s_value) -> Grammar::Symbol
     #     def ielr_defined?: () -> bool
+    #     def eliminate_unit_rules?: () -> bool
     #   end
     #
     #   include Symbols::Resolver::_DelegatedMethods
@@ -336,7 +337,26 @@ module Lrama
       @define.key?('lr.type') && @define['lr.type'] == 'ielr'
     end
 
+    # @rbs () -> bool
+    def eliminate_unit_rules?
+      define_boolean?('lr.eliminate-unit-rules')
+    end
+
     private
+
+    # @rbs (String name) -> bool
+    def define_boolean?(name)
+      return false unless @define.key?(name)
+
+      case @define[name]
+      when nil, '', 'true'
+        true
+      when 'false'
+        false
+      else
+        raise "invalid value for %define Boolean variable '#{name}'"
+      end
+    end
 
     # @rbs (Node::Base node) -> void
     def validate_character_literals_in(node)

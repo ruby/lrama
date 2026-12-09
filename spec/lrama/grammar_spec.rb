@@ -38,6 +38,33 @@ RSpec.describe Lrama::Grammar do
     end
   end
 
+  describe '#eliminate_unit_rules?' do
+    def eliminate_unit_rules?(define)
+      described_class.new(rule_counter, Lrama::Grammar::Counter.new(0), false, define).eliminate_unit_rules?
+    end
+
+    it 'is false without the variable' do
+      expect(eliminate_unit_rules?({})).to be false
+    end
+
+    it 'is true with no value, an empty value or true' do
+      expect(eliminate_unit_rules?({ 'lr.eliminate-unit-rules' => nil })).to be true
+      expect(eliminate_unit_rules?({ 'lr.eliminate-unit-rules' => '' })).to be true
+      expect(eliminate_unit_rules?({ 'lr.eliminate-unit-rules' => 'true' })).to be true
+    end
+
+    it 'is false with false' do
+      expect(eliminate_unit_rules?({ 'lr.eliminate-unit-rules' => 'false' })).to be false
+    end
+
+    it 'raises an error with any other value' do
+      %w[yes no 0].each do |value|
+        expect { eliminate_unit_rules?({ 'lr.eliminate-unit-rules' => value }) }
+          .to raise_error(RuntimeError, "invalid value for %define Boolean variable 'lr.eliminate-unit-rules'")
+      end
+    end
+  end
+
   describe '#validate!' do
     let(:grammar_file) { Lrama::Lexer::GrammarFile.new('parse.y', '') }
 
