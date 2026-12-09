@@ -168,6 +168,10 @@ jobs:
         shell: bash
       - run: bundle exec rbs collection install
       - run: bundle exec steep check
+      - name: Check the scanner's RBS signatures against the lexer specs
+        env:
+          RBS_TEST_TARGET: Lrama::Lexer::GrammarScanner
+        run: bundle exec ruby -rrbs/test/setup -S rspec spec/lrama/lexer_spec.rb spec/lrama/lexer/token/user_code_spec.rb
   test-ruby:
     runs-on: ubuntu-22.04
     strategy:

@@ -13,8 +13,8 @@ module Lrama
       attr_reader head_line: Integer
       attr_reader head_column: Integer
       attr_reader grammar_line: Integer
-      def grammar_column: () -> Integer
-      def current_location: () -> Location
+      def grammar_column: (?Integer offset) -> Integer
+      def current_location: (?Integer finish) -> Location
     end
   end
 end
