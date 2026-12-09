@@ -33,12 +33,18 @@ module Lrama
       @tracer.enable_duration
       text = read_input
       grammar = build_grammar(text)
+      if (mode = @options.only_preprocess)
+        logger = @logger if @options.warnings
+        GrammarPrinter.new(grammar, mode: mode, source_path: @options.grammar_file, logger: logger).write($stdout)
+        return
+      end
       states = @pipeline.compute_states(grammar)
       write_graph_snapshot(grammar, states) if @options.graph_snapshot_file
       context = Lrama::Context.new(states)
       render_reports(states) if @options.report_file
       @tracer.trace(grammar)
       render_diagram(grammar)
+      @warnings.warn_inline_midrules(grammar)
       states.validate!(@logger)
       render_output(context, grammar)
       @warnings.warn(grammar, states)
@@ -51,7 +57,7 @@ module Lrama
     end
 
     def build_grammar(text)
-      @pipeline.build_grammar(text, @options.grammar_file)
+      @pipeline.build_grammar(text, @options.grammar_file, no_inline: @options.no_inline)
     rescue => e
       raise e if @options.debug
       abort format_error_message(e.message)

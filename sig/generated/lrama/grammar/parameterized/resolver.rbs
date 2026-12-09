@@ -4,7 +4,21 @@ module Lrama
   class Grammar
     class Parameterized
       class Resolver
+        attr_reader inline_counter: Counter
+
+        attr_accessor locations: bool
+
+        attr_accessor union_defined: bool
+
+        attr_accessor inline_tags: Hash[String, Lexer::Token::Tag?]
+
+        attr_reader inline_midrules: Hash[Lexer::Location, String]
+
+        attr_reader inline_stack_builders: Hash[Inline::Action::StackAction, RuleBuilder]
+
         attr_accessor rules: Array[Rule]
+
+        attr_reader instantiations: Hash[String, Node::RuleRhs::InstantiateRule]
 
         attr_accessor created_lhs_list: Array[Grammar::Symbol::Id]
 

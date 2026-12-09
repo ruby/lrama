@@ -2,11 +2,45 @@
 
 ## Unreleased
 
+### Print expanded grammars with `--only-preprocess`
+
+`lrama --only-preprocess grammar.y > expanded.y` expands parameterized and inline
+rules and writes a grammar that Lrama can read. Bison 3.8 can read the subset
+that uses its declaration and action syntax. Expanded inline actions can use
+Lrama references or its C skeleton. Use `lrama diff --exit-code grammar.y expanded.y`
+to compare the default `full` output with the original automaton.
+`--only-preprocess=bare` omits actions so you can inspect the rule structure.
+
 ### Compare parser automata with `lrama diff`
 
 `lrama diff old.y new.y` reports changes to states, transitions, reductions
 and conflicts. It can compare LALR and IELR for the same grammar, or compare
 a grammar against a JSON snapshot saved with `--graph-snapshot=FILE`.
+
+### Typed inline actions
+
+An inline rule can declare its semantic type and assign its result to `$$`.
+The parser evaluates the action once per occurrence, even when the enclosing action reads its result more than once.
+
+```yacc
+%union { int i; }
+%token <i> NUM
+%type <i> expr
+%rule %inline twice <i>: NUM { $$ = 2 * $1; };
+%%
+expr: twice { $$ = $1 + $1; };
+```
+
+Inline actions run as C code within the generated parser.
+Bare operator fragments such as `{ + }` cause a C compilation error.
+To pass an operator to the enclosing action, return a function pointer through `$$` and call it there.
+Use `--no-inline` to generate ordinary nonterminals for inline rules, including parameterized rules such as `ioption(X)`.
+To run the same grammar in both modes, use a semantic value for each result that the enclosing action reads.
+
+Inlining can delay an action until the enclosing rule reduces.
+When a midrule action depends on a computed inline value or location, Lrama can introduce an extra reduction to make that result available.
+Alternatives that share the same saved result also share its reduction.
+That reduction can affect parser conflicts, and `-W` reports where Lrama inserted it.
 
 ## Lrama 0.8.0 (2026-03-01)
 

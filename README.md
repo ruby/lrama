@@ -38,7 +38,7 @@ Lrama (pronounced in the same way as the noun “llama” in English) is LALR (1
   * The definition of a non-terminal symbol can be parameterized with other (terminal or non-terminal) symbols.
   * Providing a generic definition of parameterized rules as a [standard library](lib/lrama/grammar/stdlib.y).
 * Inlining
-  * The %inline directive causes all references to symbols to be replaced with its definition.
+  * `%inline` expands a rule at each use. Its actions can return a typed semantic value through `$$`.
   * Resolve shift/reduce conflicts without artificially altering the grammar file.
 * Syntax Diagrams
   * Easily generate syntax diagrams from the grammar file.
@@ -78,6 +78,28 @@ Enter the formula:
 (1+2)*3
 => 9
 ```
+
+### Print the expanded grammar
+
+`lrama --only-preprocess` expands parameterized rules, `%inline`, and standard
+library rules and writes a grammar to stdout. It exits before building parser
+states. Feed the default `full` output back to Lrama to generate a parser or
+compare automata with `lrama diff`. Bison 3.8 can read output that uses its
+grammar syntax and action references. Expanding inline or shared midrule
+actions can emit Lrama-specific references and code for Lrama's C skeleton.
+
+Use `--only-preprocess=bare` to inspect the rule structure with actions omitted.
+Removing midrule actions can change the automaton and its conflicts. Use
+`full` mode when comparing the expanded automaton with the original.
+
+```sh
+lrama --only-preprocess sample/parse.y > expanded.y
+lrama diff --exit-code sample/parse.y expanded.y
+lrama --only-preprocess=bare sample/calc.y
+```
+
+With `-W`, Lrama reports a midrule action whose relative rule order changes.
+Such a change can affect reduce/reduce conflict resolution.
 
 ### Compare parser automata
 

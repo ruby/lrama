@@ -1,0 +1,18 @@
+# Generated from lib/lrama/preprocessed_grammar_header.rb with RBS::Inline
+
+module Lrama
+  module PreprocessedGrammarHeader
+    PREFIX: String
+
+    NAME_ENTRY: Regexp
+
+    # @rbs (String path, Hash[String, [String, String]] origins, source: String) -> String
+    def self.render: (String path, Hash[String, [ String, String ]] origins, source: String) -> String
+
+    # @rbs (String source) -> Hash[String, String]
+    def self.original_names: (String source) -> Hash[String, String]
+
+    # @rbs (String source) -> String?
+    def self.find: (String source) -> String?
+  end
+end

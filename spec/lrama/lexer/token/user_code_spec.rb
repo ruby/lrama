@@ -1,6 +1,15 @@
 # frozen_string_literal: true
 
 RSpec.describe Lrama::Lexer::Token::UserCode do
+  describe "#empty?" do
+    it "ignores whitespace and comments but counts references, literals and operators" do
+      expect(described_class.new(s_value: " /* $1 */ // @2\n ")).to be_empty
+      ['$1', '""', "' '", '/', '@', '  ;'].each do |code|
+        expect(described_class.new(s_value: code)).not_to be_empty
+      end
+    end
+  end
+
   describe "#references" do
     let(:grammar_file) { Lrama::Lexer::GrammarFile.new("test.y", "") }
     let(:location) { Lrama::Lexer::Location.new(grammar_file: grammar_file, first_line: 1, first_column: 0, last_line: 1, last_column: 2) }

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "open3"
+require "rbconfig"
 require "tempfile"
 require "tmpdir"
 
@@ -25,29 +26,40 @@ RSpec.describe "integration" do
       ['cc', 'gcc', 'clang'].include?(ENV['COMPILER']) ? ".c" : ".cpp"
     end
 
-    def test_parser(parser_name, input, expected, expect_success: true, lrama_command_args: [], debug: false)
-      tmpdir = Dir.tmpdir
-      grammar_file_path = fixture_path("integration/#{parser_name}.y")
-      lexer_file_path = fixture_path("integration/#{parser_name}.l")
-      parser_c_path = tmpdir + "/#{parser_name}#{file_extension}"
-      parser_h_path = tmpdir + "/#{parser_name}.h"
-      lexer_c_path = tmpdir + "/#{parser_name}-lexer#{file_extension}"
-      lexer_h_path = tmpdir + "/#{parser_name}-lexer.h"
-      obj_path = tmpdir + "/#{parser_name}"
+    def test_parser(parser_name, input, expected, expect_success: true, lrama_command_args: [], preprocess: false, debug: false, &normalize_output)
+      cache_key = [parser_name, lrama_command_args, preprocess]
+      unless (obj_path = IntegrationHelper.compiled_parsers[cache_key]) && File.exist?(obj_path)
+        tmpdir = Dir.mktmpdir(parser_name)
+        grammar_file_path = fixture_path("integration/#{parser_name}.y")
+        lexer_file_path = fixture_path("integration/#{parser_name}.l")
+        parser_c_path = tmpdir + "/#{parser_name}#{file_extension}"
+        parser_h_path = tmpdir + "/#{parser_name}.h"
+        lexer_c_path = tmpdir + "/#{parser_name}-lexer#{file_extension}"
+        lexer_h_path = tmpdir + "/#{parser_name}-lexer.h"
+        obj_path = tmpdir + "/#{parser_name}"
+
+        args = %W[-H#{parser_h_path} -o#{parser_c_path}] + lrama_command_args
+        if preprocess
+          Tempfile.create([parser_name, ".y"]) do |file|
+            out, err, status = Open3.capture3(RbConfig.ruby, exe_path("lrama"), "--only-preprocess", grammar_file_path)
+            raise err unless status.success?
+
+            file.write(out)
+            file.flush
+            Lrama::Command.new(args + [file.path]).run
+          end
+        else
+          Lrama::Command.new(args + [grammar_file_path]).run
+        end
+        exec_command("flex --header-file=#{lexer_h_path} -o #{lexer_c_path} #{lexer_file_path}")
+        exec_command("#{compiler} -Wall -O0 -g -I#{tmpdir} #{parser_c_path} #{lexer_c_path} -o #{obj_path}")
+        IntegrationHelper.compiled_parsers[cache_key] = obj_path
+      end
 
       command = [obj_path, input]
       if ENV['ENABEL_VALGRIND']
         command = ["valgrind", "--leak-check=full", "--show-leak-kinds=all", "--leak-resolution=high"] + command
         debug = true
-      end
-
-      cache_key = "#{parser_name}_#{lrama_command_args.join('_')}"
-
-      unless IntegrationHelper.compiled_parsers[cache_key] && File.exist?(obj_path)
-        Lrama::Command.new(%W[-H#{parser_h_path} -o#{parser_c_path}] + lrama_command_args + %W[#{grammar_file_path}]).run
-        exec_command("flex --header-file=#{lexer_h_path} -o #{lexer_c_path} #{lexer_file_path}")
-        exec_command("#{compiler} -Wall -O0 -g -I#{tmpdir} #{parser_c_path} #{lexer_c_path} -o #{obj_path}")
-        IntegrationHelper.compiled_parsers[cache_key] = true
       end
 
       out = err = status = nil
@@ -64,7 +76,7 @@ RSpec.describe "integration" do
       end
 
       expect(status.success?).to be(expect_success), status.to_s
-      expect(out).to eq(expected)
+      expect(normalize_output ? normalize_output.call(out) : out).to eq(expected)
     end
 
     def generate_object(grammar_file_path, c_path, obj_path, command_args: [])
@@ -325,30 +337,106 @@ RSpec.describe "integration" do
   end
 
   describe "parameterized rules" do
-    it "returns " do
-      expected = <<~STR
-        odd: 1
-        even: 2
-        odd: 3
-        even: 4
-      STR
-      test_parser("parameterized", "1 \n 2; 3 4", expected)
+    [false, true].each do |preprocess|
+      it "preserves semantic actions after #{preprocess ? 'grammar preprocessing' : 'normal expansion'}" do
+        expected = <<~STR
+          odd: 1
+          even: 2
+          odd: 3
+          even: 4
+        STR
+        test_parser("parameterized", "1 \n 2; 3 4", expected, preprocess: preprocess)
+      end
+    end
+  end
+
+  it "does not splice an inline action into the enclosing C expression" do
+    Dir.mktmpdir do |directory|
+      grammar_path = File.join(directory, "inline_fragment.y")
+      c_path = File.join(directory, "inline_fragment#{file_extension}")
+      File.write(grammar_path, <<~YACC)
+        %locations
+        %code provides {
+        static int yylex(YYSTYPE *value, YYLTYPE *location) { return 0; }
+        static void yyerror(YYLTYPE *location, const char *message) {}
+        }
+        %rule %inline op: '+' { + };
+        %%
+        expression: op { $$ = 1 $1 2; };
+      YACC
+      Lrama::Command.new(["-o", c_path, grammar_path]).run
+      _, _, status = Open3.capture3(compiler, "-fsyntax-only", c_path)
+
+      expect(status.success?).to be(false)
+    end
+  end
+
+  [[], ["--no-inline"]].each do |options|
+    it "preserves inline values and locations with #{options.first || 'inlining enabled'}" do
+      Dir.mktmpdir do |directory|
+        c_path = File.join(directory, "inline_actions#{file_extension}")
+        obj_path = File.join(directory, "inline_actions")
+        generate_object(fixture_path("integration/inline_actions.y"), c_path, obj_path, command_args: options)
+
+        {
+          "12345" => "249",
+          "n3" => "31 31 1",
+          "u7" => "3",
+          "cpab" => "4",
+          "xpab" => "1..3",
+          "xp" => "1..7",
+          "ypab" => "1..3 1..3",
+          "yp" => "1..7 1..7",
+          "v7" => "10",
+          "b7" => "7",
+          "d2" => "20 1",
+          "s4" => "0 40",
+          "s-4" => "1 40",
+          "lab9" => "1..3 2..3",
+          "l9" => "1..1 1..1",
+          "m2345" => "203/41/1[1..4] 203/41/5",
+          "k23" => "2 3",
+          "k-23" => "2 3",
+          "o9" => "9",
+          "o-9" => "9",
+          "p9" => "1..1 1 1",
+          "p-9" => "1..2 2 2",
+          "p--9" => "1..3 3 3",
+          "q9" => "6..6 6 6",
+          "q-9" => "1..2 2 2",
+          "q--9" => "1..3 3 3",
+          "qab9" => "2..2 2 2",
+          "j-9" => "2..2 2 2",
+          "f9" => "6..6 1",
+          "fab9" => "2..2 1",
+          "r-9" => "7..7 2 7",
+          "t9" => "6..6 6",
+          "w-9" => "6 6",
+          "zgh-9" => "7 7",
+        }.each do |input, expected|
+          output, error, status = Open3.capture3(obj_path, input)
+          expect(status.success?).to be(true), "#{input}: #{error}"
+          expect(output).to eq(expected), "input #{input.inspect} produced #{output.inspect}"
+        end
+      end
     end
   end
 
   describe "user defined parameterized rules" do
-    it "prints messages corresponding to rules" do
-      expected = <<~STR
-        (2, 3)
-        (2, 3)
-        (-2, -1)
-        pair even odd: 5
-        (1, 0)
-        (1, 0)
-        (-2, -1)
-        pair odd even: 1
-      STR
-      test_parser("user_defined_parameterized", "2 3 ; 1 0", expected)
+    [false, true].each do |preprocess|
+      it "preserves semantic actions after #{preprocess ? 'grammar preprocessing' : 'normal expansion'}" do
+        expected = <<~STR
+          (2, 3)
+          (2, 3)
+          (-2, -1)
+          pair even odd: 5
+          (1, 0)
+          (1, 0)
+          (-2, -1)
+          pair odd even: 1
+        STR
+        test_parser("user_defined_parameterized", "2 3 ; 1 0", expected, preprocess: preprocess)
+      end
     end
   end
 
@@ -380,6 +468,7 @@ RSpec.describe "integration" do
       STR
 
       test_parser("printers", "1 + 2 * 3", expected)
+      test_parser("printers", "1 + 2 * 3", expected, preprocess: true)
     end
   end
 
@@ -390,6 +479,9 @@ RSpec.describe "integration" do
         line for expr: 45
       STR
       test_parser("destructors", "1 +", expected, expect_success: false)
+      test_parser("destructors", "1 +", "destructor for expr: 1\n", expect_success: false, preprocess: true) do |output|
+        output.lines.reject { |line| line.start_with?("line for ") }.join
+      end
 
       expected = <<~STR
         destructor for val2: 1
@@ -459,6 +551,8 @@ RSpec.describe "integration" do
       STR
 
       test_parser("after_shift", "( 1 + 2 ) * 3", expected)
+      without_source_lines = ->(output) { output.gsub(/^(after-shift|before-reduce|after-reduce): \d+/, '\1') }
+      test_parser("after_shift", "( 1 + 2 ) * 3", without_source_lines.call(expected), preprocess: true, &without_source_lines)
 
       expected = <<~STR
         after-shift: 12
@@ -497,13 +591,77 @@ RSpec.describe "integration" do
     end
   end
 
+  describe "%define lr.eliminate-unit-rules" do
+    let(:args) { %w[-Dlr.eliminate-unit-rules] }
+
+    it "returns the values and the locations of the unit rules" do
+      test_parser("eliminate_unit_rules", "1 + 2 * 3", "factor 1.8-1.9 term 1.4-1.9 => 7 1.0-1.9", lrama_command_args: args)
+      test_parser("eliminate_unit_rules", "(1 + 2) * (3)", "term 1.5-1.6 factor 1.10-1.13 => 9 1.0-1.13", lrama_command_args: args)
+    end
+
+    it "discards the symbols reduced by the unit rules on errors" do
+      test_parser("eliminate_unit_rules", "1 + )", "discard expr 1 ", expect_success: false, lrama_command_args: args)
+    end
+
+    # The hooks are not called for the reductions eliminated, which change
+    # nothing on the value stack, so a stack kept by the hooks stays the same.
+    it "keeps a stack of the hooks in sync with the value stack" do
+      [
+        ["1 + 2 * 3", "=> 7 (7) depth 1", 9, 3],
+        ["(1 + 2) * (3)", "=> 9 (9) depth 1", 15, 5],
+        ["2 * (1 + ) + 3", "error (-1) => 3 (3) depth 1", 12, 4],
+      ].each do |input, result, reduces, eliminated_reduces|
+        test_parser("eliminate_unit_rules_hooks", input, "#{result} reduces #{reduces}\n")
+        test_parser("eliminate_unit_rules_hooks", input, "#{result} reduces #{eliminated_reduces}\n", lrama_command_args: args)
+        test_parser("eliminate_unit_rules_hooks", input, "#{result} reduces #{reduces}\n", lrama_command_args: %w[-Dlr.eliminate-unit-rules=false])
+      end
+    end
+
+    it "calls the hooks in the same way with the trace" do
+      ENV["YYDEBUG"] = "1"
+      [
+        ["1 + 2 * 3", "=> 7 (7) depth 1", 3],
+        ["(1 + 2) * (3)", "=> 9 (9) depth 1", 5],
+        ["2 * (1 + ) + 3", "error (-1) => 3 (3) depth 1", 4],
+      ].each do |input, result, eliminated_reduces|
+        test_parser("eliminate_unit_rules_hooks", input, "#{result} reduces #{eliminated_reduces}\n", lrama_command_args: args)
+      end
+    ensure
+      ENV.delete("YYDEBUG")
+    end
+
+    it "discards the same symbols on errors" do
+      expected = <<~STR
+        destructor for expr: 1
+        line for expr: 45
+      STR
+      test_parser("destructors", "1 +", expected, expect_success: false, lrama_command_args: args)
+
+      expected = <<~STR
+        destructor for val4: 10
+        line for val4: 40
+        destructor for expr: 1
+        line for expr: 45
+      STR
+      test_parser("destructors", "1 * ", expected, expect_success: false, lrama_command_args: args)
+    end
+
+    it "recovers from errors" do
+      test_parser("error_recovery", "(1+)", "=> 101", lrama_command_args: args + %w[-e])
+    end
+  end
+
   describe "sample files" do
     let(:c_path)   { Dir.tmpdir + "/test#{file_extension}" }
     let(:obj_path) { Dir.tmpdir + "/test" }
 
     describe "calc.y" do
-      it "works without errors" do
-        expect { generate_object(sample_path("calc.y"), c_path, obj_path) }.not_to raise_error
+      it "evaluates expressions with operator precedence" do
+        generate_object(sample_path("calc.y"), c_path, obj_path)
+        output, error, status = Open3.capture3(obj_path, stdin_data: "1+2*3\n(1+2)*3\n8/2-1\n")
+
+        expect(status.success?).to be(true), error
+        expect(output.lines.map(&:chomp)).to eq(["Enter the formula:", "=> 7", "=> 9", "=> 3"])
       end
     end
 

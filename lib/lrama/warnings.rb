@@ -14,6 +14,8 @@ module Lrama
   class Warnings
     # @rbs (Logger logger, bool warnings) -> void
     def initialize(logger, warnings)
+      @logger = logger
+      @warnings = warnings
       @conflicts = Conflicts.new(logger, warnings)
       @implicit_empty = ImplicitEmpty.new(logger, warnings)
       @mixed_references = MixedReferences.new(logger, warnings)
@@ -34,6 +36,16 @@ module Lrama
       @redefined_rules.warn(grammar)
       @required.warn(grammar)
       @useless_precedence.warn(grammar, states)
+    end
+
+    # @rbs (Lrama::Grammar grammar) -> void
+    def warn_inline_midrules(grammar)
+      return unless @warnings
+
+      grammar.parameterized_resolver.inline_midrules.each do |location, name|
+        message = "inline rule '#{name}' uses an additional reduction to provide a value or location to a midrule action"
+        @logger.warn(location.generate_error_message(message).chomp)
+      end
     end
   end
 end

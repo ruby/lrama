@@ -1,0 +1,12 @@
+# Generated from lib/lrama/grammar/inline/validator/start_symbol_inline_error.rb with RBS::Inline
+
+module Lrama
+  class Grammar
+    class Inline
+      class Validator
+        class StartSymbolInlineError < StandardError
+        end
+      end
+    end
+  end
+end

@@ -60,9 +60,10 @@ REF_TARGET      (?<number>[0-9]+)|(?<name>{C_IDENT})|\[(?<label>{IDENTIFIER})\]|
 <REF>\$:{REF_TARGET}                           emit_reference(:index)
 <REF>\/\*(?:[^*]|\*+[^*/])*\**\/?              skip
 <REF>{C_LINE_COMMENT}                          skip
-<REF>(?m:\"(?:\\.|[^\"\\])*\"?|'(?:\\.|[^'\\])*'?)  skip
-<REF>[^$@\"'\/]+                               skip
-<REF>(?m:.)                                    skip
+<REF>(?m:\"(?:\\.|[^\"\\])*\"?|'(?:\\.|[^'\\])*'?)  @has_code = true
+<REF>\s+                                       skip
+<REF>[^$@\"'\/]+                               @has_code = true
+<REF>(?m:.)                                    @has_code = true
 
 %%
 module Lrama
@@ -168,14 +169,15 @@ module Lrama
         end
       end
 
-      def references
+      def scan_user_code
         begin_state(:REF)
+        @has_code = false
         @reference_byte = @reference_column = 0
         result = []
         while (token = next_token)
           result << token.last
         end
-        result
+        [result, result.empty? && !@has_code]
       end
 
       def emit_reference(type)

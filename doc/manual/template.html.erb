@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= title %></title>
+<style>
+:root {
+  color-scheme: light dark;
+  --fg: #1d1d1f;
+  --muted: #5f6368;
+  --bg: #fdfdfc;
+  --rule: #d9d9d6;
+  --code-bg: #f3f3f0;
+  --link: #8b1a1a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fg: #e6e6e3;
+    --muted: #a0a0a0;
+    --bg: #161616;
+    --rule: #3a3a3a;
+    --code-bg: #222;
+    --link: #f08c8c;
+  }
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); color: var(--fg); }
+body {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 3rem 1.25rem 6rem;
+  font: 17px/1.6 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+}
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+h1, h2, h3 { line-height: 1.25; font-weight: 600; }
+h1 { font-size: 2.2rem; margin: 0 0 .25rem; }
+h2 { font-size: 1.5rem; margin: 3rem 0 1rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
+h3 { font-size: 1.15rem; margin: 2rem 0 .75rem; }
+h2 a, h3 a { color: inherit; }
+.secno { display: inline-block; min-width: 2.5em; color: var(--muted); font-weight: 400; }
+.subtitle { color: var(--muted); margin: 0 0 2rem; }
+code, pre { font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+:not(pre) > code { background: var(--code-bg); padding: .05em .3em; border-radius: 3px; }
+pre { background: var(--code-bg); padding: .8rem 1rem; overflow-x: auto; border-radius: 4px; }
+table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .95rem; }
+th, td { border-bottom: 1px solid var(--rule); padding: .35rem .6rem .35rem 0; text-align: left; vertical-align: top; }
+th { font-weight: 600; }
+nav.toc { margin: 2rem 0 3rem; }
+nav.toc h2 { border: 0; margin: 0 0 .5rem; padding: 0; }
+nav.toc ol { list-style: none; padding: 0; margin: 0; }
+nav.toc ol ol { padding-left: 2.5em; font-size: .95rem; }
+nav.toc li { margin: .15rem 0; }
+nav.toc .secno { min-width: 2.5em; }
+</style>
+</head>
+<body>
+<header>
+<h1><%= title %></h1>
+<p class="subtitle">Version <%= Lrama::VERSION %> · <a href="index.html">Documentation index</a> · <a href="https://github.com/ruby/lrama">GitHub</a></p>
+</header>
+<nav class="toc">
+<h2>Contents</h2>
+<ol>
+<%- toc.each do |section| -%>
+<li><a href="#<%= section[:id] %>"><span class="secno"><%= section[:number] %></span><%= section[:text] %></a>
+<%- unless section[:children].empty? -%>
+<ol>
+<%- section[:children].each do |sub| -%>
+<li><a href="#<%= sub[:id] %>"><span class="secno"><%= sub[:number] %></span><%= sub[:text] %></a></li>
+<%- end -%>
+</ol>
+<%- end -%>
+</li>
+<%- end -%>
+</ol>
+</nav>
+<main>
+<%= html %>
+</main>
+</body>
+</html>

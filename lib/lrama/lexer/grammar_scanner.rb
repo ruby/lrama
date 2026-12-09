@@ -262,9 +262,21 @@ module Lrama
                 end
               when :REF
                 case __flexr_byte
+                when 9, 10, 11, 12, 13, 32
+                  if (@__flexr_size = __flexr_scanner.skip(/\s+/))
+                    @__flexr_position = @__flexr_start + @__flexr_size
+                    true
+                  elsif (@__flexr_size = __flexr_scanner.skip(/[^$@\"'\/]+/))
+                    @__flexr_position = @__flexr_start + @__flexr_size
+                    @has_code = true
+                    true
+                  else
+                    false
+                  end
                 when 34, 39
                   if (@__flexr_size = __flexr_scanner.skip(/(?m:\"(?:\\.|[^\"\\])*\"?|'(?:\\.|[^'\\])*'?)/))
                     @__flexr_position = @__flexr_start + @__flexr_size
+                    @has_code = true
                     true
                   else
                     false
@@ -317,12 +329,14 @@ module Lrama
                 else
                   if (@__flexr_size = __flexr_scanner.skip(/[^$@\"'\/]+/))
                     @__flexr_position = @__flexr_start + @__flexr_size
+                    @has_code = true
                     true
                   else
                     false
                   end
                 end || if (@__flexr_size = __flexr_scanner.skip(/(?m:.)/))
                   @__flexr_position = @__flexr_start + @__flexr_size
+                  @has_code = true
                   true
                 else
                   false
@@ -419,6 +433,7 @@ module Lrama
           end
         end
       end)
+
 
 
 
@@ -556,14 +571,15 @@ module Lrama
         end
       end
 
-      def references
+      def scan_user_code
         begin_state(:REF)
+        @has_code = false
         @reference_byte = @reference_column = 0
         result = []
         while (token = next_token)
           result << token.last
         end
-        result
+        [result, result.empty? && !@has_code]
       end
 
       def emit_reference(type)

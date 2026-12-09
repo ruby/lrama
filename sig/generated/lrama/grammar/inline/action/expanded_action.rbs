@@ -1,0 +1,22 @@
+# Generated from lib/lrama/grammar/inline/action/expanded_action.rb with RBS::Inline
+
+module Lrama
+  class Grammar
+    class Inline
+      class Action
+        class ExpandedAction < Node::RuleRhs::Action
+          attr_reader prefixes: Array[prefix]
+
+          attr_reader body: String
+
+          attr_reader initial_value: String?
+
+          attr_reader default_location: Lexer::Token::UserCode?
+
+          # @rbs (Array[prefix] prefixes, String body, Node::RuleRhs::Action origin, String? initial_value, Lexer::Token::UserCode? default_location) -> void
+          def initialize: (Array[prefix] prefixes, String body, Node::RuleRhs::Action origin, String? initial_value, Lexer::Token::UserCode? default_location) -> void
+        end
+      end
+    end
+  end
+end

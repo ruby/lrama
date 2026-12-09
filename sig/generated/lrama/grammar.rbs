@@ -24,6 +24,8 @@ module Lrama
       def find_symbol_by_s_value!: (::String s_value) -> Grammar::Symbol
 
       def ielr_defined?: () -> bool
+
+      def eliminate_unit_rules?: () -> bool
     end
 
     include Symbols::Resolver::_DelegatedMethods
@@ -142,6 +144,8 @@ module Lrama
 
     attr_accessor nodes: Array[Node::Base]
 
+    attr_accessor no_inline: bool
+
     # @rbs (Counter rule_counter, bool locations, Hash[String, String?] define) -> void
     def initialize: (Counter rule_counter, bool locations, Hash[String, String?] define) -> void
 
@@ -239,7 +243,13 @@ module Lrama
     # @rbs () -> bool
     def ielr_defined?: () -> bool
 
+    # @rbs () -> bool
+    def eliminate_unit_rules?: () -> bool
+
     private
+
+    # @rbs (String name) -> bool
+    def define_boolean?: (String name) -> bool
 
     # @rbs (Node::Base node) -> void
     def validate_character_literals_in: (Node::Base node) -> void
@@ -269,13 +279,13 @@ module Lrama
     def append_special_symbols: () -> Grammar::Symbol
 
     # @rbs () -> void
+    def validate_inline_rules: () -> void
+
+    # @rbs () -> void
     def resolve_inline_rules: () -> void
 
     # @rbs () -> void
-    def validate_inline_rules!: () -> void
-
-    # @rbs (Parameterized::Rule rule, Hash[Parameterized::Rule, bool] visiting, Hash[Parameterized::Rule, bool] visited) -> void
-    def validate_inline_rule!: (Parameterized::Rule rule, Hash[Parameterized::Rule, bool] visiting, Hash[Parameterized::Rule, bool] visited) -> void
+    def convert_inline_rules_to_regular_rules: () -> void
 
     # @rbs () -> void
     def normalize_rules: () -> void
@@ -315,5 +325,20 @@ module Lrama
 
     # @rbs () -> void
     def set_locations: () -> void
+
+    # @rbs (Node::RuleRhs::Action? action) -> bool
+    def uses_locations?: (Node::RuleRhs::Action? action) -> bool
+
+    # @rbs () -> bool
+    def inline_locations?: () -> bool
+
+    # @rbs (RuleBuilder builder) -> bool
+    def rule_uses_locations?: (RuleBuilder builder) -> bool
+
+    # @rbs () -> Enumerator[Parameterized::Rhs, void]
+    def reachable_template_alternatives: () -> Enumerator[Parameterized::Rhs, void]
+
+    # @rbs (Node::RuleRhs::rhs node) -> [Parameterized::Rule, String, Binding?]?
+    def resolve_location_template: (Node::RuleRhs::rhs node) -> [ Parameterized::Rule, String, Binding? ]?
   end
 end

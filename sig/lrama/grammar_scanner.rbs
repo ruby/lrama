@@ -9,7 +9,7 @@ module Lrama
       def initialize: (GrammarFile) -> void
       def lex_token: () -> Lexer::lexer_token?
       def lex_c_code: (String?) -> Lexer::c_token
-      def references: () -> Array[Grammar::Reference]
+      def scan_user_code: () -> [Array[Grammar::Reference], bool]
       attr_reader head_line: Integer
       attr_reader head_column: Integer
       attr_reader grammar_line: Integer

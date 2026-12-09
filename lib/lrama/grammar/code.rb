@@ -43,18 +43,7 @@ module Lrama
       #
       # @rbs () -> String
       def translated_code
-        t_code = s_value.dup
-
-        references.reverse_each do |ref|
-          first_column = ref.first_column
-          last_column = ref.last_column
-
-          str = reference_to_c(ref)
-
-          t_code[first_column...last_column] = str
-        end
-
-        return t_code
+        token_code.replace_references { |ref| reference_to_c(ref) }
       end
 
       private

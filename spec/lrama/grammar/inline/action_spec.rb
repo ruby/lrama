@@ -1,0 +1,98 @@
+# frozen_string_literal: true
+
+RSpec.describe Lrama::Grammar::Inline::Action do
+  let(:pipeline) { Lrama::Pipeline.new }
+
+  it "does not add a conflict when an empty inline alternative precedes a midrule action" do
+    grammar = pipeline.build_grammar(<<~YACC, "inline.y")
+      %locations
+      %union { int i; }
+      %token <i> A X B C
+      %%
+      start: ioption(A) X { $<i>$ = 0; } B { } | X C;
+    YACC
+
+    expect(pipeline.compute_states(grammar).sr_conflicts_count).to eq(0)
+  end
+
+  it "does not add a conflict by evaluating an inline value before an unrelated midrule action" do
+    grammar = pipeline.build_grammar(<<~YACC, "inline.y")
+      %union { int i; }
+      %token <i> A X B C
+      %rule %inline value <i>: A { $$ = $1 * 10; };
+      %%
+      start: value X { $<i>$ = 0; } B { consume($1); } | A X C;
+    YACC
+
+    expect(pipeline.compute_states(grammar).sr_conflicts_count).to eq(0)
+    expect(grammar.rules.find { |rule| rule.lhs.name == "start" }.translated_code(grammar)).to include("consume(yyinline_1.i)")
+  end
+
+  it "does not save a location when the midrule only reads a forwarded token value" do
+    grammar = pipeline.build_grammar(<<~YACC, "inline.y")
+      %locations
+      %token A X B C
+      %rule %inline moved: %empty { @$.last_line += 1; };
+      %rule %inline forwarded: A;
+      %%
+      start: moved forwarded X { consume($2); } B | A X C;
+    YACC
+
+    expect(pipeline.compute_states(grammar).sr_conflicts_count).to eq(0)
+  end
+
+  it "uses a %type declaration for an inline semantic value" do
+    grammar = pipeline.build_grammar(<<~YACC, "inline.y")
+      %union { int i; }
+      %token <i> A
+      %type <i> value
+      %rule %inline value: A { $$ = $1; };
+      %%
+      start: value { consume($1); };
+    YACC
+
+    expect(grammar.rules.last.translated_code(grammar)).to include("consume(yyinline_1.i)")
+  end
+
+  ["", "/* keep the default value */"].each do |action|
+    it "keeps the default value of a typed inline rule with an empty action #{action.inspect}" do
+      grammar = pipeline.build_grammar(<<~YACC, "inline.y")
+        %union { int i; }
+        %token <i> A
+        %rule %inline value <i>: A { #{action} };
+        %%
+        start: value { consume($1); };
+      YACC
+
+      expect(grammar.rules.last.translated_code(grammar)).to include("consume((yyvsp[0].i))")
+    end
+  end
+
+  it "rejects reading the default value of a typed inline production with no symbols" do
+    source = <<~YACC
+      %union { int i; }
+      %token <i> A
+      %rule %inline value <i>: %empty { };
+      %%
+      start: value A { consume($1); };
+    YACC
+
+    expect { pipeline.build_grammar(source, "inline.y") }.to raise_error(/inline rule 'value'.*assign.*\$\$/)
+  end
+
+  it "reports the extra reduction when a midrule action needs the inline value and conflict validation fails" do
+    source = <<~YACC
+      %expect 0
+      %token A X B C
+      %rule %inline value: A { $$ = $1 * 10; };
+      %%
+      start: value X { consume($1); } B { consume($1); } | A X C;
+    YACC
+    allow(STDIN).to receive(:read).and_return(source)
+    command = Lrama::Command.new(["-W", "-o", File::NULL, "-", "inline.y"])
+
+    expect {
+      expect { command.run }.to raise_error(SystemExit)
+    }.to output(/inline rule 'value' uses an additional reduction/).to_stderr_from_any_process
+  end
+end

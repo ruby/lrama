@@ -1,0 +1,109 @@
+# Generated from lib/lrama/grammar/inline/action.rb with RBS::Inline
+
+module Lrama
+  class Grammar
+    class Inline
+      class Action
+        type prefix = [ Integer, Lexer::Token::UserCode, String?, Lexer::Token::UserCode? ]
+
+        # @rbs (RuleBuilder source, Parameterized::Rule rule, Parameterized::Rhs rhs, Integer index, Lexer::Token::Tag? tag) -> void
+        def initialize: (RuleBuilder source, Parameterized::Rule rule, Parameterized::Rhs rhs, Integer index, Lexer::Token::Tag? tag) -> void
+
+        # @rbs () -> Node::RuleRhs::Action?
+        def stack_action: () -> Node::RuleRhs::Action?
+
+        # @rbs (Node::RuleRhs::Action action, Integer position) -> Node::RuleRhs::Action
+        def rewrite_midrule: (Node::RuleRhs::Action action, Integer position) -> Node::RuleRhs::Action
+
+        # @rbs () -> Node::RuleRhs::Action?
+        def expand: () -> Node::RuleRhs::Action?
+
+        private
+
+        # @rbs (Node::RuleRhs::Action? inner) -> void
+        def prepare_inline_action: (Node::RuleRhs::Action? inner) -> void
+
+        # @rbs () -> void
+        def find_location_successors: () -> void
+
+        # @rbs (Lexer::Token::UserCode code, Integer position) -> bool
+        def midrule_needs_location_prefix?: (Lexer::Token::UserCode code, Integer position) -> bool
+
+        # @rbs (Array[prefix] before, Lexer::Location location) -> prefix
+        def midrule_location_prefix: (Array[prefix] before, Lexer::Location location) -> prefix
+
+        # @rbs (Integer position, Lexer::Location location) -> Lexer::Token::UserCode?
+        def midrule_default_location: (Integer position, Lexer::Location location) -> Lexer::Token::UserCode?
+
+        # @rbs () -> Node::RuleRhs::Action?
+        def implicit_action_origin: () -> Node::RuleRhs::Action?
+
+        # @rbs (Node::RuleRhs::Action? outer, Lexer::Location location) -> String?
+        def expanded_initial_value: (Node::RuleRhs::Action? outer, Lexer::Location location) -> String?
+
+        # @rbs (Node::RuleRhs::Action? outer, Lexer::Location location) -> Lexer::Token::UserCode?
+        def expanded_default_location: (Node::RuleRhs::Action? outer, Lexer::Location location) -> Lexer::Token::UserCode?
+
+        # @rbs (Array[prefix] before, Lexer::Location location) -> prefix?
+        def expanded_prefix: (Array[prefix] before, Lexer::Location location) -> prefix?
+
+        # @rbs (Node::RuleRhs::Action? action) -> [Array[prefix], Array[prefix]]
+        def split_prefixes: (Node::RuleRhs::Action? action) -> [ Array[prefix], Array[prefix] ]
+
+        # @rbs (Array[prefix] prefixes) -> String?
+        def previous_location: (Array[prefix] prefixes) -> String?
+
+        # @rbs (Array[prefix] prefixes, String? previous) -> String
+        def location_dependencies: (Array[prefix] prefixes, String? previous) -> String
+
+        # @rbs (bool custom_location) -> bool
+        def needs_saved_result?: (bool custom_location) -> bool
+
+        # @rbs (Parameterized::Rule rule) -> bool
+        def may_bind_value?: (Parameterized::Rule rule) -> bool
+
+        # @rbs (Lexer::Token::UserCode code, Integer position) -> bool
+        def midrule_needs_location?: (Lexer::Token::UserCode code, Integer position) -> bool
+
+        # @rbs (Lexer::Token::UserCode code) -> String
+        def inner_code: (Lexer::Token::UserCode code) -> String
+
+        # @rbs (String? previous, ?String location_setup) -> String
+        def action_prefix: (String? previous, ?String location_setup) -> String
+
+        # @rbs (Node::RuleRhs::Action? outer, ?position: Integer) -> String
+        def outer_body: (Node::RuleRhs::Action? outer, ?position: Integer) -> String
+
+        # @rbs () -> Integer
+        def offset: () -> Integer
+
+        # @rbs (Lexer::Token::UserCode code) -> Lexer::Token::UserCode
+        def rewrite_outer: (Lexer::Token::UserCode code) -> Lexer::Token::UserCode
+
+        # @rbs (Lexer::Token::UserCode code, Reference ref) -> String?
+        def rewrite_inline_reference: (Lexer::Token::UserCode code, Reference ref) -> String?
+
+        # @rbs (Lexer::Token::UserCode code, Reference ref) -> String?
+        def rewrite_inline_value: (Lexer::Token::UserCode code, Reference ref) -> String?
+
+        # @rbs (Lexer::Token::UserCode code) { (Reference) -> String? } -> String
+        def replace_references: (Lexer::Token::UserCode code) { (Reference) -> String? } -> String
+
+        # @rbs (Integer position) -> String
+        def stack_value: (Integer position) -> String
+
+        # @rbs (String target, Integer index, Integer size, ?previous: String?, ?setup: String) -> String
+        def location_default: (String target, Integer index, Integer size, ?previous: String?, ?setup: String) -> String
+
+        # @rbs (String? previous) -> String
+        def location_prefix: (String? previous) -> String
+
+        # @rbs () -> String
+        def location_target: () -> String
+
+        # @rbs (Reference ref) -> String
+        def value: (Reference ref) -> String
+      end
+    end
+  end
+end

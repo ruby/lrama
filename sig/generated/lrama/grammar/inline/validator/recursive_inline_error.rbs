@@ -1,0 +1,12 @@
+# Generated from lib/lrama/grammar/inline/validator/recursive_inline_error.rb with RBS::Inline
+
+module Lrama
+  class Grammar
+    class Inline
+      class Validator
+        class RecursiveInlineError < RuntimeError
+        end
+      end
+    end
+  end
+end

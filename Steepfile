@@ -6,6 +6,7 @@ target :lib do
   repo_path '.gem_rbs_collection/'
   signature "sig"
   library "json"
+  library "stringio"
 
   check "lib/lrama/counterexamples"
   check "lib/lrama/grammar"
@@ -22,6 +23,9 @@ target :lib do
   check "lib/lrama/digraph.rb"
   check "lib/lrama/erb.rb"
   check "lib/lrama/grammar.rb"
+  check "lib/lrama/grammar_printer.rb"
+  check "lib/lrama/grammar_printer"
+  check "lib/lrama/preprocessed_grammar_header.rb"
   check "lib/lrama/lexer.rb"
   check "lib/lrama/logger.rb"
   check "lib/lrama/option_parser.rb"

@@ -400,4 +400,87 @@ RSpec.describe Lrama::Context do
       end
     end
   end
+
+  describe "%define lr.eliminate-unit-rules" do
+    def build_context(define)
+      y = <<~INPUT
+        %union {
+          int i;
+        }
+
+        %token <i> tNUMBER
+        %type <i> program expr term factor
+
+        #{define}
+
+        %%
+
+        program: expr ;
+
+        expr: term
+            | expr '+' term { $$ = $1 + $3; }
+            ;
+
+        term: factor
+            | term '*' factor { $$ = $1 * $3; }
+            ;
+
+        factor: tNUMBER
+              | '(' expr ')' { $$ = $2; }
+              ;
+
+        %%
+      INPUT
+
+      grammar = Lrama::Parser.new(y, "parse.y").parse
+      grammar.prepare
+      grammar.validate!
+      states = Lrama::States.new(grammar, Lrama::Tracer.new(Lrama::Logger.new))
+      states.compute
+      Lrama::Context.new(states)
+    end
+
+    # The states entered by the transitions, by shifts and gotos.
+    def destinations(context)
+      (context.yytable.select(&:positive?) + context.yydefgoto).uniq
+    end
+
+    # The states whose only action is the reduction by a unit rule without
+    # action: `factor: tNUMBER •` and `term: factor •`.
+    def unit_rule_states(context)
+      context.states.states.select do |state|
+        state.term_transitions.empty? && state.nterm_transitions.empty? && state.reduces.count == 1 &&
+          context.yyunit[state.default_reduction_rule.id + 1] == 1
+      end.map(&:id)
+    end
+
+    it "marks unit rules without action in yyunit" do
+      context = build_context("%define lr.eliminate-unit-rules")
+
+      # $accept: program "end of file", program: expr, expr: term,
+      # expr: expr '+' term, term: factor, term: term '*' factor,
+      # factor: tNUMBER, factor: '(' expr ')'
+      expect(context.yyunit).to eq([0, 0, 1, 1, 0, 1, 0, 1, 0])
+    end
+
+    it "does not enter the states which only reduce by a unit rule without action" do
+      context = build_context("%define lr.eliminate-unit-rules")
+
+      expect(unit_rule_states(context)).to eq([1, 6])
+      expect(destinations(context) & [1, 6]).to eq([])
+    end
+
+    it "enters the states which have other actions" do
+      context = build_context("%define lr.eliminate-unit-rules")
+
+      # `expr: term •` and `term: term • '*' factor`
+      expect(destinations(context)).to include(5)
+    end
+
+    it "enters all the states without the definition" do
+      context = build_context("")
+
+      expect(destinations(context) & [1, 6]).to contain_exactly(1, 6)
+    end
+  end
 end
