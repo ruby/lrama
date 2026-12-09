@@ -109,12 +109,7 @@ module Lrama
         resolve_action_references(code, symbols, lhs_name, lhs_alias, position)
         return code unless code.references.any?(&:name)
 
-        text = code.s_value.dup
-        code.references.reverse_each do |ref|
-          next unless ref.name
-
-          text[ref.first_column...ref.last_column] = ref.spelling
-        end
+        text = code.replace_references { |ref| ref.spelling if ref.name }
         Lexer::Token::UserCode.new(s_value: text, location: code.location)
       end
 

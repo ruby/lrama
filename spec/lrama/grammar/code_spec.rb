@@ -246,6 +246,30 @@ RSpec.describe Lrama::Grammar::Code do
       grammar
     end
 
+    describe "#normalized_source" do
+      let(:y) do
+        <<~'GRAMMAR'
+          %token NUM
+          %%
+          expr[result]: NUM[name] NUM[a.b] { /* 日本語 $name */ $result = $name + $[a.b] + $<integer>name + $1; @$ = @name; @1; @[a.b]; $:name; $$; $<integer>$; use("$name"); };
+        GRAMMAR
+      end
+
+      it "writes named references as their resolved positions" do
+        rule = grammar.rules.last
+        code = described_class.new(type: :rule_action, token_code: rule.token_code, rule: rule, grammar: grammar)
+
+        expect(code.normalized_source).to eq(' /* 日本語 $name */ $$ = $1 + $2 + $<integer>1 + $1; @$ = @1; @1; @2; $:1; $$; $<integer>$; use("$name"); ')
+      end
+
+      it "rejects unresolved named references" do
+        rule = grammar.rules.last
+        code = described_class.new(type: :rule_action, token_code: user_code_dollar_n, rule: rule, grammar: grammar)
+
+        expect { code.normalized_source }.to raise_error(/Unresolved reference/)
+      end
+    end
+
     describe "#translated_code" do
       ["", " foo(); bar();"].each do |suffix|
         it "preserves multibyte text when translating references with suffix #{suffix.inspect}" do

@@ -12,6 +12,10 @@ module Lrama
         # @rbs () -> bool
         def empty?: () -> bool
 
+        # Returning nil preserves the reference as it was written.
+        # @rbs () { (Lrama::Grammar::Reference) -> String? } -> String
+        def replace_references: () { (Lrama::Grammar::Reference) -> String? } -> String
+
         private
 
         # @rbs () -> Array[Lrama::Grammar::Reference]
