@@ -7,8 +7,6 @@ module Lrama
   class State
     class Item < Struct.new(:rule, :position, keyword_init: true)
       # @rbs!
-      #   include Grammar::Rule::_DelegatedMethods
-      #
       #   attr_accessor rule: Grammar::Rule
       #   attr_accessor position: Integer
       #
@@ -16,8 +14,16 @@ module Lrama
 
       # Plain methods instead of Forwardable: def_delegators allocates an
       # argument array on every call, and these are called millions of times.
-      def lhs = rule.lhs
-      def rhs = rule.rhs
+      #
+      # @rbs () -> Grammar::Symbol
+      def lhs
+        rule.lhs
+      end
+
+      # @rbs () -> Array[Grammar::Symbol]
+      def rhs
+        rule.rhs
+      end
 
       # Optimization for States#setup_state
       #
