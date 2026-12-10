@@ -38,6 +38,10 @@ module Lrama
 
     @initial_items: Hash[Grammar::Rule, State::Item]
 
+    @initial_items_by_id: Array[State::Item]
+
+    @nterm_closure_bits: Array[Bitmap::bitmap]
+
     extend Forwardable
 
     include Lrama::Tracer::Duration
@@ -92,6 +96,13 @@ module Lrama
 
     # @rbs (State state) -> void
     def setup_state: (State state) -> void
+
+    # For each nterm A (by number), bitmap of rule ids in the LR(0) closure of
+    # `X -> . A ...`: A's productive rules plus those of every nterm reachable
+    # through the leftmost symbol.
+    #
+    # @rbs () -> Array[Bitmap::bitmap]
+    def nterm_closure_bits: () -> Array[Bitmap::bitmap]
 
     # @rbs (Array[State] states, State state) -> void
     def enqueue_state: (Array[State] states, State state) -> void

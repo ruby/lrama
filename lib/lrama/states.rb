@@ -35,6 +35,8 @@ module Lrama
     #   @la: Hash[state_id, Hash[rule_id, Bitmap::bitmap]]
     #   @bitmap_to_terms_cache: Hash[Bitmap::bitmap, Array[Grammar::Symbol]]
     #   @initial_items: Hash[Grammar::Rule, State::Item]
+    #   @initial_items_by_id: Array[State::Item]
+    #   @nterm_closure_bits: Array[Bitmap::bitmap]
 
     extend Forwardable
     include Lrama::Tracer::Duration
@@ -294,34 +296,64 @@ module Lrama
 
     # @rbs (State state) -> void
     def setup_state(state)
-      # closure
-      closure = []
-      queued = {}
-      items = state.kernels.dup
-
-      items.each do |item|
-        queued[item.rule_id] = true if item.position == 0
+      # closure: union of the precomputed closures of the nterms after the dot,
+      # minus kernel items at position 0. Bit order == rule id order.
+      closure_bits = nterm_closure_bits
+      bits = 0
+      kernel0 = 0
+      state.kernels.each do |item|
+        kernel0 |= 1 << item.rule_id if item.position == 0
+        sym = item.next_sym
+        bits |= closure_bits[sym.number] if sym && sym.nterm?
       end
+      bits &= ~kernel0
 
-      while (item = items.shift) do
-        if (sym = item.next_sym) && sym.nterm?
-          @grammar.find_productive_rules_by_symbol(sym).each do |rule|
-            next if queued[rule.id]
-            i = @initial_items[rule]
-            closure << i
-            items << i
-            queued[i.rule_id] = true
-          end
+      closure = []
+      unless bits == 0
+        str = bits.to_s(2)
+        len = str.length
+        i = len
+        while (i = str.rindex("1", i - 1))
+          closure << @initial_items_by_id[len - 1 - i]
+          break if i == 0
         end
       end
 
-      state.closure = closure.sort_by {|i| i.rule.id }
+      state.closure = closure
 
       # Trace
       @tracer.trace_closure(state)
 
       # shift & reduce
       state.compute_transitions_and_reduces
+    end
+
+    # For each nterm A (by number), bitmap of rule ids in the LR(0) closure of
+    # `X -> . A ...`: A's productive rules plus those of every nterm reachable
+    # through the leftmost symbol.
+    #
+    # @rbs () -> Array[Bitmap::bitmap]
+    def nterm_closure_bits
+      @nterm_closure_bits ||= begin
+        nterms = @grammar.nterms
+        base = {}
+        relation = {}
+        nterms.each do |nterm|
+          bits = 0
+          succ = []
+          @grammar.find_productive_rules_by_symbol(nterm).each do |rule|
+            bits |= 1 << rule.id
+            first = rule.rhs.first
+            succ << first if first&.nterm?
+          end
+          base[nterm] = bits
+          relation[nterm] = succ.uniq
+        end
+        result = Digraph.new(nterms, relation, base).compute
+        ary = []
+        result.each { |nterm, bits| ary[nterm.number] = bits }
+        ary
+      end
     end
 
     # @rbs (Array[State] states, State state) -> void
@@ -340,8 +372,11 @@ module Lrama
       states_created = {}
       @initial_items = {} #: Hash[Grammar::Rule, State::Item]
       @initial_items.compare_by_identity
+      @initial_items_by_id = []
       @grammar.rules.each do |rule|
-        @initial_items[rule] = State::Item.new(rule: rule, position: 0)
+        item = State::Item.new(rule: rule, position: 0)
+        @initial_items[rule] = item
+        @initial_items_by_id[rule.id] = item
       end
 
       state, _ = create_state(symbols.first, [@initial_items[@grammar.rules.first]], states_created)
