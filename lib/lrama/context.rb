@@ -248,6 +248,10 @@ module Lrama
       to_state
     end
 
+    def terms_count
+      @terms_count ||= @states.terms.count
+    end
+
     def compute_yydefact
       # Default action (shift/reduce/error) for each state.
       # Index is state id, value is `rule id + 1` of a default reduction.
@@ -260,13 +264,15 @@ module Lrama
         # * number = -Float::INFINITY, error by %nonassoc
         # * number > 0, shift then move to state "number"
         # * number < 0, reduce by "-number" rule. Rule "number" is already added by 1.
-        actions = Array.new(@states.terms.count, 0)
+        actions = Array.new(terms_count, 0)
 
-        if state.reduces.map(&:selected_look_ahead).any? {|la| !la.empty? }
+        selected = state.reduces.map { |reduce| [reduce, reduce.selected_look_ahead] }
+        if selected.any? {|_, la| !la.empty? }
           # Visit later rules first so earlier rules win reduce/reduce conflicts.
-          state.reduces.sort_by {|reduce| reduce.rule.id }.reverse_each do |reduce|
-            reduce.selected_look_ahead.each do |term|
-              actions[term.number] = rule_id_to_action_number(reduce.rule.id)
+          selected.sort_by {|reduce, _| reduce.rule.id }.reverse_each do |reduce, la|
+            n = rule_id_to_action_number(reduce.rule.id)
+            la.each do |term|
+              actions[term.number] = n
             end
           end
         end
@@ -282,35 +288,13 @@ module Lrama
           actions[conflict.symbol.number] = ErrorActionNumber
         end
 
-        # If default_reduction_rule, replace default_reduction_rule in
-        # actions with zero.
-        if state.default_reduction_rule
-          actions.map! do |e|
-            if e == rule_id_to_action_number(state.default_reduction_rule.id)
-              0
-            else
-              e
-            end
-          end
-        end
-
-        # If no default_reduction_rule, default behavior is an
-        # error then replace ErrorActionNumber with zero.
-        unless state.default_reduction_rule
-          actions.map! do |e|
-            if e == ErrorActionNumber
-              0
-            else
-              e
-            end
-          end
-        end
-
-        s = actions.each_with_index.map do |n, i|
-          [i, n]
-        end.reject do |i, n|
-          # Remove default_reduction_rule entries
-          n == 0
+        # If default_reduction_rule, entries equal to it are dropped (default action).
+        # If no default_reduction_rule, default behavior is an error, so
+        # ErrorActionNumber entries are dropped instead.
+        drop = state.default_reduction_rule ? rule_id_to_action_number(state.default_reduction_rule.id) : ErrorActionNumber
+        s = []
+        actions.each_with_index do |n, i|
+          s << [i, n] unless n == 0 || n == drop
         end
 
         if s.count != 0
