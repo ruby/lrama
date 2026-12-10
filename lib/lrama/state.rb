@@ -186,9 +186,9 @@ module Lrama
     def transitions
       @transitions ||= _transitions.map do |next_sym, to_items|
         if next_sym.term?
-          Action::Shift.new(self, next_sym, to_items.flatten, @items_to_state[to_items])
+          Action::Shift.new(self, next_sym, to_items, @items_to_state[to_items])
         else
-          Action::Goto.new(self, next_sym, to_items.flatten, @items_to_state[to_items])
+          Action::Goto.new(self, next_sym, to_items, @items_to_state[to_items])
         end
       end
     end

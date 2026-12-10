@@ -3,15 +3,20 @@
 module Lrama
   class State
     class Item
-      include Grammar::Rule::_DelegatedMethods
-
       attr_accessor rule: Grammar::Rule
 
       attr_accessor position: Integer
 
       def initialize: (?rule: Grammar::Rule, ?position: Integer) -> void
 
-      extend Forwardable
+      # Plain methods instead of Forwardable: def_delegators allocates an
+      # argument array on every call, and these are called millions of times.
+      #
+      # @rbs () -> Grammar::Symbol
+      def lhs: () -> Grammar::Symbol
+
+      # @rbs () -> Array[Grammar::Symbol]
+      def rhs: () -> Array[Grammar::Symbol]
 
       # Optimization for States#setup_state
       #
