@@ -416,13 +416,16 @@ module Lrama
 
     # @rbs () -> void
     def compute_direct_read_sets
+      # DR(p, A) depends only on the destination state, which many gotos share.
+      by_to_state = {} #: Hash[Integer, Bitmap::bitmap]
       @states.each do |state|
         state.nterm_transitions.each do |goto|
-          ary = goto.to_state.term_transitions.map do |shift|
-            shift.next_sym.number
-          end
-
-          @direct_read_sets[goto] = Bitmap.from_array(ary)
+          to_state = goto.to_state
+          @direct_read_sets[goto] = (by_to_state[to_state.id] ||= begin
+            bit = 0
+            to_state.term_transitions.each { |shift| bit |= shift.next_sym.number_bitmap }
+            bit
+          end)
         end
       end
     end
