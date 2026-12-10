@@ -3,8 +3,6 @@
 
 # TODO: Validate position is not over rule rhs
 
-require "forwardable"
-
 module Lrama
   class State
     class Item < Struct.new(:rule, :position, keyword_init: true)
@@ -16,15 +14,16 @@ module Lrama
       #
       #   def initialize: (?rule: Grammar::Rule, ?position: Integer) -> void
 
-      extend Forwardable
-
-      def_delegators "rule", :lhs, :rhs
+      # Plain methods instead of Forwardable: def_delegators allocates an
+      # argument array on every call, and these are called millions of times.
+      def lhs = rule.lhs
+      def rhs = rule.rhs
 
       # Optimization for States#setup_state
       #
       # @rbs () -> Integer
       def hash
-        [rule_id, position].hash
+        @hash ||= [rule_id, position].hash
       end
 
       # @rbs () -> Integer

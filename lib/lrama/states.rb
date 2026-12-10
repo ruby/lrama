@@ -281,7 +281,9 @@ module Lrama
       #    string_1: string •
       #    string_2: string • '+'
       #
-      return [states_created[kernels], false] if states_created[kernels]
+      if (existing = states_created[kernels])
+        return [existing, false]
+      end
 
       state = State.new(@states.count, accessing_symbol, kernels)
       @states << state

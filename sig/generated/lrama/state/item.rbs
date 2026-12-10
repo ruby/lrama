@@ -11,8 +11,6 @@ module Lrama
 
       def initialize: (?rule: Grammar::Rule, ?position: Integer) -> void
 
-      extend Forwardable
-
       # Optimization for States#setup_state
       #
       # @rbs () -> Integer
