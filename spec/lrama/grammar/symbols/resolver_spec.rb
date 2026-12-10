@@ -139,7 +139,7 @@ RSpec.describe Lrama::Grammar::Symbols::Resolver do
     end
 
     it "returns nil if symbol not found" do
-      expect(resolver.find_symbol_by_id("term")).to eq(nil)
+      expect(resolver.find_symbol_by_id(symbol_id("term"))).to eq(nil)
     end
   end
 

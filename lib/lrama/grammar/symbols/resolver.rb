@@ -29,6 +29,11 @@ module Lrama
         #   @number: Integer
         #   @used_numbers: Hash[Integer, bool]
         #   @nterm_locations: Hash[Grammar::Symbol, Lexer::Location]
+        #   @symbol_index: symbol_index?
+        #   @symbols_sorted: bool
+        #
+        #   type symbol_index_entry = [Integer, Grammar::Symbol]
+        #   type symbol_index = [Hash[::Symbol, Hash[String, symbol_index_entry]], Hash[String, symbol_index_entry]]
 
         attr_reader :terms #: Array[Grammar::Symbol]
         attr_reader :nterms #: Array[Grammar::Symbol]
@@ -48,6 +53,8 @@ module Lrama
 
         # @rbs () -> Array[Grammar::Symbol]
         def sort_by_number!
+          @symbol_index = nil
+          @symbols_sorted = true
           symbols.sort_by!(&:number)
         end
 
@@ -57,10 +64,11 @@ module Lrama
           if alias_name&.start_with?('"') && (!sym || !sym.alias_name) && (literal = find_term_by_s_value(alias_name))
             if sym || (token_id && find_symbol_by_token_id(token_id))
               @terms.delete(literal)
-              @symbols = nil
+              reset_symbols
             else
               sym = literal
               sym.id = id
+              @symbol_index = nil
             end
           end
 
@@ -87,7 +95,10 @@ module Lrama
             if alias_name && sym.alias_name && sym.alias_name != alias_name
               add_term(id: Grammar::Symbol::Id.new(name: alias_name, kind: :string), location: location)
             end
-            sym.alias_name ||= alias_name
+            if alias_name && !sym.alias_name
+              sym.alias_name = alias_name
+              @symbol_index = nil
+            end
             sym.tag ||= tag
             sym.token_id = token_id if token_id
             return sym
@@ -95,6 +106,7 @@ module Lrama
 
           if token_id && (sym = find_symbol_by_token_id(token_id))
             if replace
+              @symbol_index = nil
               sym.id = id
               sym.alias_name = alias_name
               sym.tag = tag
@@ -103,12 +115,15 @@ module Lrama
             return sym
           end
 
-          @symbols = nil
+          reset_symbols(keep_index: true)
           term = Symbol.new(
             id: id, alias_name: alias_name, number: nil, tag: tag,
             term: true, token_id: token_id, nullable: false
           )
           @terms << term
+          if (index = @symbol_index)
+            index_symbol(index, term, @terms.size - 1)
+          end
           term
         end
 
@@ -119,12 +134,15 @@ module Lrama
             return sym
           end
 
-          @symbols = nil
+          reset_symbols(keep_index: true)
           nterm = Symbol.new(
             id: id, alias_name: alias_name, number: nil, tag: tag,
             term: false, token_id: nil, nullable: nil,
           )
           @nterms << nterm
+          if (index = @symbol_index)
+            index_symbol(index, nterm, NTERM_RANK_OFFSET + @nterms.size - 1)
+          end
           @nterm_locations[nterm] = location if location
           nterm
         end
@@ -151,10 +169,15 @@ module Lrama
 
         # @rbs (Grammar::Symbol::Id id) -> Grammar::Symbol?
         def find_symbol_by_id(id)
-          symbols.find do |s|
-            s.id == id || s.alias_name == id.name
-          end
+          by_id, by_alias = symbol_index
+          a = by_id[id.kind]&.[](id.name)
+          b = by_alias[id.name]
+          return b&.last unless a
+          return a.last unless b
+          a.first <= b.first ? a.last : b.last
         end
+
+        NTERM_RANK_OFFSET = 1 << 40 #: Integer
 
         # @rbs (Grammar::Symbol::Id id, ?location: Lexer::Location?) -> Grammar::Symbol
         def find_symbol_by_id!(id, location: nil)
@@ -377,6 +400,46 @@ module Lrama
           return if invalid.empty?
 
           raise "Symbol alias name is duplicated. #{invalid}"
+        end
+
+        # @rbs (?keep_index: bool) -> void
+        def reset_symbols(keep_index: false)
+          @symbols = nil
+          @symbol_index = nil if !keep_index || @symbols_sorted
+          @symbols_sorted = false
+        end
+
+        # Index that reproduces the "first match in `symbols` order" semantics of
+        # the former linear search. Rank is position in `symbols`; while `symbols`
+        # is `@terms + @nterms`, nterms are ranked after all terms so appends never
+        # shift existing ranks.
+        #
+        # @rbs () -> symbol_index
+        def symbol_index
+          if (cached = @symbol_index)
+            return cached
+          end
+
+          index = [{}, {}] #: symbol_index
+          if @symbols_sorted
+            symbols.each_with_index { |s, i| index_symbol(index, s, i) }
+          else
+            @terms.each_with_index { |s, i| index_symbol(index, s, i) }
+            @nterms.each_with_index { |s, i| index_symbol(index, s, NTERM_RANK_OFFSET + i) }
+          end
+          @symbol_index = index
+        end
+
+        # @rbs (symbol_index index, Grammar::Symbol sym, Integer rank) -> void
+        def index_symbol(index, sym, rank)
+          by_id, by_alias = index
+          names = (by_id[sym.id.kind] ||= {})
+          cur = names[sym.id.name]
+          names[sym.id.name] = [rank, sym] if cur.nil? || cur.first > rank
+          if (al = sym.alias_name)
+            cur = by_alias[al]
+            by_alias[al] = [rank, sym] if cur.nil? || cur.first > rank
+          end
         end
       end
     end
