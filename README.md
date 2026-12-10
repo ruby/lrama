@@ -161,6 +161,13 @@ $ bundle exec rake build:parser
 `parser.rb` is generated from `parser.y` by Racc.
 Run the rake command when you update `parser.y` then commit changes of both files.
 
+### How to regenerate the lexer
+
+Edit [`grammar.l`](grammar.l) to change grammar tokens, embedded C declarations, or
+references inside C actions. Run `bundle exec rake build:lexer` on Ruby 3.4 or
+later and commit the generated `lib/lrama/lexer/grammar_scanner.rb` alongside
+the specification. Running Lrama only requires the generated file.
+
 ### How to Write a Type Signature
 
 We use [Steep](https://github.com/soutaro/steep) for type checking and [rbs-inline](https://github.com/soutaro/rbs-inline) for type declarations.

@@ -1,0 +1,20 @@
+module Lrama
+  class Lexer
+    class GrammarScanner
+      TAG_PATTERN: Regexp
+      IDENTIFIER: Regexp
+      PUNCTUATION: Array[String]
+      PERCENT_TOKENS: Array[String]
+
+      def initialize: (GrammarFile) -> void
+      def lex_token: () -> Lexer::lexer_token?
+      def lex_c_code: (String?) -> Lexer::c_token
+      def scan_user_code: (inline: bool) -> [Array[Grammar::Reference], bool]
+      attr_reader head_line: Integer
+      attr_reader head_column: Integer
+      attr_reader grammar_line: Integer
+      def grammar_column: (?Integer offset) -> Integer
+      def current_location: (?Integer finish) -> Location
+    end
+  end
+end

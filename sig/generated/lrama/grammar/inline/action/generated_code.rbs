@@ -8,8 +8,8 @@ module Lrama
         class GeneratedCode < Lexer::Token::UserCode
           private
 
-          # @rbs (StringScanner scanner) -> Reference?
-          def scan_reference: (StringScanner scanner) -> Reference?
+          # @rbs () -> bool
+          def generated_inline?: () -> bool
         end
       end
     end

@@ -136,6 +136,10 @@ jobs:
         run: |
           bundle exec rake build:parser
           git diff --color --no-ext-diff --ignore-submodules --exit-code lib/lrama/parser.rb
+      - name: Check that the lexer is up to date
+        run: |
+          bundle exec rake build:lexer
+          git diff --exit-code lib/lrama/lexer/grammar_scanner.rb
   steep-check:
     runs-on: ubuntu-22.04
     strategy:
@@ -164,6 +168,10 @@ jobs:
         shell: bash
       - run: bundle exec rbs collection install
       - run: bundle exec steep check
+      - name: Check the scanner's RBS signatures against the lexer specs
+        env:
+          RBS_TEST_TARGET: Lrama::Lexer::GrammarScanner
+        run: bundle exec ruby -rrbs/test/setup -S rspec spec/lrama/lexer_spec.rb spec/lrama/lexer/token/user_code_spec.rb
   test-ruby:
     runs-on: ubuntu-22.04
     strategy:

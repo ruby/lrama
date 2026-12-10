@@ -9,14 +9,9 @@ module Lrama
         class GeneratedCode < Lexer::Token::UserCode
           private
 
-          # @rbs (StringScanner scanner) -> Reference?
-          def scan_reference(scanner)
-            if (text = scanner.scan(/\(yyvsp\[1 \+ \$:([0-9]+)\]\)/))
-              index = scanner[1].to_i
-              Reference.new(type: :stack_value, index: index, first_column: scanner.charpos - text.length, last_column: scanner.charpos)
-            else
-              super
-            end
+          # @rbs () -> bool
+          def generated_inline?
+            true
           end
         end
       end

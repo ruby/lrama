@@ -6,13 +6,43 @@ RSpec.describe Lrama::Lexer do
   let(:token_class) { Lrama::Lexer::Token }
 
   describe '#next_token' do
+    it 'returns ordinary strings for punctuation tokens' do
+      lexer = described_class.new(described_class::GrammarFile.new("punctuation.y", "%{"))
+      kind, token = lexer.next_token
+
+      expect(kind).to be_instance_of(String)
+      expect(token.s_value).to be_instance_of(String)
+      expect(kind).not_to be_frozen
+      expect(token.s_value).to be_frozen
+    end
+
+    it 'returns UTF-8 for ASCII-only string literals in a Shift_JIS grammar' do
+      source = %q["ok" "ソ"].encode("Shift_JIS")
+      lexer = described_class.new(described_class::GrammarFile.new("strings.y", source))
+
+      ascii = lexer.next_token.last.s_value
+      expect([ascii, ascii.encoding]).to eq(['"ok"', Encoding::UTF_8])
+      non_ascii = lexer.next_token.last.s_value
+      expect([non_ascii, non_ascii.encoding]).to eq(['"ソ"'.encode("Shift_JIS"), Encoding::Shift_JIS])
+    end
+
+    it 'counts columns from the last newline inside a block comment' do
+      source = "/* first\n second\n あ */ NAME ~"
+      lexer = described_class.new(described_class::GrammarFile.new("comment.y", source))
+
+      token = lexer.next_token.last
+      expect([token.first_line, token.first_column, token.last_column]).to eq([3, 6, 10])
+      expect { lexer.next_token }.to raise_error(ParseError, /comment\.y:3:11: Unexpected token/)
+    end
+
     context 'identifier lookahead' do
-      it 'does not materialize the remaining input' do
+      it 'leaves the colon for the next token in a large grammar' do
         grammar_file = Lrama::Lexer::GrammarFile.new("large.y", "rule: TOKEN;\n" * 1_000)
         lexer = Lrama::Lexer.new(grammar_file)
 
-        expect(lexer.instance_variable_get(:@scanner)).not_to receive(:rest)
         expect(lexer.next_token).to eq([:IDENT_COLON, token_class::Ident.new(s_value: 'rule')])
+        expect(lexer.column).to eq(4)
+        expect(lexer.next_token.first).to eq(':')
       end
 
       it 'preserves token positions across comments and named references' do
@@ -793,6 +823,85 @@ RSpec.describe Lrama::Lexer do
         return 0;
       }
     CODE
+  end
+
+  [
+    ["// x\n", "// x", 1, 4],
+    ["// x\\\n", "// x\\\n", 2, 0],
+    ["x\r\n", "x\r", 1, 2],
+    ["x\n\n", "x\n", 2, 0],
+  ].each do |input, expected, last_line, last_column|
+    it "preserves the epilogue boundary for #{input.inspect}" do
+      lexer = described_class.new(described_class::GrammarFile.new("epilogue.y", input))
+      lexer.status = :c_declaration
+      lexer.end_symbol = '\Z'
+
+      type, value = lexer.next_token
+      expect([type, value.s_value, value.last_line, value.last_column]).to eq([:C_DECLARATION, expected, last_line, last_column])
+
+      lexer.status = :initial
+      expect(lexer.next_token).to be_nil
+      expect([lexer.line, lexer.column]).to eq([1 + input.count("\n"), 0])
+    end
+  end
+
+  it 'accepts a caller-supplied C terminator at a fragment boundary' do
+    code = '"END1"/*END2*/'
+    lexer = described_class.new(described_class::GrammarFile.new("fragment.y", code + 'END3;'))
+    lexer.status = :c_declaration
+    lexer.end_symbol = 'END[0-9]'
+    expect(lexer.next_token).to eq([:C_DECLARATION, token_class::UserCode.new(s_value: code)])
+    lexer.status = :initial
+    expect(lexer.next_token).to eq([:IDENTIFIER, token_class::Ident.new(s_value: 'END3')])
+  end
+
+  it 'keeps Shift_JIS characters with a backslash trail byte intact inside quotes' do
+    source = %q["ソ" 'ソ' { "ソ" }].encode("Shift_JIS")
+    lexer = described_class.new(described_class::GrammarFile.new("sjis.y", source))
+    expect(lexer.next_token.last.s_value).to eq('"ソ"'.encode("Shift_JIS"))
+    expect(lexer.next_token.last.s_value).to eq("'ソ'".encode("Shift_JIS"))
+    expect(lexer.next_token.first).to eq('{')
+    lexer.status = :c_declaration
+    lexer.end_symbol = '}'
+    value = lexer.next_token.last
+    expect(value.s_value).to eq(' "ソ" '.encode("Shift_JIS"))
+    expect([value.first_column, value.last_column]).to eq([9, 14])
+  end
+
+  it 'returns a fresh empty C declaration when reading an unconsumed terminator again' do
+    lexer = described_class.new(described_class::GrammarFile.new("boundary.y", " x}"))
+    lexer.status = :c_declaration
+    lexer.end_symbol = '}'
+    expect(lexer.next_token.last.s_value).to eq(' x')
+    first = lexer.next_token.last
+    second = lexer.lex_c_code.last
+    expect(first.s_value).to eq('')
+    expect(second).to eq(first)
+    expect(second).not_to equal(first)
+    expect([second.first_column, second.last_column]).to eq([2, 2])
+    lexer.status = :initial
+    expect(lexer.next_token.first).to eq('}')
+  end
+
+  it 'reads repeated C declarations at physical EOF, including a change of terminator' do
+    lexer = described_class.new(described_class::GrammarFile.new("eof.y", "x"))
+    lexer.end_symbol = '\Z'
+    expect(lexer.lex_c_code.last.s_value).to eq('x')
+    2.times { expect(lexer.lex_c_code.last.s_value).to eq('') }
+    lexer.end_symbol = '}'
+    expect { lexer.lex_c_code }.to raise_error(ParseError, /Unexpected code: /)
+    lexer.end_symbol = '\Z'
+    expect(lexer.lex_c_code.last.s_value).to eq('')
+  end
+
+  it 'allows two different C terminators to match the same unconsumed newline' do
+    lexer = described_class.new(described_class::GrammarFile.new("boundary.y", "\n"))
+    ['\Z', '$', '\Z'].each do |terminator|
+      lexer.end_symbol = terminator
+      expect(lexer.lex_c_code.last.s_value).to eq('')
+    end
+    expect(lexer.next_token).to be_nil
+    expect(lexer.line).to eq(2)
   end
 
   it 'lexes a rule name with a block comment before the colon as IDENT_COLON' do

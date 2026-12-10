@@ -8,27 +8,22 @@ module Lrama
 
     type c_token = [ :C_DECLARATION, Token::UserCode ]
 
-    attr_reader head_line: Integer
-
-    attr_reader head_column: Integer
-
-    attr_reader line: Integer
-
     attr_accessor status: :initial | :c_declaration
 
     attr_accessor end_symbol: String?
 
-    SYMBOLS: Array[String]
+    TAG_PATTERN: Regexp
 
     PERCENT_TOKENS: Array[String]
 
     IDENTIFIER_PATTERN: Regexp
 
+    # Existing callers can use SYMBOLS as escaped regexp alternatives.
+    SYMBOLS: Array[String]
+
     SYMBOL_PATTERN: Regexp
 
     PERCENT_TOKEN_PATTERN: Regexp
-
-    TAG_PATTERN: Regexp
 
     # @rbs (GrammarFile grammar_file) -> void
     def initialize: (GrammarFile grammar_file) -> void
@@ -36,33 +31,25 @@ module Lrama
     # @rbs () -> token?
     def next_token: () -> token?
 
-    # @rbs () -> Integer
-    def column: () -> Integer
-
-    # @rbs () -> Location
-    def location: () -> Location
-
     # @rbs () -> lexer_token?
     def lex_token: () -> lexer_token?
 
     # @rbs () -> c_token
     def lex_c_code: () -> c_token
 
-    private
+    # @rbs () -> Integer
+    def head_line: () -> Integer
 
-    # @rbs () -> bool
-    def identifier_colon?: () -> bool
+    # @rbs () -> Integer
+    def head_column: () -> Integer
 
-    # @rbs (StringScanner scanner) -> void
-    def skip_trivia: (StringScanner scanner) -> void
+    # @rbs () -> Integer
+    def line: () -> Integer
 
-    # @rbs () -> void
-    def lex_comment: () -> void
+    # @rbs () -> Integer
+    def column: () -> Integer
 
-    # @rbs () -> void
-    def reset_first_position: () -> void
-
-    # @rbs () -> void
-    def newline: () -> void
+    # @rbs () -> Location
+    def location: () -> Location
   end
 end

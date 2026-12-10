@@ -14,3 +14,4 @@ jobs:
           check_hidden: true
           ignore_words_file: .codespellignore
           exclude_file: lib/lrama/parser.rb
+          skip: "./.git,./lib/lrama/lexer/grammar_scanner.rb"
