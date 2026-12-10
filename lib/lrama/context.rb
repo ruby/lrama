@@ -449,6 +449,8 @@ module Lrama
       used_res = {}
       lowzero = 0
       high = 0
+      # Occupied slots of @table as a bitset. ~occupied has infinite ones past the end.
+      occupied = 0
 
       @sorted_actions.each do |state_id, froms_and_tos, _, _|
         if (res = pushed[froms_and_tos])
@@ -456,29 +458,25 @@ module Lrama
           next
         end
 
-        res = lowzero - froms_and_tos.first[0]
-
         # Find the smallest `res` such that `@table[res + from]` is empty for all `from` in `froms_and_tos`
-        while true do
-          advanced = false
-
-          while used_res[res]
-            res += 1
-            advanced = true
-          end
-
-          froms_and_tos.each do |from, to|
-            while @table[res + from]
-              res += 1
-              advanced = true
-            end
-          end
-
-          unless advanced
-            # no advance means that the current `res` satisfies the condition
-            break
-          end
+        # and `res` is not used yet. Bit p of `candidates` is set iff every slot
+        # `p + (from - from0)` is free, so the search runs inside Integer ops.
+        from0 = froms_and_tos.first[0]
+        free = ~occupied
+        candidates = free >> lowzero
+        pattern = 0
+        froms_and_tos.each do |from, _|
+          d = from - from0
+          candidates &= free >> (lowzero + d)
+          pattern |= 1 << d
         end
+        while true
+          lowest = candidates & -candidates
+          res = lowest.bit_length - 1 + lowzero - from0
+          break unless used_res[res]
+          candidates ^= lowest
+        end
+        occupied |= pattern << (res + from0)
 
         loc = 0
 
