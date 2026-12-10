@@ -44,6 +44,14 @@ module Lrama
 
         @nterm_locations: Hash[Grammar::Symbol, Lexer::Location]
 
+        @symbol_index: symbol_index?
+
+        @symbols_sorted: bool
+
+        type symbol_index_entry = [ Integer, Grammar::Symbol ]
+
+        type symbol_index = [ Hash[::Symbol, Hash[String, symbol_index_entry]], Hash[String, symbol_index_entry] ]
+
         attr_reader terms: Array[Grammar::Symbol]
 
         attr_reader nterms: Array[Grammar::Symbol]
@@ -77,6 +85,22 @@ module Lrama
 
         # @rbs (Grammar::Symbol::Id id) -> Grammar::Symbol?
         def find_symbol_by_id: (Grammar::Symbol::Id id) -> Grammar::Symbol?
+
+        NTERM_RANK_OFFSET: Integer
+
+        # @rbs (?keep_index: bool) -> void
+        private def reset_symbols: (?keep_index: bool) -> void
+
+        # Index that reproduces the "first match in `symbols` order" semantics of
+        # the former linear search. Rank is position in `symbols`; while `symbols`
+        # is `@terms + @nterms`, nterms are ranked after all terms so appends never
+        # shift existing ranks.
+        #
+        # @rbs () -> symbol_index
+        private def symbol_index: () -> symbol_index
+
+        # @rbs (symbol_index index, Grammar::Symbol sym, Integer rank) -> void
+        private def index_symbol: (symbol_index index, Grammar::Symbol sym, Integer rank) -> void
 
         # @rbs (Grammar::Symbol::Id id, ?location: Lexer::Location?) -> Grammar::Symbol
         def find_symbol_by_id!: (Grammar::Symbol::Id id, ?location: Lexer::Location?) -> Grammar::Symbol
