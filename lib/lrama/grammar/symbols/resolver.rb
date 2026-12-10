@@ -179,46 +179,6 @@ module Lrama
 
         NTERM_RANK_OFFSET = 1 << 40 #: Integer
 
-        # @rbs (?keep_index: bool) -> void
-        private def reset_symbols(keep_index: false)
-          @symbols = nil
-          @symbol_index = nil if !keep_index || @symbols_sorted
-          @symbols_sorted = false
-        end
-
-        # Index that reproduces the "first match in `symbols` order" semantics of
-        # the former linear search. Rank is position in `symbols`; while `symbols`
-        # is `@terms + @nterms`, nterms are ranked after all terms so appends never
-        # shift existing ranks.
-        #
-        # @rbs () -> symbol_index
-        private def symbol_index
-          if (cached = @symbol_index)
-            return cached
-          end
-
-          index = [{}, {}] #: symbol_index
-          if @symbols_sorted
-            symbols.each_with_index { |s, i| index_symbol(index, s, i) }
-          else
-            @terms.each_with_index { |s, i| index_symbol(index, s, i) }
-            @nterms.each_with_index { |s, i| index_symbol(index, s, NTERM_RANK_OFFSET + i) }
-          end
-          @symbol_index = index
-        end
-
-        # @rbs (symbol_index index, Grammar::Symbol sym, Integer rank) -> void
-        private def index_symbol(index, sym, rank)
-          by_id, by_alias = index
-          names = (by_id[sym.id.kind] ||= {})
-          cur = names[sym.id.name]
-          names[sym.id.name] = [rank, sym] if cur.nil? || cur.first > rank
-          if (al = sym.alias_name)
-            cur = by_alias[al]
-            by_alias[al] = [rank, sym] if cur.nil? || cur.first > rank
-          end
-        end
-
         # @rbs (Grammar::Symbol::Id id, ?location: Lexer::Location?) -> Grammar::Symbol
         def find_symbol_by_id!(id, location: nil)
           symbol = find_symbol_by_id(id)
@@ -440,6 +400,46 @@ module Lrama
           return if invalid.empty?
 
           raise "Symbol alias name is duplicated. #{invalid}"
+        end
+
+        # @rbs (?keep_index: bool) -> void
+        def reset_symbols(keep_index: false)
+          @symbols = nil
+          @symbol_index = nil if !keep_index || @symbols_sorted
+          @symbols_sorted = false
+        end
+
+        # Index that reproduces the "first match in `symbols` order" semantics of
+        # the former linear search. Rank is position in `symbols`; while `symbols`
+        # is `@terms + @nterms`, nterms are ranked after all terms so appends never
+        # shift existing ranks.
+        #
+        # @rbs () -> symbol_index
+        def symbol_index
+          if (cached = @symbol_index)
+            return cached
+          end
+
+          index = [{}, {}] #: symbol_index
+          if @symbols_sorted
+            symbols.each_with_index { |s, i| index_symbol(index, s, i) }
+          else
+            @terms.each_with_index { |s, i| index_symbol(index, s, i) }
+            @nterms.each_with_index { |s, i| index_symbol(index, s, NTERM_RANK_OFFSET + i) }
+          end
+          @symbol_index = index
+        end
+
+        # @rbs (symbol_index index, Grammar::Symbol sym, Integer rank) -> void
+        def index_symbol(index, sym, rank)
+          by_id, by_alias = index
+          names = (by_id[sym.id.kind] ||= {})
+          cur = names[sym.id.name]
+          names[sym.id.name] = [rank, sym] if cur.nil? || cur.first > rank
+          if (al = sym.alias_name)
+            cur = by_alias[al]
+            by_alias[al] = [rank, sym] if cur.nil? || cur.first > rank
+          end
         end
       end
     end

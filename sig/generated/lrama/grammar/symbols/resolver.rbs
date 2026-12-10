@@ -88,20 +88,6 @@ module Lrama
 
         NTERM_RANK_OFFSET: Integer
 
-        # @rbs (?keep_index: bool) -> void
-        private def reset_symbols: (?keep_index: bool) -> void
-
-        # Index that reproduces the "first match in `symbols` order" semantics of
-        # the former linear search. Rank is position in `symbols`; while `symbols`
-        # is `@terms + @nterms`, nterms are ranked after all terms so appends never
-        # shift existing ranks.
-        #
-        # @rbs () -> symbol_index
-        private def symbol_index: () -> symbol_index
-
-        # @rbs (symbol_index index, Grammar::Symbol sym, Integer rank) -> void
-        private def index_symbol: (symbol_index index, Grammar::Symbol sym, Integer rank) -> void
-
         # @rbs (Grammar::Symbol::Id id, ?location: Lexer::Location?) -> Grammar::Symbol
         def find_symbol_by_id!: (Grammar::Symbol::Id id, ?location: Lexer::Location?) -> Grammar::Symbol
 
@@ -148,6 +134,20 @@ module Lrama
 
         # @rbs () -> void
         def validate_alias_name_uniqueness!: () -> void
+
+        # @rbs (?keep_index: bool) -> void
+        def reset_symbols: (?keep_index: bool) -> void
+
+        # Index that reproduces the "first match in `symbols` order" semantics of
+        # the former linear search. Rank is position in `symbols`; while `symbols`
+        # is `@terms + @nterms`, nterms are ranked after all terms so appends never
+        # shift existing ranks.
+        #
+        # @rbs () -> symbol_index
+        def symbol_index: () -> symbol_index
+
+        # @rbs (symbol_index index, Grammar::Symbol sym, Integer rank) -> void
+        def index_symbol: (symbol_index index, Grammar::Symbol sym, Integer rank) -> void
       end
     end
   end
