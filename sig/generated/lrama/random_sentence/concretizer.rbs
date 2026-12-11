@@ -1,0 +1,25 @@
+# Generated from lib/lrama/random_sentence/concretizer.rb with RBS::Inline
+
+module Lrama
+  module RandomSentence
+    # Spells terminals with a token map, string aliases, or character literals.
+    class Concretizer
+      # @rbs (Hash[String, untyped] token_map, random: Random) -> void
+      def initialize: (Hash[String, untyped] token_map, random: Random) -> void
+
+      # @rbs (Array[Grammar::Symbol] symbols) -> Array[Grammar::Symbol]
+      def unspellable: (Array[Grammar::Symbol] symbols) -> Array[Grammar::Symbol]
+
+      # @rbs (Array[Grammar::Symbol] symbols) -> String
+      def concretize: (Array[Grammar::Symbol] symbols) -> String
+
+      private
+
+      # @rbs (Grammar::Symbol symbol) -> String
+      def spelling: (Grammar::Symbol symbol) -> String
+
+      # @rbs (Grammar::Symbol symbol) -> String?
+      def fixed_spelling: (Grammar::Symbol symbol) -> String?
+    end
+  end
+end

@@ -133,8 +133,9 @@ printf "NUM '+' NUM '*' NUM LF\nNUM '+' '+' LF\n" |
 Write one sentence per line, with tokens separated by whitespace. Use terminal
 names, character literals such as `'+'`, or quoted aliases such as
 `"end of file"`. Start a line with `list:` to name the grammar's start symbol.
-Blank lines and lines starting with `#` are ignored. The interpreter supplies
-`YYEOF` at the end of each sentence. An explicit `YYEOF` must be the last token.
+Use `%empty` for an empty sentence. Blank lines and lines starting with `#`
+are ignored. The interpreter supplies `YYEOF` at the end of each sentence.
+An explicit `YYEOF` must be the last token.
 
 `ACCEPT` means the parser reached its final state. `REJECT` shows the unexpected
 token, its position, the state stack, and the tokens expected in that state.
@@ -171,6 +172,42 @@ interpreter = Lrama::Interpreter.load("sample/calc.y", define: { "lr.type" => "i
 result = interpreter.parse(%w[NUM '+' NUM LF])
 result.outcome # => :accept
 result.cst
+```
+
+### Generate random sentences
+
+`lrama random-sentence GRAMMAR` prints token sequences that the parser accepts.
+Pass them to `lrama interpret` to inspect them.
+
+```sh
+lrama random-sentence --count=5 --length=15 --seed=1 sample/calc.y |
+  lrama interpret --show-cst sample/calc.y
+```
+
+`--length` sets a target maximum of 10 tokens by default. If the shortest
+sentence is longer, the generator uses that sentence. Sampling is nonuniform.
+The command prints the seed and generation counts on standard error. Pass the
+same `--seed` to reproduce the output.
+
+The parser can reject a sentence derived from the grammar when precedence or
+`%nonassoc` resolves a conflict. By default, the generator retries and reports
+rejections by state and lookahead. `--keep-rejected` prints rejected sentences
+with a `# rejected` comment and counts them toward `--count`. `--no-validate`
+skips the parser check, as does `--start=SYMBOL` for a different nonterminal.
+
+`--concrete` uses token spellings from a JSON object supplied with `--token-map`,
+such as `{"NUM": ["1", "42"], "LF": "\n"}`. For tokens missing from the map,
+it uses string aliases or character literals.
+
+The command returns 0 when it prints `--count` sentences, 1 when
+`--max-attempts` runs out first, and 2 for invalid input.
+
+From Ruby, generate sentences with `Lrama::RandomSentence::Generator`.
+
+```ruby
+grammar = Lrama::Pipeline.new.build_grammar(File.read("sample/calc.y"), "sample/calc.y")
+generator = Lrama::RandomSentence::Generator.new(grammar, random: Random.new(1))
+generator.generate(grammar.find_symbol_by_s_value!("expr"), length: 20).map(&:name)
 ```
 
 ## Documentation

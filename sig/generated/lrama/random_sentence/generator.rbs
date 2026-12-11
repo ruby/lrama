@@ -1,0 +1,58 @@
+# Generated from lib/lrama/random_sentence/generator.rb with RBS::Inline
+
+module Lrama
+  module RandomSentence
+    class Generator
+      # @rbs (Grammar grammar, ?random: Random) -> void
+      def initialize: (Grammar grammar, ?random: Random) -> void
+
+      # The number of tokens in the shortest sentence derived from the symbol.
+      # @rbs (Grammar::Symbol symbol) -> Integer?
+      def min_len: (Grammar::Symbol symbol) -> Integer?
+
+      # The height of the derivation tree of the shortest sentence. Each rule on
+      # the shortest path has children of smaller height, so it always terminates.
+      # @rbs (Grammar::Symbol symbol) -> Integer?
+      def min_height: (Grammar::Symbol symbol) -> Integer?
+
+      # @rbs (Grammar::Symbol symbol) -> bool
+      def generatable?: (Grammar::Symbol symbol) -> bool
+
+      # @rbs (Grammar::Symbol symbol) -> Array[Grammar::Symbol]
+      def terminals: (Grammar::Symbol symbol) -> Array[Grammar::Symbol]
+
+      # @rbs (Grammar::Symbol symbol, length: Integer) ?{ (Grammar::Rule) -> void } -> Array[Grammar::Symbol]
+      def generate: (Grammar::Symbol symbol, length: Integer) ?{ (Grammar::Rule) -> void } -> Array[Grammar::Symbol]
+
+      # Returns the tokens and the rules applied in leftmost derivation order.
+      # @rbs (Grammar::Symbol symbol, length: Integer) -> Derivation
+      def derive: (Grammar::Symbol symbol, length: Integer) -> Derivation
+
+      private
+
+      # @rbs (Grammar grammar) -> Array[Grammar::Rule]
+      def usable_rules: (Grammar grammar) -> Array[Grammar::Rule]
+
+      # @rbs (Array[Grammar::Rule] candidates) -> Grammar::Rule
+      def shortest_rule: (Array[Grammar::Rule] candidates) -> Grammar::Rule
+
+      # @rbs (Array[Grammar::Rule] rules) -> void
+      def compute_shortest_derivations: (Array[Grammar::Rule] rules) -> void
+
+      # @rbs (Integer lhs, Integer len, Integer height) -> bool
+      def shorter?: (Integer lhs, Integer len, Integer height) -> bool
+
+      # @rbs (Grammar::Rule rule) -> Integer?
+      def rule_len: (Grammar::Rule rule) -> Integer?
+
+      # @rbs (Grammar::Rule rule) -> Integer
+      def rule_height: (Grammar::Rule rule) -> Integer
+
+      # @rbs (Grammar::Symbol symbol, Integer budget) -> Grammar::Rule
+      def choose_rule: (Grammar::Symbol symbol, Integer budget) -> Grammar::Rule
+
+      # @rbs (Grammar::Rule rule, Integer budget, Integer same_budget_depth) -> Array[[Grammar::Symbol, Integer, Integer]]
+      def allocate: (Grammar::Rule rule, Integer budget, Integer same_budget_depth) -> Array[[ Grammar::Symbol, Integer, Integer ]]
+    end
+  end
+end

@@ -21,6 +21,7 @@ module Lrama
       # @rbs (Array[String] | String input) -> Array[Integer]
       def token_numbers(input)
         tokens = input.is_a?(String) ? scan(input) : input
+        return [] if tokens == ["%empty"]
         tokens.map.with_index do |name, index|
           number = @numbers.fetch(name) { raise ArgumentError, unknown_token(name) }
           raise ArgumentError, "tokens after YYEOF" if number == @eof && index + 1 < tokens.length

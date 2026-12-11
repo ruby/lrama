@@ -9,6 +9,8 @@ when "diff"
   Lrama::Automaton::Diff::Command.new(ARGV.drop(1)).run
 when "interpret"
   exit Lrama::Interpreter::Command.new(ARGV.drop(1)).run
+when "random-sentence"
+  exit Lrama::RandomSentence::Command.new(ARGV.drop(1)).run
 else
   Lrama::Command.new(ARGV.dup).run
 end
