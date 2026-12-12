@@ -101,6 +101,20 @@ lrama --only-preprocess=bare sample/calc.y
 With `-W`, Lrama reports a midrule action whose relative rule order changes.
 Such a change can affect reduce/reduce conflict resolution.
 
+### Diagnose syntax errors with stack patterns
+
+Generate a parser with an experimental stack-pattern specification. The
+calculator reports `use a single '/' for integer division` when a user types
+two slashes.
+
+```sh
+lrama --error-messages=sample/calc.errors -o calc.c sample/calc.y
+cc calc.c -o calc
+printf '9//2\n' | ./calc
+```
+
+See the rule syntax and interpreter examples in [Syntax diagnostics](doc/syntax_diagnostic.md).
+
 ### Compare parser automata
 
 `lrama diff OLD NEW` compares the states, transitions, reductions and conflicts of

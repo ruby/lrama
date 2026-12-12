@@ -1,0 +1,8 @@
+# Generated from lib/lrama/error_reporting/error.rb with RBS::Inline
+
+module Lrama
+  module ErrorReporting
+    class Error < StandardError
+    end
+  end
+end

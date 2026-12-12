@@ -25,6 +25,15 @@ module Lrama
     private
 
     # @rbs () -> void
+    def validate_error_message_paths: () -> void
+
+    # @rbs (String first, String second) -> bool
+    def same_file?: (String first, String second) -> bool
+
+    # @rbs (String path) -> String
+    def output_path: (String path) -> String
+
+    # @rbs () -> void
     def validate_preprocess_options: () -> void
 
     # @rbs (Array[String]) -> void

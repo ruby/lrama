@@ -1,0 +1,32 @@
+# Generated from lib/lrama/error_reporting/machine.rb with RBS::Inline
+
+module Lrama
+  module ErrorReporting
+    class Machine
+      attr_reader patterns: Array[Array[Array[Pattern]]]
+
+      # @rbs (GrammarView view, Syntax::Spec spec, String path) -> void
+      def initialize: (GrammarView view, Syntax::Spec spec, String path) -> void
+
+      # @rbs (Pattern pattern, Array[Integer] stack, Integer lookahead) -> Array[Array[Integer]]?
+      def match: (Pattern pattern, Array[Integer] stack, Integer lookahead) -> Array[Array[Integer]]?
+
+      # @rbs (Array[Pattern] patterns, Array[Integer] stack, Integer lookahead) -> [Pattern, Array[Array[Integer]]]?
+      def match_clause: (Array[Pattern] patterns, Array[Integer] stack, Integer lookahead) -> [ Pattern, Array[Array[Integer]] ]?
+
+      # @rbs () -> String
+      def render_c: () -> String
+
+      private
+
+      # @rbs (Syntax::Pattern pattern, String path) -> Pattern
+      def compile_pattern: (Syntax::Pattern pattern, String path) -> Pattern
+
+      # @rbs (Pattern pattern, Array[Integer] stack, Integer lookahead) -> [Integer, Array[Array[Integer]]]?
+      def run: (Pattern pattern, Array[Integer] stack, Integer lookahead) -> [ Integer, Array[Array[Integer]] ]?
+
+      # @rbs (Syntax::Parser::expression expr) -> Array[String]
+      def bindings: (Syntax::Parser::expression expr) -> Array[String]
+    end
+  end
+end

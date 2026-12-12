@@ -345,6 +345,22 @@ RSpec.describe "integration" do
     end
   end
 
+  describe "%define parse.error custom" do
+    it "passes the unexpected token, location, expected tokens and parse parameters to the reporter" do
+      test_parser("parse_error_custom", "12", "input:7:2: expected '+', got NUMBER\nstatus 1\n", expect_success: false)
+    end
+
+    it "lets the reporter use the verbose message" do
+      test_parser("parse_error_custom", "1+", "input:7:3: syntax error, unexpected end of file, expecting NUMBER\nstatus 1\n", expect_success: false)
+    end
+
+    it "propagates memory exhaustion from the reporter" do
+      ["!", "?"].each do |input|
+        test_parser("parse_error_custom", input, "input:7:1: memory exhausted\nstatus 2\n", expect_success: false)
+      end
+    end
+  end
+
   describe "YY_UNLIKELY defined by the user" do
     it "is used by the debug branches of the skeleton" do
       test_parser("unlikely", "(1+2)*3", "=> 9 (YY_UNLIKELY is used)")

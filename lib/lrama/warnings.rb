@@ -5,6 +5,7 @@ require_relative 'warnings/conflicts'
 require_relative 'warnings/implicit_empty'
 require_relative 'warnings/mixed_references'
 require_relative 'warnings/name_conflicts'
+require_relative 'warnings/parse_error'
 require_relative 'warnings/redefined_rules'
 require_relative 'warnings/required'
 require_relative 'warnings/token_redeclarations'
@@ -20,6 +21,7 @@ module Lrama
       @implicit_empty = ImplicitEmpty.new(logger, warnings)
       @mixed_references = MixedReferences.new(logger, warnings)
       @name_conflicts = NameConflicts.new(logger, warnings)
+      @parse_error = ParseError.new(logger)
       @redefined_rules = RedefinedRules.new(logger, warnings)
       @required = Required.new(logger, warnings)
       @token_redeclarations = TokenRedeclarations.new(logger)
@@ -33,6 +35,7 @@ module Lrama
       @implicit_empty.warn(grammar)
       @mixed_references.warn(grammar)
       @name_conflicts.warn(grammar)
+      @parse_error.warn(grammar)
       @redefined_rules.warn(grammar)
       @required.warn(grammar)
       @useless_precedence.warn(grammar, states)

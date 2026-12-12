@@ -1,0 +1,10 @@
+# Generated from lib/lrama/error_reporting/syntax/error.rb with RBS::Inline
+
+module Lrama
+  module ErrorReporting
+    module Syntax
+      class Error < ArgumentError
+      end
+    end
+  end
+end

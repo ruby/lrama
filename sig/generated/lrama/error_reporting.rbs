@@ -1,0 +1,8 @@
+# Generated from lib/lrama/error_reporting.rb with RBS::Inline
+
+module Lrama
+  module ErrorReporting
+    # @rbs (String path, Grammar grammar, GrammarView view) -> Codegen::C
+    def self.compile: (String path, Grammar grammar, GrammarView view) -> Codegen::C
+  end
+end

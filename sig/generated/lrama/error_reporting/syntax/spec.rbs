@@ -1,0 +1,18 @@
+# Generated from lib/lrama/error_reporting/syntax/spec.rb with RBS::Inline
+
+module Lrama
+  module ErrorReporting
+    module Syntax
+      class Spec < Struct[String? | Array[Rule]]
+        attr_accessor prologue(): String?
+
+        attr_accessor rules(): Array[Rule]
+
+        attr_accessor epilogue(): String?
+
+        def self.new: (?String? prologue, ?Array[Rule] rules, ?String? epilogue) -> instance
+                    | (?prologue: String?, ?rules: Array[Rule], ?epilogue: String?) -> instance
+      end
+    end
+  end
+end
