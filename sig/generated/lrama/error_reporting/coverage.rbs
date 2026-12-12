@@ -2,15 +2,25 @@
 
 module Lrama
   module ErrorReporting
-    # A bit for a stack-top state means the pattern accepts whatever is below it.
     class Coverage
+      type gap_key = [ String?, Integer, Integer, bool ]
+
       # @rbs (GrammarView view) -> void
       def initialize: (GrammarView view) -> void
 
       # @rbs (Syntax::Spec spec, Machine machine, String path) -> void
       def warn_uncovered: (Syntax::Spec spec, Machine machine, String path) -> void
 
+      # @rbs (?Syntax::Spec? spec, ?Machine? machine, ?timeout: Numeric) -> Report
+      def analyze: (?Syntax::Spec? spec, ?Machine? machine, ?timeout: Numeric) -> Report
+
       private
+
+      # @rbs (Reachability search, Syntax::Rule? rule, Array[Array[Machine::Pattern]] patterns, Hash[gap_key, Gap] gaps) -> Array[Redundancy]
+      def analyze_rule: (Reachability search, Syntax::Rule? rule, Array[Array[Machine::Pattern]] patterns, Hash[gap_key, Gap] gaps) -> Array[Redundancy]
+
+      # @rbs (Reachability search, Reachability::Word prefix, gap_key key) -> Gap
+      def build_gap: (Reachability search, Reachability::Word prefix, gap_key key) -> Gap
 
       # @rbs (Dfa dfa) -> Integer
       def covered_tops: (Dfa dfa) -> Integer

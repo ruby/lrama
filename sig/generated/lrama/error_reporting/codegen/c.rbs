@@ -12,6 +12,9 @@ module Lrama
         def initialize: (Syntax::Spec spec, Machine machine, GrammarView view, bool locations, String path) -> void
 
         # @rbs () -> bool
+        def shifted_state_only?: () -> bool
+
+        # @rbs () -> bool
         def needs_values?: () -> bool
 
         # @rbs () -> bool
@@ -24,6 +27,9 @@ module Lrama
         def matches: (Array[Integer] stack, Integer lookahead) -> Array[String]
 
         private
+
+        # @rbs (Array[Machine::Pattern] patterns) -> Array[Machine::Pattern]
+        def variants: (Array[Machine::Pattern] patterns) -> Array[Machine::Pattern]
 
         # @rbs (Integer line, String message) -> bot
         def error: (Integer line, String message) -> bot

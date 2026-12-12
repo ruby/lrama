@@ -1,0 +1,20 @@
+# Generated from lib/lrama/error_reporting/coverage/redundancy.rb with RBS::Inline
+
+module Lrama
+  module ErrorReporting
+    class Coverage
+      class Redundancy < Struct[String | Integer | Array[Integer]]
+        attr_accessor rule(): String
+
+        attr_accessor clause(): Integer
+
+        attr_accessor line(): Integer
+
+        attr_accessor covered_by(): Array[Integer]
+
+        def self.new: (?String rule, ?Integer clause, ?Integer line, ?Array[Integer] covered_by) -> instance
+                    | (?rule: String, ?clause: Integer, ?line: Integer, ?covered_by: Array[Integer]) -> instance
+      end
+    end
+  end
+end

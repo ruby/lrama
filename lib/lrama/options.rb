@@ -15,6 +15,8 @@ module Lrama
     attr_accessor :outfile #: String
     attr_accessor :error_recovery #: bool
     attr_accessor :error_messages #: String?
+    attr_accessor :error_messages_report #: String?
+    attr_accessor :error_messages_strict #: bool
     attr_accessor :grammar_file #: String
     attr_accessor :trace_opts #: Hash[Symbol, bool]?
     attr_accessor :report_opts #: Hash[Symbol, bool]?
@@ -40,6 +42,7 @@ module Lrama
       @only_preprocess = nil
       @outfile = "y.tab.c"
       @error_recovery = false
+      @error_messages_strict = false
       @grammar_file = ''
       @trace_opts = nil
       @report_opts = nil

@@ -25,6 +25,10 @@ module Lrama
 
     attr_accessor error_messages: String?
 
+    attr_accessor error_messages_report: String?
+
+    attr_accessor error_messages_strict: bool
+
     attr_accessor grammar_file: String
 
     attr_accessor trace_opts: Hash[Symbol, bool]?

@@ -65,6 +65,9 @@ module Lrama
         end
       end
 
+      if (@options.error_messages_report || @options.error_messages_strict) && !@options.error_messages
+        abort "--error-messages-report and --error-messages-strict require --error-messages=FILE"
+      end
       validate_error_message_paths if @options.error_messages
       @options
     end
@@ -77,6 +80,10 @@ module Lrama
       outputs << @options.diagram_file if @options.diagram
       if (spec = @options.error_messages) && outputs.compact.any? { |path| same_file?(spec, path) }
         abort "--error-messages must be separate from output files: #{spec}"
+      end
+      if (report = @options.error_messages_report)
+        paths = outputs + [@options.grammar_file, @options.error_messages]
+        abort "--error-messages-report must use a separate file: #{report}" if paths.compact.any? { |path| same_file?(report, path) }
       end
     end
 
@@ -96,7 +103,9 @@ module Lrama
     def validate_preprocess_options
       return unless @options.only_preprocess
 
-      abort "--only-preprocess cannot be combined with --error-messages" if @options.error_messages
+      if @options.error_messages || @options.error_messages_report || @options.error_messages_strict
+        abort "--only-preprocess cannot be combined with --error-messages, --error-messages-report, or --error-messages-strict"
+      end
       if @explicit_output || @options.header || @options.report_file || @options.diagram || @options.graph_snapshot
         abort "--only-preprocess cannot be combined with -o, -H, -d, -v, --report, --report-file, --diagram, or --graph-snapshot"
       end
@@ -115,6 +124,7 @@ module Lrama
                  lrama diff [options] OLD NEW
                  lrama check-errors -s FILE [options] GRAMMAR
                  lrama interpret-error [options] GRAMMAR
+                 lrama list-errors [options] GRAMMAR
 
           Use ./FILE to read a grammar file with the same name as a subcommand.
         BANNER
@@ -159,6 +169,8 @@ module Lrama
         end
         o.on('-o', '--output=FILE', 'leave output to FILE') {|v| @explicit_output = true; @options.outfile = v }
         o.on('--error-messages=FILE', 'embed syntax error diagnostics from FILE') {|v| @options.error_messages = v }
+        o.on('--error-messages-report=FILE', 'write a Markdown coverage report') {|v| @options.error_messages_report = v }
+        o.on('--error-messages-strict', 'require complete coverage and no redundant clauses') { @options.error_messages_strict = true }
         o.on('--trace=TRACES', Array, 'also output trace logs at runtime') {|v| @trace = v }
         o.on_tail ''
         o.on_tail 'TRACES is a list of comma-separated words that can include:'

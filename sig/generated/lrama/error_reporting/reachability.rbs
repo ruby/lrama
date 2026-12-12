@@ -1,0 +1,62 @@
+# Generated from lib/lrama/error_reporting/reachability.rb with RBS::Inline
+
+module Lrama
+  module ErrorReporting
+    # Paths back to START represent reachable LR stacks. Goto nodes keep their
+    # pending lookahead because the next reduction or shift must use that same token.
+    # A link carries the shortest terminal sequence deriving its stack frame.
+    class Reachability
+      type node = [ Integer, Integer ]
+
+      type cursor = [ Integer, Integer, Integer ]
+
+      type outcome = Integer | cursor
+
+      type search_state = [ node, outcome, Array[Integer] ]
+
+      EMPTY_WORD: Word
+
+      FRESH: ::Integer
+
+      NO_ERROR: ::Integer
+
+      START: node
+
+      BEFORE_READ: cursor
+
+      attr_reader parser: Simulator
+
+      # @rbs (GrammarView view, Numeric timeout) -> void
+      def initialize: (GrammarView view, Numeric timeout) -> void
+
+      # @rbs () -> void
+      def check_time: () -> void
+
+      # Saturate the graph with the parser's resolved shifts and reductions.
+      # A reduction replaces exactly its RHS links while retaining their yield.
+      # @rbs () -> void
+      def build: () -> void
+
+      # @rbs (Array[Machine::Pattern] patterns) { (Integer, Integer, Array[Integer], Word) -> void } -> void
+      def errors: (Array[Machine::Pattern] patterns) { (Integer, Integer, Array[Integer], Word) -> void } -> void
+
+      private
+
+      # @rbs (node top, node base, Word word) -> bool
+      def link: (node top, node base, Word word) -> bool
+
+      # @rbs (node top, Integer count) -> Hash[node, Word]
+      def pop: (node top, Integer count) -> Hash[node, Word]
+
+      # Read original stack frames top first. The product tracks the rule patterns and
+      # reductions on the actual lookahead, which can expose a different error state.
+      # @rbs (node top, Integer token, Array[Machine::Pattern] patterns) { (Integer, Integer, Array[Integer], Word) -> void } -> void
+      def walk: (node top, Integer token, Array[Machine::Pattern] patterns) { (Integer, Integer, Array[Integer], Word) -> void } -> void
+
+      # Summarize the reduction-only parser on one original frame. An integer is a
+      # shift/error outcome; a cursor says how many more frames a reduction must pop.
+      # @rbs (Integer state, Integer token, cursor initial) -> outcome
+      def step: (Integer state, Integer token, cursor initial) -> outcome
+    end
+  end
+end

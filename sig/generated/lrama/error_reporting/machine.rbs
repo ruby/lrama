@@ -3,6 +3,8 @@
 module Lrama
   module ErrorReporting
     class Machine
+      attr_reader shifted_lengths: Array[Array[Integer]]?
+
       attr_reader patterns: Array[Array[Array[Pattern]]]
 
       # @rbs (GrammarView view, Syntax::Spec spec, String path) -> void
@@ -22,8 +24,25 @@ module Lrama
       # @rbs (Syntax::Pattern pattern, String path) -> Pattern
       def compile_pattern: (Syntax::Pattern pattern, String path) -> Pattern
 
+      # @rbs (Pattern compiled, Automaton graph, Syntax::Parser::expression expr) -> Pattern
+      def compile_variant: (Pattern compiled, Automaton graph, Syntax::Parser::expression expr) -> Pattern
+
       # @rbs (Pattern pattern, Array[Integer] stack, Integer lookahead) -> [Integer, Array[Array[Integer]]]?
       def run: (Pattern pattern, Array[Integer] stack, Integer lookahead) -> [ Integer, Array[Array[Integer]] ]?
+
+      # An ordered repetition chooses its preferred length within one path.
+      # Independent alternatives still compete on total length, including
+      # when one of them contains a longest operator and another does not.
+      # @rbs (Syntax::Parser::expression expr, ?bool ordered_sibling) -> Array[Syntax::Parser::expression]
+      def alternatives: (Syntax::Parser::expression expr, ?bool ordered_sibling) -> Array[Syntax::Parser::expression]
+
+      # @rbs (Syntax::Parser::expression expr) -> bool
+      def greedy?: (Syntax::Parser::expression expr) -> bool
+
+      # Equal-width alternatives leave the exact same suffix available, so
+      # they can share a matcher and retain their source-order tie break.
+      # @rbs (Syntax::Parser::expression expr) -> Integer?
+      def fixed_width: (Syntax::Parser::expression expr) -> Integer?
 
       # @rbs (Syntax::Parser::expression expr) -> Array[String]
       def bindings: (Syntax::Parser::expression expr) -> Array[String]

@@ -1,0 +1,44 @@
+--- a/common.mk
++++ b/common.mk
+@@ -1058,5 +1058,5 @@
+ PHONY:
+
+-parse.c: {$(VPATH)}parse.y {$(VPATH)}id.h
++parse.c: {$(VPATH)}parse.y {$(VPATH)}id.h {$(VPATH)}parse.errors
+ parse.h: {$(VPATH)}parse.c
+
+@@ -1063,6 +1063,6 @@
+ {$(srcdir)}.y.c:
+-	$(ECHO) generating $@
+-	$(Q)$(BASERUBY) $(tooldir)/id2token.rb $(SRC_FILE) | \
+-	$(LRAMA) $(YFLAGS) -o$@ -H$*.h - parse.y
++	$(ECHO) generating $@
++	$(Q)$(BASERUBY) $(tooldir)/id2token.rb $(SRC_FILE) | \
++	$(LRAMA) $(YFLAGS) --error-messages=$(srcdir)/parse.errors -o$@ -H$*.h - parse.y
+
+ $(PLATFORM_D):
+--- a/parse.y
++++ b/parse.y
+@@ -2634,5 +2634,5 @@
+ %expect 0
+ %define api.pure
+-%define parse.error verbose
++%define parse.error custom
+ %printer {
+     if ((NODE *)$$ == (NODE *)-1) {
+@@ -6782,4 +6782,15 @@
+                 ;
+ %%
++
++static int
++yyreport_syntax_error(const yypcontext_t *ctx, struct parser_params *p)
++{
++#ifdef YYSYNTAX_DIAGNOSTIC_ENABLED
++    int matched = yysyntax_diagnostic_ruby_syntax(ctx, p);
++    if (matched == YYENOMEM) return YYENOMEM;
++    if (matched) return 0;
++#endif
++    return yyreport_syntax_error_verbose(ctx, p);
++}
+ # undef p
+ # undef yylex

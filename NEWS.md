@@ -51,8 +51,11 @@ to compare the default `full` output with the original automaton.
 `lrama --error-messages=FILE grammar.y` embeds a matcher for patterns over the
 parser stack. A matching clause can report a diagnostic using captured values,
 locations and the unexpected token. Use `lrama interpret-error` to see which
-clauses match a token sequence. The [calculator example](sample/calc.errors)
-and [usage guide](doc/syntax_diagnostic.md) show how to write and test a specification.
+clauses match a token sequence. `lrama list-errors --sentences`
+produces inputs that reach missing diagnostics. Use `--error-messages-strict`
+to require complete coverage and detect redundant clauses during generation.
+The [calculator example](sample/calc.errors) and [usage guide](doc/syntax_diagnostic.md)
+show how to write and test a specification.
 
 ### Report syntax errors with `%define parse.error custom`
 

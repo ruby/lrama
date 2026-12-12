@@ -14,6 +14,9 @@ module Lrama
       # @rbs () -> String
       def parse_options: () -> String
 
+      # @rbs (Coverage::Report report, String grammar_file) -> void
+      def report_coverage: (Coverage::Report report, String grammar_file) -> void
+
       # @rbs (Context context, GrammarView view, Codegen::C? program) -> void
       def interpret: (Context context, GrammarView view, Codegen::C? program) -> void
 

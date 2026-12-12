@@ -11,12 +11,17 @@ module Lrama
 
       attr_reader rhs_lengths: Array[Integer]
 
+      attr_reader final: Integer
+
       # @rbs (Context context) -> void
       def initialize: (Context context) -> void
 
       # Tokens use internal symbol numbers. Like yyparse, stop at the first EOF.
-      # @rbs (Array[Integer] tokens) -> Result
-      def parse: (Array[Integer] tokens) -> Result
+      # @rbs (Array[Integer] tokens) ?{ () -> void } -> Result
+      def parse: (Array[Integer] tokens) ?{ () -> void } -> Result
+
+      # @rbs (Integer state) -> bool
+      def reads_lookahead?: (Integer state) -> bool
 
       # @rbs (Integer state, Integer token) -> Integer
       def action: (Integer state, Integer token) -> Integer
