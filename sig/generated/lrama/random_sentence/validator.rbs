@@ -1,0 +1,17 @@
+# Generated from lib/lrama/random_sentence/validator.rb with RBS::Inline
+
+module Lrama
+  module RandomSentence
+    # Parses generated sentences with the parser tables and counts the ones that
+    # conflict resolution removed from the language.
+    class Validator
+      attr_reader rejections: Hash[[ Integer, Grammar::Symbol? ], Integer]
+
+      # @rbs (Interpreter::Machine machine) -> void
+      def initialize: (Interpreter::Machine machine) -> void
+
+      # @rbs (Array[Grammar::Symbol] symbols) -> bool
+      def accept?: (Array[Grammar::Symbol] symbols) -> bool
+    end
+  end
+end

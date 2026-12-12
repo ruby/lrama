@@ -15,6 +15,11 @@ RSpec.describe "Interpreter sentences" do
     expect(tokens.map { |number| grammar.find_symbol_by_number!(number).name }).to eq(%w[NUM '<' NUM YYEOF])
   end
 
+  it "reads %empty as an empty sentence" do
+    expect(sentence.token_numbers("%empty")).to eq([])
+    expect(sentence.token_numbers("input: %empty")).to eq([])
+  end
+
   it "suggests a nearby spelling for an unknown token" do
     expect { sentence.token_numbers("NUN") }.to raise_error(ArgumentError, /unknown token.*NUN.*NUM/)
   end

@@ -1,0 +1,16 @@
+# Generated from lib/lrama/random_sentence/generator/derivation.rb with RBS::Inline
+
+module Lrama
+  module RandomSentence
+    class Generator
+      class Derivation < Struct[Array[Grammar::Symbol] | Array[Grammar::Rule]]
+        attr_accessor tokens(): Array[Grammar::Symbol]
+
+        attr_accessor rules(): Array[Grammar::Rule]
+
+        def self.new: (?Array[Grammar::Symbol] tokens, ?Array[Grammar::Rule] rules) -> instance
+                    | (?tokens: Array[Grammar::Symbol], ?rules: Array[Grammar::Rule]) -> instance
+      end
+    end
+  end
+end

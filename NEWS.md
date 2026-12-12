@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Generate random sentences with `lrama random-sentence`
+
+`lrama random-sentence grammar.y` prints token sequences derived from the
+grammar, one per line, in the spelling that `lrama interpret` reads. An empty
+sentence is written as `%empty`. Use `--length` for the target maximum number
+of tokens, `--count` for the number of sentences, and `--seed` to reproduce
+the output. The sentences are not uniformly distributed.
+Each sentence is checked with the parser tables. Sentences that the grammar
+derives but the parser rejects because of precedence, associativity, or
+`%nonassoc` are generated again, and the rejecting states and lookaheads are
+summarized on standard error. Use `--keep-rejected` to print them or
+`--no-validate` to skip the check. `--concrete` spells tokens with string
+aliases, character literals, and a JSON `--token-map`.
+To generate a parser from a grammar named `random-sentence`, use
+`lrama ./random-sentence`.
+
 ### Interpret token sequences with `lrama interpret`
 
 `lrama interpret grammar.y [sentences.txt]` reads one space-separated token

@@ -1,0 +1,45 @@
+# Generated from lib/lrama/random_sentence/command.rb with RBS::Inline
+
+module Lrama
+  module RandomSentence
+    class Command
+      # @rbs (Array[String] argv) -> void
+      def initialize: (Array[String] argv) -> void
+
+      # @rbs () -> Integer
+      def run: () -> Integer
+
+      private
+
+      # @rbs (Generator generator, Grammar::Symbol start, Validator? validator) { (Array[Grammar::Symbol], bool) -> void } -> [Integer, Integer]
+      def generate: (Generator generator, Grammar::Symbol start, Validator? validator) { (Array[Grammar::Symbol], bool) -> void } -> [ Integer, Integer ]
+
+      # @rbs () -> String
+      def parse_options: () -> String
+
+      # @rbs (Integer value) -> Integer
+      def non_negative: (Integer value) -> Integer
+
+      # @rbs (String path) -> Grammar
+      def load_grammar: (String path) -> Grammar
+
+      # @rbs (Grammar grammar) -> Grammar::Symbol
+      def grammar_start: (Grammar grammar) -> Grammar::Symbol
+
+      # @rbs (Grammar grammar) -> Grammar::Symbol
+      def start_symbol: (Grammar grammar) -> Grammar::Symbol
+
+      # @rbs (Grammar grammar, Grammar::Symbol start) -> Validator?
+      def build_validator: (Grammar grammar, Grammar::Symbol start) -> Validator?
+
+      # @rbs (Array[Grammar::Symbol] terminals, Random random) -> Concretizer
+      def build_concretizer: (Array[Grammar::Symbol] terminals, Random random) -> Concretizer
+
+      # @rbs (Array[Grammar::Symbol] symbols, String label, Concretizer? concretizer, bool accepted) -> void
+      def print_sentence: (Array[Grammar::Symbol] symbols, String label, Concretizer? concretizer, bool accepted) -> void
+
+      # @rbs (Integer seed, Integer generated, Validator? validator) -> void
+      def report: (Integer seed, Integer generated, Validator? validator) -> void
+    end
+  end
+end
