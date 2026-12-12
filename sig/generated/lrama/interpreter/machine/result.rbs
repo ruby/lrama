@@ -1,0 +1,22 @@
+# Generated from lib/lrama/interpreter/machine/result.rb with RBS::Inline
+
+module Lrama
+  class Interpreter
+    class Machine
+      class Result < Struct[:accept | :reject | :incomplete | Integer? | Grammar::Symbol? | Array[Integer] | Array[Grammar::Symbol]]
+        attr_accessor outcome(): :accept | :reject | :incomplete
+
+        attr_accessor position(): Integer?
+
+        attr_accessor lookahead(): Grammar::Symbol?
+
+        attr_accessor stack(): Array[Integer]
+
+        attr_accessor expected(): Array[Grammar::Symbol]
+
+        def self.new: (?:accept | :reject | :incomplete outcome, ?Integer? position, ?Grammar::Symbol? lookahead, ?Array[Integer] stack, ?Array[Grammar::Symbol] expected) -> instance
+                    | (?outcome: :accept | :reject | :incomplete, ?position: Integer?, ?lookahead: Grammar::Symbol?, ?stack: Array[Integer], ?expected: Array[Grammar::Symbol]) -> instance
+      end
+    end
+  end
+end

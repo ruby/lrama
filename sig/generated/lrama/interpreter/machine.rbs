@@ -1,0 +1,49 @@
+# Generated from lib/lrama/interpreter/machine.rb with RBS::Inline
+
+module Lrama
+  class Interpreter
+    class Machine
+      # @rbs (Context context, Grammar grammar) -> void
+      def initialize: (Context context, Grammar grammar) -> void
+
+      # @rbs (Array[Integer] tokens, ?eof: bool) ?{ (Event::t) -> void } -> Result
+      def run: (Array[Integer] tokens, ?eof: bool) ?{ (Event::t) -> void } -> Result
+
+      # @rbs (Integer state) -> Array[Grammar::Symbol]
+      def expected_tokens: (Integer state) -> Array[Grammar::Symbol]
+
+      private
+
+      # Commit the EOF probe's stack and trace only if the prefix is a complete sentence.
+      # @rbs (Array[Integer] tokens, Result prefix) ?{ (Event::t) -> void } -> Result
+      def probe_eof: (Array[Integer] tokens, Result prefix) ?{ (Event::t) -> void } -> Result
+
+      # @rbs (Array[Integer] tokens, ?end_token: Integer?, ?stack: Array[Integer], ?position: Integer) ?{ (Event::t) -> void } -> Result
+      def parse: (Array[Integer] tokens, ?end_token: Integer?, ?stack: Array[Integer], ?position: Integer) ?{ (Event::t) -> void } -> Result
+
+      # @rbs (Array[Integer] stack, Integer position, Integer? lookahead) ?{ (Event::t) -> void } -> Result
+      def reject: (Array[Integer] stack, Integer position, Integer? lookahead) ?{ (Event::t) -> void } -> Result
+
+      # @rbs (Array[Integer] stack, Integer transition, Integer position, Integer? lookahead) ?{ (Event::t) -> void } -> void
+      def shift: (Array[Integer] stack, Integer transition, Integer position, Integer? lookahead) ?{ (Event::t) -> void } -> void
+
+      # @rbs (Array[Integer] stack, Array[Integer] visits, Integer rule) ?{ (Event::t) -> void } -> void
+      def reduce: (Array[Integer] stack, Array[Integer] visits, Integer rule) ?{ (Event::t) -> void } -> void
+
+      # @rbs (Array[Integer] visits, Integer position) -> void
+      def check_progress!: (Array[Integer] visits, Integer position) -> void
+
+      # @rbs (Integer state) -> bool
+      def reads_lookahead?: (Integer state) -> bool
+
+      # @rbs (Integer state, Integer? token) -> Integer
+      def action: (Integer state, Integer? token) -> Integer
+
+      # @rbs (Integer state, Integer lhs) -> Integer
+      def goto: (Integer state, Integer lhs) -> Integer
+
+      # @rbs (Integer index, Integer key) -> Integer?
+      def table_entry: (Integer index, Integer key) -> Integer?
+    end
+  end
+end

@@ -120,6 +120,59 @@ With `--exit-code`, the command returns 0 for identical automata, 1 for changes
 and 2 for an error. Run `lrama diff --help` for matching and output options.
 To generate a parser from a grammar named `diff`, use `lrama ./diff`.
 
+### Interpret token sequences
+
+`lrama interpret GRAMMAR [SENTENCE_FILE]` checks token sequences against the
+grammar's parser tables. It reads standard input when `SENTENCE_FILE` is omitted.
+
+```sh
+printf "NUM '+' NUM '*' NUM LF\nNUM '+' '+' LF\n" |
+  lrama interpret --show-cst sample/calc.y
+```
+
+Write one sentence per line, with tokens separated by whitespace. Use terminal
+names, character literals such as `'+'`, or quoted aliases such as
+`"end of file"`. Start a line with `list:` to name the grammar's start symbol.
+Blank lines and lines starting with `#` are ignored. The interpreter supplies
+`YYEOF` at the end of each sentence. An explicit `YYEOF` must be the last token.
+
+`ACCEPT` means the parser reached its final state. `REJECT` shows the unexpected
+token, its position, the state stack, and the tokens expected in that state.
+The interpreter executes no semantic actions and stops at the first error.
+
+Use `--show-cst` to show the concrete syntax tree and `--show-midrule` to keep
+midrule action nodes in it. `--format=json` writes one JSON object per sentence
+and `--trace` writes shifts and reductions to standard error. Use
+`-Dlr.type=ielr` to interpret the IELR tables. The interpreter keeps unit
+reductions in the tree and trace even when `lr.eliminate-unit-rules` is enabled
+for the generated C parser.
+
+With `--no-eof`, a sentence that runs out of tokens before it can be
+accepted reports `INCOMPLETE`. A sentence that would be accepted at EOF
+still reports `ACCEPT`. An explicit `YYEOF` is treated as end of input.
+
+Use `--assert` to check a file of expected outcomes. Prefix each sentence
+with `+` for acceptance, `-` for rejection, or `~` for incomplete input
+with `--no-eof`. Separate the marker from the tokens with whitespace.
+
+```sh
+lrama interpret --assert sample/calc.y sample/calc.sentences
+```
+
+The command returns 0 for a completed run, 1 for assertion mismatches, and 2
+for invalid input. In JSON mode, assertion diagnostics and the summary go to
+standard error.
+To generate a parser from a grammar named `interpret`, use `lrama ./interpret`.
+
+From Ruby, use the same interpreter for multiple sentences.
+
+```ruby
+interpreter = Lrama::Interpreter.load("sample/calc.y", define: { "lr.type" => "ielr" })
+result = interpreter.parse(%w[NUM '+' NUM LF])
+result.outcome # => :accept
+result.cst
+```
+
 ## Documentation
 
 https://ruby.github.io/lrama/ provides a comprehensive guide to Lrama's features and usage.

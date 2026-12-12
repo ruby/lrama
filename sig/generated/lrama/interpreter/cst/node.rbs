@@ -1,0 +1,18 @@
+# Generated from lib/lrama/interpreter/cst/node.rb with RBS::Inline
+
+module Lrama
+  class Interpreter
+    class CST
+      class Node < Struct[Grammar::Symbol | Grammar::Rule | Array[element]]
+        attr_accessor symbol(): Grammar::Symbol
+
+        attr_accessor rule(): Grammar::Rule
+
+        attr_accessor children(): Array[element]
+
+        def self.new: (?Grammar::Symbol symbol, ?Grammar::Rule rule, ?Array[element] children) -> instance
+                    | (?symbol: Grammar::Symbol, ?rule: Grammar::Rule, ?children: Array[element]) -> instance
+      end
+    end
+  end
+end

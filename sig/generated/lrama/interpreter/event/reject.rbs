@@ -1,0 +1,18 @@
+# Generated from lib/lrama/interpreter/event/reject.rb with RBS::Inline
+
+module Lrama
+  class Interpreter
+    module Event
+      class Reject < Struct[Integer | Grammar::Symbol? | Array[Integer]]
+        attr_accessor position(): Integer
+
+        attr_accessor lookahead(): Grammar::Symbol?
+
+        attr_accessor stack(): Array[Integer]
+
+        def self.new: (?Integer position, ?Grammar::Symbol? lookahead, ?Array[Integer] stack) -> instance
+                    | (?position: Integer, ?lookahead: Grammar::Symbol?, ?stack: Array[Integer]) -> instance
+      end
+    end
+  end
+end

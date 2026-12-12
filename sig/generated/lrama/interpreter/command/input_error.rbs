@@ -1,0 +1,10 @@
+# Generated from lib/lrama/interpreter/command/input_error.rb with RBS::Inline
+
+module Lrama
+  class Interpreter
+    class Command
+      class InputError < StandardError
+      end
+    end
+  end
+end

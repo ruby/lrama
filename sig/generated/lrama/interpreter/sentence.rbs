@@ -1,0 +1,24 @@
+# Generated from lib/lrama/interpreter/sentence.rb with RBS::Inline
+
+module Lrama
+  class Interpreter
+    class Sentence
+      # @rbs (Grammar grammar) -> void
+      def initialize: (Grammar grammar) -> void
+
+      # @rbs (Array[String] | String input) -> Array[Integer]
+      def token_numbers: (Array[String] | String input) -> Array[Integer]
+
+      private
+
+      # @rbs (String input) -> Array[String]
+      def scan: (String input) -> Array[String]
+
+      # @rbs (String name) -> String
+      def unknown_token: (String name) -> String
+
+      # @rbs (String name, String spelling) -> Integer
+      def edit_distance: (String name, String spelling) -> Integer
+    end
+  end
+end

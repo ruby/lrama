@@ -13,8 +13,9 @@ module Lrama
     # TODO: It might be better to pass `states` to Output directly?
     attr_reader :states, :yylast, :yypact_ninf, :yytable_ninf, :yydefact, :yydefgoto
 
-    def initialize(states)
+    def initialize(states, preserve_unit_rules: false)
       @states = states
+      @eliminate_unit_rules = states.eliminate_unit_rules? && !preserve_unit_rules
       @yydefact = nil
       @yydefgoto = nil
       @eliminable_unit_rules = {}
@@ -229,7 +230,7 @@ module Lrama
     #
     # @rbs (State state) -> Grammar::Rule?
     def eliminable_unit_rule(state)
-      return nil unless @states.eliminate_unit_rules?
+      return nil unless @eliminate_unit_rules
       return @eliminable_unit_rules[state.id] if @eliminable_unit_rules.key?(state.id)
 
       rule = state.default_reduction_rule
