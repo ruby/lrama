@@ -1,0 +1,10 @@
+# Generated from lib/lrama/interpreter/machine/table_error.rb with RBS::Inline
+
+module Lrama
+  class Interpreter
+    class Machine
+      class TableError < StandardError
+      end
+    end
+  end
+end

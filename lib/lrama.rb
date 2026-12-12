@@ -24,4 +24,5 @@ require_relative "lrama/warnings"
 
 module Lrama
   autoload :Automaton, File.expand_path("lrama/automaton", File.dirname(__FILE__))
+  autoload :Interpreter, File.expand_path("lrama/interpreter", File.dirname(__FILE__))
 end

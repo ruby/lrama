@@ -1,0 +1,30 @@
+# Generated from lib/lrama/interpreter/formatter.rb with RBS::Inline
+
+module Lrama
+  class Interpreter
+    class Formatter
+      # @rbs (format: String, show_cst: bool) -> void
+      def initialize: (format: String, show_cst: bool) -> void
+
+      # @rbs (Result result, Integer line) -> String
+      def render: (Result result, Integer line) -> String
+
+      # @rbs (Event::t event) -> String?
+      def trace: (Event::t event) -> String?
+
+      private
+
+      # @rbs (Result result, Integer line, CST::Node? tree) -> String
+      def render_json: (Result result, Integer line, CST::Node? tree) -> String
+
+      # @rbs (Result result) -> String
+      def render_rejection: (Result result) -> String
+
+      # @rbs (CST::Node tree) -> String
+      def text_tree: (CST::Node tree) -> String
+
+      # @rbs (CST::Node tree) -> Hash[Symbol, untyped]
+      def json_tree: (CST::Node tree) -> Hash[Symbol, untyped]
+    end
+  end
+end

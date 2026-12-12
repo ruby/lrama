@@ -1,0 +1,14 @@
+# Generated from lib/lrama/interpreter.rb with RBS::Inline
+
+module Lrama
+  class Interpreter
+    # @rbs (String path, ?define: Hash[String, String?]) -> Interpreter
+    def self.load: (String path, ?define: Hash[String, String?]) -> Interpreter
+
+    # @rbs (Grammar grammar, States states, ?Context? context) -> void
+    def initialize: (Grammar grammar, States states, ?Context? context) -> void
+
+    # @rbs (Array[String] | String tokens, ?eof: bool, ?build_cst: bool, ?show_midrule: bool) ?{ (Event::t) -> void } -> Result
+    def parse: (Array[String] | String tokens, ?eof: bool, ?build_cst: bool, ?show_midrule: bool) ?{ (Event::t) -> void } -> Result
+  end
+end

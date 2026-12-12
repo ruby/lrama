@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Interpret token sequences with `lrama interpret`
+
+`lrama interpret grammar.y [sentences.txt]` reads one space-separated token
+sequence per line from a file or standard input. Write terminal names,
+character literals, or quoted aliases. `ACCEPT` means the parser reached its
+final state. `REJECT` reports the unexpected token, its position, and the
+state stack. Use `--show-cst` to inspect the concrete syntax tree or
+`--trace` to see shifts and reductions.
+`--no-eof` reports `INCOMPLETE` when the input ends before the parser can
+accept it. Use `--assert` to check expected results marked with `+`, `-`,
+or `~` for acceptance, rejection, or incomplete input.
+To generate a parser from a grammar named `interpret`, use `lrama ./interpret`.
+
 ### Use raw token numbers with `%define api.token.raw`
 
 The generated parser uses the same numbers for lexer tokens and parser symbols

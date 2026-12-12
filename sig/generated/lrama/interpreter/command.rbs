@@ -1,0 +1,38 @@
+# Generated from lib/lrama/interpreter/command.rb with RBS::Inline
+
+module Lrama
+  class Interpreter
+    class Command
+      EXPECTATIONS: Hash[String, Symbol]
+
+      # @rbs (Array[String] argv) -> void
+      def initialize: (Array[String] argv) -> void
+
+      # @rbs () -> Integer
+      def run: () -> Integer
+
+      private
+
+      # @rbs () -> [String, String?]
+      def parse_options: () -> [ String, String? ]
+
+      # @rbs (String path) -> Interpreter
+      def load_grammar: (String path) -> Interpreter
+
+      # @rbs (IO input, Interpreter interpreter, Formatter formatter) -> Integer
+      def interpret: (IO input, Interpreter interpreter, Formatter formatter) -> Integer
+
+      # @rbs (Formatter formatter, Result result, Integer line) -> void
+      def print_result: (Formatter formatter, Result result, Integer line) -> void
+
+      # @rbs (IO input) { (Integer, String, Symbol?) -> void } -> void
+      def each_sentence: (IO input) { (Integer, String, Symbol?) -> void } -> void
+
+      # @rbs (Formatter formatter) -> ^(Event::t) -> void
+      def trace_handler: (Formatter formatter) -> ^(Event::t) -> void
+
+      # @rbs (String sentence) -> [Symbol, String]
+      def expectation: (String sentence) -> [ Symbol, String ]
+    end
+  end
+end

@@ -1,0 +1,9 @@
+# Generated from lib/lrama/interpreter/event.rb with RBS::Inline
+
+module Lrama
+  class Interpreter
+    module Event
+      type t = Shift | Reduce | Accept | Reject
+    end
+  end
+end

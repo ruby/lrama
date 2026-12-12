@@ -1,0 +1,16 @@
+# Generated from lib/lrama/interpreter/cst/leaf.rb with RBS::Inline
+
+module Lrama
+  class Interpreter
+    class CST
+      class Leaf < Struct[Grammar::Symbol | Integer]
+        attr_accessor symbol(): Grammar::Symbol
+
+        attr_accessor position(): Integer
+
+        def self.new: (?Grammar::Symbol symbol, ?Integer position) -> instance
+                    | (?symbol: Grammar::Symbol, ?position: Integer) -> instance
+      end
+    end
+  end
+end

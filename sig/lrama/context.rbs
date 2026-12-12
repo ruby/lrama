@@ -1,0 +1,19 @@
+module Lrama
+  class Context
+    def initialize: (States states, ?preserve_unit_rules: bool) -> void
+    def yyfinal: () -> Integer
+    def yylast: () -> Integer
+    def yynstates: () -> Integer
+    def yyntokens: () -> Integer
+    def yypact: () -> Array[Integer]
+    def yypact_ninf: () -> Integer
+    def yypgoto: () -> Array[Integer]
+    def yydefact: () -> Array[Integer]
+    def yydefgoto: () -> Array[Integer]
+    def yycheck: () -> Array[Integer]
+    def yyr1: () -> Array[Integer]
+    def yyr2: () -> Array[Integer]
+    def yytable: () -> Array[Integer]
+    def yytable_ninf: () -> Integer
+  end
+end

@@ -1,0 +1,4 @@
+# Calculator regression sentences.
++ NUM '+' NUM LF
++ NUM '*' NUM '+' NUM LF
+- NUM '+' '+' LF

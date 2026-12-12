@@ -1,0 +1,20 @@
+# Generated from lib/lrama/interpreter/event/reduce.rb with RBS::Inline
+
+module Lrama
+  class Interpreter
+    module Event
+      class Reduce < Struct[Grammar::Rule | Array[Integer] | Integer]
+        attr_accessor rule(): Grammar::Rule
+
+        attr_accessor popped_states(): Array[Integer]
+
+        attr_accessor goto_state(): Integer
+
+        attr_accessor from_state(): Integer
+
+        def self.new: (?Grammar::Rule rule, ?Array[Integer] popped_states, ?Integer goto_state, ?Integer from_state) -> instance
+                    | (?rule: Grammar::Rule, ?popped_states: Array[Integer], ?goto_state: Integer, ?from_state: Integer) -> instance
+      end
+    end
+  end
+end

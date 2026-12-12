@@ -1,0 +1,10 @@
+# Generated from lib/lrama/interpreter/event/accept.rb with RBS::Inline
+
+module Lrama
+  class Interpreter
+    module Event
+      class Accept
+      end
+    end
+  end
+end
