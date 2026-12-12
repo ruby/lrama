@@ -7,6 +7,8 @@ require "lrama"
 case ARGV.first
 when "diff"
   Lrama::Automaton::Diff::Command.new(ARGV.drop(1)).run
+when "check-errors", "interpret-error"
+  Lrama::ErrorReporting::Command.new(ARGV.first, ARGV.drop(1)).run
 when "interpret"
   exit Lrama::Interpreter::Command.new(ARGV.drop(1)).run
 when "random-sentence"

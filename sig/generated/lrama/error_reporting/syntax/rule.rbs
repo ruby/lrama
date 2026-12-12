@@ -1,0 +1,22 @@
+# Generated from lib/lrama/error_reporting/syntax/rule.rb with RBS::Inline
+
+module Lrama
+  module ErrorReporting
+    module Syntax
+      class Rule < Struct[String | String? | Array[Clause] | Integer]
+        attr_accessor name(): String
+
+        attr_accessor params(): String?
+
+        attr_accessor start(): String?
+
+        attr_accessor clauses(): Array[Clause]
+
+        attr_accessor line(): Integer
+
+        def self.new: (?String name, ?String? params, ?String? start, ?Array[Clause] clauses, ?Integer line) -> instance
+                    | (?name: String, ?params: String?, ?start: String?, ?clauses: Array[Clause], ?line: Integer) -> instance
+      end
+    end
+  end
+end

@@ -1,0 +1,41 @@
+# Generated from lib/lrama/error_reporting/simulator.rb with RBS::Inline
+
+module Lrama
+  module ErrorReporting
+    class Simulator
+      type frame = [ Integer, frame? ]
+
+      EMPTY: ::Integer
+
+      attr_reader lhs_by_rule: Array[Integer]
+
+      attr_reader rhs_lengths: Array[Integer]
+
+      # @rbs (Context context) -> void
+      def initialize: (Context context) -> void
+
+      # Tokens use internal symbol numbers. Like yyparse, stop at the first EOF.
+      # @rbs (Array[Integer] tokens) -> Result
+      def parse: (Array[Integer] tokens) -> Result
+
+      # @rbs (Integer state, Integer token) -> Integer
+      def action: (Integer state, Integer token) -> Integer
+
+      # @rbs (Integer state, Integer lhs) -> Integer
+      def goto: (Integer state, Integer lhs) -> Integer
+
+      private
+
+      # @rbs (Integer index, Integer key) -> bool
+      def table_entry?: (Integer index, Integer key) -> bool
+
+      # With fixed input, revisiting a state above the same stack prefix repeats the same transition.
+      # @rbs (Array[Integer] visits, Integer length, Integer position) -> void
+      def check_progress!: (Array[Integer] visits, Integer length, Integer position) -> void
+
+      # Shared tails preserve the last shift without copying the stack on each token.
+      # @rbs (frame? frame) -> Array[Integer]
+      def states: (frame? frame) -> Array[Integer]
+    end
+  end
+end

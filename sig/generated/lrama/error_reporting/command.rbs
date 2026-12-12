@@ -1,0 +1,24 @@
+# Generated from lib/lrama/error_reporting/command.rb with RBS::Inline
+
+module Lrama
+  module ErrorReporting
+    class Command
+      # @rbs (String command, Array[String] argv) -> void
+      def initialize: (String command, Array[String] argv) -> void
+
+      # @rbs () -> void
+      def run: () -> void
+
+      private
+
+      # @rbs () -> String
+      def parse_options: () -> String
+
+      # @rbs (Context context, GrammarView view, Codegen::C? program) -> void
+      def interpret: (Context context, GrammarView view, Codegen::C? program) -> void
+
+      # @rbs (String line, GrammarView view) -> Array[Integer]
+      def token_numbers: (String line, GrammarView view) -> Array[Integer]
+    end
+  end
+end

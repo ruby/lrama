@@ -51,7 +51,7 @@ RSpec.describe Lrama::OptionParser do
     end
 
     [%w[-o y.tab.c], %w[-H], %w[-d], %w[--report=none], %w[--report-file=grammar.output],
-     %w[--diagram], %w[--graph-snapshot], %w[-v]].each do |args|
+     %w[--diagram], %w[--graph-snapshot], %w[--error-messages=file.errors], %w[-v]].each do |args|
       it "rejects #{args.join(' ')} in preprocess mode" do
         argv = args + ["--only-preprocess=bare", "-", "input.y"]
         expect do
@@ -81,8 +81,10 @@ RSpec.describe Lrama::OptionParser do
 
           Usage: lrama [options] FILE
                  lrama diff [options] OLD NEW
+                 lrama check-errors -s FILE [options] GRAMMAR
+                 lrama interpret-error [options] GRAMMAR
 
-          Use ./diff to read a grammar file named diff.
+          Use ./FILE to read a grammar file with the same name as a subcommand.
 
           STDIN mode:
           lrama [options] - FILE               read grammar from STDIN
@@ -102,6 +104,7 @@ RSpec.describe Lrama::OptionParser do
                   --report-file=FILE           also produce details on the automaton output to a file named FILE
                   --graph-snapshot[=FILE]      also write the automaton as a JSON snapshot
               -o, --output=FILE                leave output to FILE
+                  --error-messages=FILE        embed syntax error diagnostics from FILE
                   --trace=TRACES               also output trace logs at runtime
                   --diagram=[FILE]             generate a diagram of the rules
                   --profile=PROFILES           profiles parser generation parts

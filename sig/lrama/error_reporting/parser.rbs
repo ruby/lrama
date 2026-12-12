@@ -1,0 +1,15 @@
+module Lrama
+  module ErrorReporting
+    module Syntax
+      class Parser
+        type expression = [:empty] | [:any] | [:symbol, String]
+                        | [:seq | :alt, expression, expression]
+                        | [:star | :optional | :longest_star | :reduce | :longest_reduce, expression]
+                        | [:capture, String, expression]
+                        | [:filter, String?, Array[String]]
+
+        def self.parse: (String source, String path) -> Syntax::Spec
+      end
+    end
+  end
+end

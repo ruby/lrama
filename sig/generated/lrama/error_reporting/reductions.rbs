@@ -1,0 +1,18 @@
+# Generated from lib/lrama/error_reporting/reductions.rb with RBS::Inline
+
+module Lrama
+  module ErrorReporting
+    class Reductions
+      # @rbs (GrammarView view, Automaton graph, Syntax::Parser::expression expr, Integer tail) -> void
+      def initialize: (GrammarView view, Automaton graph, Syntax::Parser::expression expr, Integer tail) -> void
+
+      # @rbs () -> Integer
+      def build: () -> Integer
+
+      private
+
+      # @rbs (Integer? lhs, Integer la) -> Integer
+      def dispatch: (Integer? lhs, Integer la) -> Integer
+    end
+  end
+end

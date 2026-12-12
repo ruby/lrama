@@ -40,7 +40,7 @@ module Lrama
       end
       states = @pipeline.compute_states(grammar)
       write_graph_snapshot(grammar, states) if @options.graph_snapshot_file
-      context = Lrama::Context.new(states)
+      context = Lrama::Context.new(states, preserve_unit_rules: !@options.error_messages.nil?)
       render_reports(states) if @options.report_file
       @tracer.trace(grammar)
       render_diagram(grammar)
@@ -91,6 +91,10 @@ module Lrama
 
     def render_output(context, grammar)
       out = StringIO.new
+      if @options.error_messages
+        view = ErrorReporting::GrammarView.new(grammar, context.states, context)
+        error_reporting = ErrorReporting.compile(@options.error_messages, grammar, view)
+      end
       Lrama::Output.new(
         out: out,
         output_file_path: @options.outfile,
@@ -100,8 +104,11 @@ module Lrama
         context: context,
         grammar: grammar,
         error_recovery: @options.error_recovery,
+        error_reporting: error_reporting,
       ).render
       File.write(@options.outfile, out.string)
+    rescue ErrorReporting::Error => e
+      abort format_error_message(e.message)
     end
   end
 end

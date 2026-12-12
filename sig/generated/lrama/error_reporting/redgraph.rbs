@@ -1,0 +1,36 @@
+# Generated from lib/lrama/error_reporting/redgraph.rb with RBS::Inline
+
+module Lrama
+  module ErrorReporting
+    # A cell starts at a real frame, optionally after a goto. The top of
+    # the simulated stack is known until a reduction pops this real frame.
+    class Redgraph
+      attr_reader nodes: Hash[Integer?, Hash[Integer, Cell]]
+
+      attr_reader targets: Array[Array[Integer]]
+
+      # @rbs (GrammarView view) -> void
+      def initialize: (GrammarView view) -> void
+
+      # Discard paths that cannot reach any target of this particular pattern.
+      # @rbs (Array[bool] targets) -> Hash[Integer?, Integer]
+      def viable: (Array[bool] targets) -> Hash[Integer?, Integer]
+
+      # A possible lookahead can be dropped when another lookahead permits
+      # every reduction path and every intermediate target it permits.
+      # @rbs (Integer? lhs, Integer mask) -> Integer
+      def canonical: (Integer? lhs, Integer mask) -> Integer
+
+      private
+
+      # @rbs () -> Hash[Integer?, Array[Integer]]
+      def covering_lookaheads: () -> Hash[Integer?, Array[Integer]]
+
+      # @rbs (Integer mask) { (Integer) -> void } -> void
+      def each_bit: (Integer mask) { (Integer) -> void } -> void
+
+      # @rbs (Array[Integer] stack) -> Cell
+      def close: (Array[Integer] stack) -> Cell
+    end
+  end
+end
