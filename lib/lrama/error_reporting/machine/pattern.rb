@@ -11,6 +11,7 @@ module Lrama
         :captures,            #: Hash[String, Integer]
         :capture_symbols,     #: Hash[String, Array[Integer]?]
         :guaranteed_captures, #: Array[String]
+        :variants,            #: Array[Pattern]?
         :dfa                  #: Dfa
       )
     end

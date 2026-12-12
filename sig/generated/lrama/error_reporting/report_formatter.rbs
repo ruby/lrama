@@ -1,0 +1,24 @@
+# Generated from lib/lrama/error_reporting/report_formatter.rb with RBS::Inline
+
+module Lrama
+  module ErrorReporting
+    class ReportFormatter
+      # @rbs (Coverage::Report report) -> void
+      def initialize: (Coverage::Report report) -> void
+
+      # @rbs () -> Array[String]
+      def diagnostics: () -> Array[String]
+
+      # @rbs (sentences: bool) -> String
+      def json: (sentences: bool) -> String
+
+      # @rbs (sentences: bool) -> String
+      def markdown: (sentences: bool) -> String
+
+      private
+
+      # @rbs (String text) -> String
+      def code: (String text) -> String
+    end
+  end
+end

@@ -12,6 +12,7 @@ module Lrama
       EMPTY = -2
 
       attr_reader :lhs_by_rule, :rhs_lengths #: Array[Integer]
+      attr_reader :final #: Integer
 
       # @rbs (Context context) -> void
       def initialize(context)
@@ -26,7 +27,7 @@ module Lrama
       end
 
       # Tokens use internal symbol numbers. Like yyparse, stop at the first EOF.
-      # @rbs (Array[Integer] tokens) -> Result
+      # @rbs (Array[Integer] tokens) ?{ () -> void } -> Result
       def parse(tokens)
         position = 0
         lookahead = EMPTY
@@ -34,8 +35,9 @@ module Lrama
         mark = stack
         visits = [] #: Array[Integer]
         loop do
+          yield if block_given?
           state = stack[0]
-          if lookahead == EMPTY && @pact.fetch(state) != @context.yypact_ninf
+          if lookahead == EMPTY && reads_lookahead?(state)
             lookahead = tokens.fetch(position, 0)
             if lookahead == @error_token
               raise ArgumentError, "token #{position + 1}: YYerror signals a scanner error; interpret does not simulate error recovery"
@@ -63,6 +65,11 @@ module Lrama
             return Result.new(false, states(mark), lookahead, position)
           end
         end
+      end
+
+      # @rbs (Integer state) -> bool
+      def reads_lookahead?(state)
+        @pact.fetch(state) != @context.yypact_ninf
       end
 
       # @rbs (Integer state, Integer token) -> Integer

@@ -1,0 +1,24 @@
+name: Compare syntax diagnostic matchers
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install reference parser tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install --no-install-recommends -qy opam
+          opam init --bare --disable-sandboxing --no-setup -y
+          opam switch create reference ocaml-base-compiler.5.3.0 -y
+          opam install --switch=reference lrgrep.0.9 menhir.20260209 -y
+      - name: Compare clause numbers and coverage witnesses
+        run: |
+          opam source --switch=reference lrgrep.0.9 --dir="$RUNNER_TEMP/reference-examples"
+          opam exec --switch=reference -- ruby doc/development/syntax_diagnostic_reference.rb "$RUNNER_TEMP/reference-examples"

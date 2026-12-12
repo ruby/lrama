@@ -3,7 +3,7 @@
 module Lrama
   module ErrorReporting
     class Machine
-      class Pattern < Struct[Integer | Array[Integer]? | Hash[String, Integer] | Hash[String, Array[Integer]?] | Array[String] | Dfa]
+      class Pattern < Struct[Integer | Array[Integer]? | Hash[String, Integer] | Hash[String, Array[Integer]?] | Array[String] | Array[Pattern]? | Dfa]
         attr_accessor id(): Integer
 
         attr_accessor line(): Integer
@@ -16,10 +16,12 @@ module Lrama
 
         attr_accessor guaranteed_captures(): Array[String]
 
+        attr_accessor variants(): Array[Pattern]?
+
         attr_accessor dfa(): Dfa
 
-        def self.new: (?Integer id, ?Integer line, ?Array[Integer]? lookahead, ?Hash[String, Integer] captures, ?Hash[String, Array[Integer]?] capture_symbols, ?Array[String] guaranteed_captures, ?Dfa dfa) -> instance
-                    | (?id: Integer, ?line: Integer, ?lookahead: Array[Integer]?, ?captures: Hash[String, Integer], ?capture_symbols: Hash[String, Array[Integer]?], ?guaranteed_captures: Array[String], ?dfa: Dfa) -> instance
+        def self.new: (?Integer id, ?Integer line, ?Array[Integer]? lookahead, ?Hash[String, Integer] captures, ?Hash[String, Array[Integer]?] capture_symbols, ?Array[String] guaranteed_captures, ?Array[Pattern]? variants, ?Dfa dfa) -> instance
+                    | (?id: Integer, ?line: Integer, ?lookahead: Array[Integer]?, ?captures: Hash[String, Integer], ?capture_symbols: Hash[String, Array[Integer]?], ?guaranteed_captures: Array[String], ?variants: Array[Pattern]?, ?dfa: Dfa) -> instance
       end
     end
   end

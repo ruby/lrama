@@ -24,10 +24,14 @@ module Lrama
             names[rule.name] = true
             check_start(rule.start, rule.line) if rule.start
             rule.clauses.map.with_index do |clause, c|
-              patterns = @machine.patterns[r][c]
-              action(clause, patterns)
+              action(clause, variants(@machine.patterns[r][c]))
             end
           end
+        end
+
+        # @rbs () -> bool
+        def shifted_state_only?
+          !@machine.shifted_lengths.nil?
         end
 
         # @rbs () -> bool
@@ -51,7 +55,7 @@ module Lrama
             declarations << "static int #{name} (#{formals});"
             function = multiple ? "YYSYNTAXDIAG_RULE(#{rule.name})" : name
             clauses = rule.clauses.map.with_index do |clause, c|
-              render_clause(clause, @machine.patterns[r][c], @bodies[r][c], c)
+              render_clause(clause, variants(@machine.patterns[r][c]), @bodies[r][c], c)
             end
             <<~C
               YY_ATTRIBUTE_UNUSED
@@ -94,6 +98,11 @@ module Lrama
         end
 
         private
+
+        # @rbs (Array[Machine::Pattern] patterns) -> Array[Machine::Pattern]
+        def variants(patterns)
+          patterns.flat_map { |pattern| pattern.variants || [pattern] }
+        end
 
         # @rbs (Integer line, String message) -> bot
         def error(line, message)

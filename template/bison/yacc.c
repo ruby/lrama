@@ -61,6 +61,8 @@
 /* Pure parsers.  */
 #define YYPURE 1
 
+<%- shifted_state_only = output.error_reporting && output.error_reporting.shifted_state_only? -%>
+<%- journal = output.error_reporting && !shifted_state_only -%>
 <%- if output.error_reporting -%>
 #define YYSYNTAX_DIAGNOSTIC_ENABLED 1
 
@@ -902,7 +904,7 @@ int yydebug;
 #endif
 
 
-<%- if output.error_reporting -%>
+<%- if journal -%>
 <%= output.render_partial("bison/_syntax_diagnostic_journal.c") %>
 <%- end -%>
 /* Context of a parse error.  */
@@ -911,7 +913,9 @@ typedef struct
   yy_state_t *yyssp;
   yysymbol_kind_t yytoken;
   YYLTYPE *yylloc;
-<%- if output.error_reporting -%>
+<%- if shifted_state_only -%>
+  yy_state_t last_shift;
+<%- elsif journal -%>
   const yysyntaxdiag_journal *journal;
   const yy_state_t *states;
   const YYSTYPE *values;
@@ -1229,7 +1233,7 @@ yyreport_syntax_error_verbose (const yypcontext_t *yyctx<%= output.user_formals 
 }
 
 <%- end -%>
-<%- if output.error_reporting -%>
+<%- if journal -%>
 static YYPTRDIFF_T YY_ATTRIBUTE_UNUSED
 yysyntaxdiag_top (const yypcontext_t *ctx)
 {
@@ -1276,6 +1280,8 @@ yysyntaxdiag_location (const yypcontext_t *ctx, YYPTRDIFF_T i)
 }
 
 <%- end -%>
+<%- end -%>
+<%- if output.error_reporting -%>
 <%= output.error_reporting.render(output) %>
 <%- end -%>
 <%# b4_yydestruct_define %>
@@ -1683,7 +1689,9 @@ YYLTYPE yylloc = yyloc_default;
   YYSTYPE yyval;
   YYLTYPE yyloc;
 
-<%- if output.error_reporting -%>
+<%- if shifted_state_only -%>
+  yy_state_t yylastshift = 0;
+<%- elsif journal -%>
   yysyntaxdiag_journal yyjournal = {0, 1, 0, YY_NULLPTR};
 <%- end -%>
 <%- if save_depths -%>
@@ -1943,7 +1951,9 @@ yybackup:
   *++yylsp = yylloc;
 <%= output.after_shift_function("/* %after-shift code. */") %>
 
-<%- if output.error_reporting -%>
+<%- if shifted_state_only -%>
+  yylastshift = YY_CAST (yy_state_t, yystate);
+<%- elsif journal -%>
   yyjournal.top = yyssp - yyss + 1;
   yyjournal.low = yyjournal.top + 1;
 <%- end -%>
@@ -1997,7 +2007,7 @@ yyreduce:
 <%- end -%>
   /* yyn is the number of a rule to reduce with.  */
   yylen = yyr2[yyn];
-<%- if output.error_reporting -%>
+<%- if journal -%>
   {
     YYPTRDIFF_T yybase = yyssp - yyss - <%= save_depths ? "yysyntaxdiag_depth[yyn]" : "yylen" %> + 1;
 <%- if save_depths -%>
@@ -2085,7 +2095,7 @@ yyerrlab:
       ++yynerrs;
       {
         yypcontext_t yyctx
-          = {yyssp, yytoken, &yylloc<%= ", &yyjournal, yyss, yyvs, yyls" if output.error_reporting %><%= ", &yyaliases" if save_depths %>};
+          = {yyssp, yytoken, &yylloc<%= ", yylastshift" if shifted_state_only %><%= ", &yyjournal, yyss, yyvs, yyls" if journal %><%= ", &yyaliases" if save_depths %>};
 <%- if output.parse_error_custom? -%>
         int yystatus = yyreport_syntax_error (&yyctx<%= output.user_args %>);
         /* Bison custom reporters return 2 on memory exhaustion.  */
@@ -2234,7 +2244,7 @@ yyerrlab1:
   ++yylsp;
   YYLLOC_DEFAULT (*yylsp, yyerror_range, 2);
 
-<%- if output.error_reporting -%>
+<%- if journal -%>
   yyjournal.top = yyssp - yyss + 1;
   yyjournal.low = yyjournal.top + 1;
 <%- end -%>
@@ -2246,6 +2256,9 @@ yyerrlab1:
 <%= output.after_shift_error_token_function("/* %after-shift-error-token code. */") %>
 
   yystate = yyn;
+<%- if shifted_state_only -%>
+  yylastshift = YY_CAST (yy_state_t, yystate);
+<%- end -%>
   goto yynewstate;
 
 
@@ -2278,7 +2291,7 @@ yyexhaustedlab:
 | yyreturnlab -- parsing is finished, clean up and return.  |
 `----------------------------------------------------------*/
 yyreturnlab:
-<%- if output.error_reporting -%>
+<%- if journal -%>
   yysyntaxdiag_free (&yyjournal);
 <%- end -%>
 <%- if save_depths -%>

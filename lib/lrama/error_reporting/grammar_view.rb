@@ -10,6 +10,7 @@ module Lrama
   module ErrorReporting
     # Numbers in the matcher are the symbol and state indices of this parser.
     class GrammarView
+      attr_reader :context #: Context
       attr_reader :start_name #: String
       attr_reader :state_count, :term_count #: Integer
       attr_reader :symbol_numbers #: Array[Integer]
@@ -71,6 +72,34 @@ module Lrama
       def symbol_name(number)
         return "YYEMPTY" if number == -2
         @symbols.fetch(number).name
+      end
+
+      # @rbs (Integer state) -> String
+      def stack_symbol(state)
+        symbol = @states.fetch(state).accessing_symbol
+        return "_" if symbol.midrule?
+        name = symbol.name
+        return symbol.alias_name || "_" if name == "." || name == "_"
+        # Expanded parameterized names can contain quoted arguments inside an identifier.
+        return name if /\A#{Lrama::Lexer::IDENTIFIER_PATTERN}\z/.match?(name) || name.start_with?("'", '"')
+        "_"
+      end
+
+      # The journal starts at state zero and is reset by every shift.
+      # @rbs () -> Integer
+      def stack_tops
+        @stack_tops ||= Bitmap.from_array([0] + @states.select { |state| state.accessing_symbol.term? }.map(&:id))
+      end
+
+      # @rbs () -> Array[Integer]
+      def stack_predecessors
+        @stack_predecessors ||= begin
+          masks = Array.new(state_count, 0)
+          @states.each do |state|
+            state.transitions.each { |tr| masks[tr.to_state.id] |= 1 << state.id }
+          end
+          masks
+        end
       end
 
       # @rbs (Integer number) -> String?

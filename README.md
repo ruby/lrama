@@ -113,7 +113,9 @@ cc calc.c -o calc
 printf '9//2\n' | ./calc
 ```
 
-See the rule syntax and interpreter examples in [Syntax diagnostics](doc/syntax_diagnostic.md).
+Use `lrama list-errors --sentences` to find inputs with no matching
+total clause. See [Syntax diagnostics](doc/syntax_diagnostic.md)
+for the rule syntax and examples.
 
 ### Compare parser automata
 
