@@ -31,6 +31,9 @@ module Lrama
       # @rbs (Integer number) -> String
       def symbol_name: (Integer number) -> String
 
+      # @rbs (Integer state) -> String
+      def stack_symbol: (Integer state) -> String
+
       # @rbs (Integer number) -> String?
       def symbol_tag: (Integer number) -> String?
 

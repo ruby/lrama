@@ -10,8 +10,8 @@ module Lrama
       # @rbs (Context context, Grammar grammar) -> void
       def initialize: (Context context, Grammar grammar) -> void
 
-      # @rbs (Array[Integer] tokens) -> Result
-      def parse: (Array[Integer] tokens) -> Result
+      # @rbs (Array[Integer] tokens) ?{ () -> void } -> Result
+      def parse: (Array[Integer] tokens) ?{ () -> void } -> Result
     end
   end
 end

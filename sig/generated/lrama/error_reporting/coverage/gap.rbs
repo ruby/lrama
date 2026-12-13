@@ -1,0 +1,26 @@
+# Generated from lib/lrama/error_reporting/coverage/gap.rb with RBS::Inline
+
+module Lrama
+  module ErrorReporting
+    class Coverage
+      class Gap < Struct[String? | Integer | Array[Integer] | String | Array[String] | bool]
+        attr_accessor rule(): String?
+
+        attr_accessor state(): Integer
+
+        attr_accessor stack(): Array[Integer]
+
+        attr_accessor lookahead(): String
+
+        attr_accessor sentence(): Array[String]
+
+        attr_accessor pattern(): String
+
+        attr_accessor conditional(): bool
+
+        def self.new: (?String? rule, ?Integer state, ?Array[Integer] stack, ?String lookahead, ?Array[String] sentence, ?String pattern, ?bool conditional) -> instance
+                    | (?rule: String?, ?state: Integer, ?stack: Array[Integer], ?lookahead: String, ?sentence: Array[String], ?pattern: String, ?conditional: bool) -> instance
+      end
+    end
+  end
+end
