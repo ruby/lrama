@@ -259,6 +259,12 @@ module Lrama
     # @rbs () -> bool
     def api_token_raw?: () -> bool
 
+    # @rbs () -> bool
+    def parse_error_custom?: () -> bool
+
+    # @rbs () -> bool
+    def snapshot_aliases?: () -> bool
+
     private
 
     # @rbs (String name) -> bool

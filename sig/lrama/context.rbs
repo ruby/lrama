@@ -1,5 +1,6 @@
 module Lrama
   class Context
+    attr_reader states: States
     def initialize: (States states, ?preserve_unit_rules: bool) -> void
     def yyfinal: () -> Integer
     def yylast: () -> Integer

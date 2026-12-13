@@ -1,0 +1,56 @@
+# Generated from lib/lrama/error_reporting/automaton.rb with RBS::Inline
+
+module Lrama
+  module ErrorReporting
+    # The graph reads the stack top first. Guards inspect a state without popping it.
+    class Automaton
+      type op = [ :accept ] | [ :consume, Integer?, Integer ] | [ :guard | :save, Integer, Integer ] | [ :split, Array[Integer] ] | [ :dispatch, Hash[Integer, Array[Integer]] ]
+
+      attr_reader ops: Array[op]
+
+      attr_reader warnings: Array[String]
+
+      attr_reader captures: Hash[String, Integer]
+
+      attr_reader capture_symbols: Hash[String, Array[Integer]?]
+
+      # @rbs (GrammarView view, ?Array[String] warnings) -> void
+      def initialize: (GrammarView view, ?Array[String] warnings) -> void
+
+      # @rbs (:consume, Integer?, Integer) -> Integer
+      #    | (:guard | :save, Integer, Integer) -> Integer
+      #    | (:split, Array[Integer]) -> Integer
+      #    | (:dispatch, Hash[Integer, Array[Integer]]) -> Integer
+      def add: (:consume, Integer?, Integer) -> Integer
+             | (:guard | :save, Integer, Integer) -> Integer
+             | (:split, Array[Integer]) -> Integer
+             | (:dispatch, Hash[Integer, Array[Integer]]) -> Integer
+
+      # @rbs (Syntax::Parser::expression expr, ?Integer tail, ?bool in_reduction) -> Integer
+      def compile: (Syntax::Parser::expression expr, ?Integer tail, ?bool in_reduction) -> Integer
+
+      # @rbs (Array[Integer] values) -> Integer
+      def bitmap: (Array[Integer] values) -> Integer
+
+      # Each yielded edge carries the register writes made on its epsilon path.
+      # @rbs (Array[Integer] threads, Integer state) { (Integer?, Integer, Array[Integer]) -> void } -> void
+      def step: (Array[Integer] threads, Integer state) { (Integer?, Integer, Array[Integer]) -> void } -> void
+
+      # After selecting reduction targets, different lookahead domains often
+      # leave identical continuations. Merge these before subset construction.
+      # @rbs (Integer entry) -> Integer
+      def compact: (Integer entry) -> Integer
+
+      # @rbs (Integer entry, Array[Integer] stack) -> bool
+      def exact?: (Integer entry, Array[Integer] stack) -> bool
+
+      private
+
+      # @rbs (String? lhs, Array[String] parts, Integer tail) -> Integer
+      def compile_filter: (String? lhs, Array[String] parts, Integer tail) -> Integer
+
+      # @rbs (String name, Syntax::Parser::expression expr, Integer tail) -> Integer
+      def compile_capture: (String name, Syntax::Parser::expression expr, Integer tail) -> Integer
+    end
+  end
+end

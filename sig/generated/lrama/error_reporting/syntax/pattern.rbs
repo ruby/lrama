@@ -1,0 +1,18 @@
+# Generated from lib/lrama/error_reporting/syntax/pattern.rb with RBS::Inline
+
+module Lrama
+  module ErrorReporting
+    module Syntax
+      class Pattern < Struct[Parser::expression | Array[[ :token | :first, String ]] | Integer]
+        attr_accessor expr(): Parser::expression
+
+        attr_accessor lookahead(): Array[[ :token | :first, String ]]
+
+        attr_accessor line(): Integer
+
+        def self.new: (?Parser::expression expr, ?Array[[ :token | :first, String ]] lookahead, ?Integer line) -> instance
+                    | (?expr: Parser::expression, ?lookahead: Array[[ :token | :first, String ]], ?line: Integer) -> instance
+      end
+    end
+  end
+end
