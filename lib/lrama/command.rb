@@ -33,7 +33,8 @@ module Lrama
 
     def execute_command_workflow
       @tracer.enable_duration
-      text = read_input
+      text = Pipeline.read_input(@options.y)
+      @options.y.close unless @options.y == STDIN
       grammar = build_grammar(text)
       if (mode = @options.only_preprocess)
         logger = @logger if @options.warnings
@@ -43,7 +44,7 @@ module Lrama
       validate_code_qualifiers(grammar) if @options.skeleton == "bison/yacc.c"
       states = @pipeline.compute_states(grammar)
       write_graph_snapshot(grammar, states) if @options.graph_snapshot_file
-      context = Lrama::Context.new(states)
+      context = Lrama::Context.new(states, preserve_unit_rules: !@options.error_messages.nil?)
       render_reports(states) if @options.report_file
       @tracer.trace(grammar)
       render_diagram(grammar)
@@ -52,13 +53,6 @@ module Lrama
       states.validate!(@logger)
       render_output(context, grammar)
       @warnings.warn(grammar, states)
-    end
-
-    def read_input
-      text = @options.y.binmode.read
-      @options.y.close unless @options.y == STDIN
-      text.force_encoding(Encoding::UTF_8) if text.encoding == Encoding::BINARY
-      text.valid_encoding? ? text : text.b
     end
 
     def build_grammar(text)
@@ -112,8 +106,8 @@ module Lrama
         when "api.pure"
           next if [nil, "true", "full"].include?(value)
         when "parse.error"
-          next if value == "verbose"
-        when "api.prefix", "api.token.raw", "lr.eliminate-unit-rules", "parse.trace"
+          next if %w[verbose custom].include?(value)
+        when "api.prefix", "api.token.raw", "lr.eliminate-unit-rules", "parse.trace", "parse.error.snapshot-aliases"
           next
         else
           message = "unused %define variable '#{name}'"
@@ -127,6 +121,10 @@ module Lrama
 
     def render_output(context, grammar)
       out = StringIO.new
+      if @options.error_messages
+        view = ErrorReporting::GrammarView.new(grammar, context.states, context)
+        error_reporting = ErrorReporting.compile(@options.error_messages, grammar, view, warnings: !@options.warning_opts[:none])
+      end
       Lrama::Output.new(
         out: out,
         output_file_path: @options.outfile,
@@ -136,10 +134,13 @@ module Lrama
         context: context,
         grammar: grammar,
         error_recovery: @options.error_recovery,
+        error_reporting: error_reporting,
       ).render
       File.binwrite(@options.outfile, out.string)
     rescue ParseError => e
       raise if @options.debug
+      abort format_error_message(e.message)
+    rescue ErrorReporting::Error => e
       abort format_error_message(e.message)
     end
   end

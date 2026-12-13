@@ -1,0 +1,20 @@
+# Generated from lib/lrama/error_reporting/syntax/lexer/token.rb with RBS::Inline
+
+module Lrama
+  module ErrorReporting
+    module Syntax
+      class Lexer
+        class Token < Struct[String | Integer]
+          attr_accessor text(): String
+
+          attr_accessor line(): Integer
+
+          attr_accessor column(): Integer
+
+          def self.new: (?String text, ?Integer line, ?Integer column) -> instance
+                      | (?text: String, ?line: Integer, ?column: Integer) -> instance
+        end
+      end
+    end
+  end
+end

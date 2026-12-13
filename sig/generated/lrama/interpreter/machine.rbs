@@ -3,6 +3,8 @@
 module Lrama
   class Interpreter
     class Machine
+      attr_reader final: Integer
+
       # @rbs (Context context, Grammar grammar) -> void
       def initialize: (Context context, Grammar grammar) -> void
 
@@ -11,6 +13,19 @@ module Lrama
 
       # @rbs (Integer state) -> Array[Grammar::Symbol]
       def expected_tokens: (Integer state) -> Array[Grammar::Symbol]
+
+      # @rbs (Integer number) -> Grammar::Rule
+      def rule: (Integer number) -> Grammar::Rule
+
+      # @rbs (Integer state) -> bool
+      def reads_lookahead?: (Integer state) -> bool
+
+      # Read the raw LR table, including error productions. Only the input loop rejects YYerror.
+      # @rbs (Integer state, Integer? token) -> Integer
+      def action: (Integer state, Integer? token) -> Integer
+
+      # @rbs (Integer state, Integer lhs) -> Integer
+      def goto: (Integer state, Integer lhs) -> Integer
 
       private
 
@@ -27,20 +42,11 @@ module Lrama
       # @rbs (Array[Integer] stack, Integer transition, Integer position, Integer? lookahead) ?{ (Event::t) -> void } -> void
       def shift: (Array[Integer] stack, Integer transition, Integer position, Integer? lookahead) ?{ (Event::t) -> void } -> void
 
-      # @rbs (Array[Integer] stack, Array[Integer] visits, Integer rule) ?{ (Event::t) -> void } -> void
-      def reduce: (Array[Integer] stack, Array[Integer] visits, Integer rule) ?{ (Event::t) -> void } -> void
+      # @rbs (Array[Integer] stack, Array[Integer] visits, Grammar::Rule rule) ?{ (Event::t) -> void } -> void
+      def reduce: (Array[Integer] stack, Array[Integer] visits, Grammar::Rule rule) ?{ (Event::t) -> void } -> void
 
       # @rbs (Array[Integer] visits, Integer position) -> void
       def check_progress!: (Array[Integer] visits, Integer position) -> void
-
-      # @rbs (Integer state) -> bool
-      def reads_lookahead?: (Integer state) -> bool
-
-      # @rbs (Integer state, Integer? token) -> Integer
-      def action: (Integer state, Integer? token) -> Integer
-
-      # @rbs (Integer state, Integer lhs) -> Integer
-      def goto: (Integer state, Integer lhs) -> Integer
 
       # @rbs (Integer index, Integer key) -> Integer?
       def table_entry: (Integer index, Integer key) -> Integer?
