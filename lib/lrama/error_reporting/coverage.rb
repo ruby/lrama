@@ -15,7 +15,7 @@ module Lrama
       # @rbs (GrammarView view) -> void
       def initialize(view)
         @view = view
-        @all = (1 << view.state_count) - 1
+        @tops = view.stack_tops
         @lookaheads = (0...view.term_count).to_a - [view.terminal_number("YYerror")]
         @lookaheads << Simulator::EMPTY if view.error_without_lookahead?
       end
@@ -35,12 +35,12 @@ module Lrama
                 any_token |= mask
               end
             end
-            break if any_token == @all
+            break if any_token == @tops
           end
-          next if any_token == @all
-          token = @lookaheads.find { |t| (any_token | guarded[t]) != @all }
+          next if any_token == @tops
+          token = @lookaheads.find { |t| (any_token | guarded[t]) != @tops }
           next unless token
-          missing = @all & ~(any_token | guarded[token])
+          missing = @tops & ~(any_token | guarded[token])
           state = (missing & -missing).bit_length - 1
           warn "#{path}:#{rule.line}: warning: rule #{rule.name} may leave syntax errors uncovered " \
                "(stack-top state #{state}, lookahead #{@view.symbol_name(token)})"
@@ -125,28 +125,20 @@ module Lrama
 
       # @rbs (Dfa dfa) -> Integer
       def covered_tops(dfa)
-        masks = {} #: Hash[Integer, Integer]
-        default, exceptions = dfa.rows.fetch(0)
-        states = accepting_mask(dfa, default)
-        exceptions.each do |low, high, edge|
-          range = ((1 << (high - low + 1)) - 1) << low
-          accepted = masks[edge] ||= accepting_mask(dfa, edge)
-          states = (states & ~range) | (accepted & range)
+        accepted = {} #: Hash[Integer, bool]
+        states = dfa.rows.fetch(0).select do |_, edge|
+          accepted.fetch(edge) { accepted[edge] = always_accepts?(dfa, edge) }
         end
-        states
+        Bitmap.from_array(states.keys)
       end
 
-      # Consuming a noninitial frame is safe only if every possible frame
-      # below it immediately accepts. Deeper matches remain unproven.
-      # @rbs (Dfa dfa, Integer edge) -> Integer
-      def accepting_mask(dfa, edge)
-        destination = dfa.transitions.fetch(edge).first
-        return @all if destination == -2
-        return 0 if destination == -1
-        default, exceptions = dfa.rows.fetch(destination)
-        return 0 unless dfa.transitions.fetch(default).first == -2
-        return 0 unless exceptions.all? { |_, _, e| dfa.transitions.fetch(e).first == -2 }
-        @all & ~1
+      # Consuming a frame is safe only if every possible frame below it
+      # immediately accepts. Deeper matches remain unproven.
+      # @rbs (Dfa dfa, Integer edge) -> bool
+      def always_accepts?(dfa, edge)
+        destination, _, accept = dfa.transitions.fetch(edge)
+        return true if accept
+        destination >= 0 && dfa.rows.fetch(destination).each_value.all? { |e| dfa.transitions.fetch(e).last }
       end
     end
   end

@@ -1,0 +1,34 @@
+# Generated from lib/lrama/error_reporting/codegen/capture_registers.rb with RBS::Inline
+
+module Lrama
+  module ErrorReporting
+    module Codegen
+      # A logical register is a capture endpoint in an NFA thread. A DFA row
+      # only needs the endpoints that a later edge may read before overwriting.
+      class CaptureRegisters
+        @tags: Integer
+
+        @stride: Integer
+
+        attr_reader slots: Integer
+
+        # @rbs (Integer count, Array[Dfa::transition] transitions, Array[Array[Integer]] outgoing, Integer stride) -> void
+        def initialize: (Integer count, Array[Dfa::transition] transitions, Array[Array[Integer]] outgoing, Integer stride) -> void
+
+        # The accepting capture endpoints come first, followed by the number
+        # of live registers in the destination row and their sources. Source 0
+        # means this frame, 1 the following frame and 2+n physical register n.
+        # @rbs (Integer row, Integer id) -> Array[Integer]
+        def program: (Integer row, Integer id) -> Array[Integer]
+
+        private
+
+        # @rbs (Dfa::transition edge, Array[Hash[Integer, Integer]] live) { (Integer) -> void } -> void
+        def sources: (Dfa::transition edge, Array[Hash[Integer, Integer]] live) { (Integer) -> void } -> void
+
+        # @rbs (Dfa::move move, Integer tag) -> Integer
+        def source: (Dfa::move move, Integer tag) -> Integer
+      end
+    end
+  end
+end

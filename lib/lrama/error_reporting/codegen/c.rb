@@ -36,6 +36,11 @@ module Lrama
         end
 
         # @rbs () -> bool
+        def shifted_state_only?
+          !@machine.shifted_lengths.nil?
+        end
+
+        # @rbs () -> bool
         def needs_values?
           @needs_values
         end

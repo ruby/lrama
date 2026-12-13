@@ -9,6 +9,7 @@ require_relative "machine/pattern"
 module Lrama
   module ErrorReporting
     class Machine
+      attr_reader :shifted_lengths #: Array[Hash[Integer, Integer]]?
       attr_reader :patterns #: Array[Array[Array[Pattern]]]
 
       # @rbs (GrammarView view, Syntax::Spec spec, String path, ?warnings: bool) -> void
@@ -20,6 +21,10 @@ module Lrama
           rule.clauses.map do |clause|
             clause.patterns.map { |pattern| compile_pattern(pattern, path) }
           end
+        end
+        if @all.all? { |pattern| pattern.captures.empty? }
+          lengths = @all.map { |pattern| pattern.dfa.shifted_lengths }.compact
+          @shifted_lengths = lengths if lengths.size == @all.size
         end
       end
 
@@ -47,7 +52,7 @@ module Lrama
       # @rbs () -> String
       def render_c
         require_relative "codegen/tables"
-        Codegen::Tables.new(@all).render
+        Codegen::Tables.new(@all, @view, @shifted_lengths).render
       end
 
       private
@@ -63,7 +68,7 @@ module Lrama
         tokens = lookahead.uniq unless pattern.lookahead.empty?
         compiled = Pattern.new(@all.size, pattern.line, tokens, graph.captures,
                                graph.capture_symbols, bindings(pattern.expr),
-                               Dfa.new(graph, entry, @view.state_count))
+                               Dfa.new(graph, entry, @view))
         @all << compiled
         compiled
       rescue Error => e

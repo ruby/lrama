@@ -4,6 +4,8 @@ module Lrama
   module ErrorReporting
     # The graph reads the stack top first. Guards inspect a state without popping it.
     class Automaton
+      type writes = Hash[Integer, Integer]
+
       type op = [ :accept ] | [ :consume, Integer?, Integer ] | [ :guard | :save, Integer, Integer ] | [ :split, Array[Integer] ] | [ :dispatch, Hash[Integer, Array[Integer]] ]
 
       attr_reader ops: Array[op]
@@ -30,13 +32,22 @@ module Lrama
       def compile: (Syntax::Parser::expression expr, ?Integer tail, ?bool in_reduction) -> Integer
 
       # Each yielded edge carries the register writes made on its epsilon path.
-      # @rbs (Array[Integer] threads, Integer state) { (Integer?, Integer, Array[Integer]) -> void } -> void
-      def step: (Array[Integer] threads, Integer state) { (Integer?, Integer, Array[Integer]) -> void } -> void
+      # @rbs (Array[Integer] threads, Integer state) { (Integer?, Integer, writes) -> void } -> void
+      def step: (Array[Integer] threads, Integer state) { (Integer?, Integer, writes) -> void } -> void
 
       # After selecting reduction targets, different lookahead domains often
       # leave identical continuations. Merge these before subset construction.
       # @rbs (Integer entry) -> Integer
       def compact: (Integer entry) -> Integer
+
+      # States that satisfy the same guards have identical transitions.
+      # @rbs (Integer count) -> Array[Integer]
+      def alphabet: (Integer count) -> Array[Integer]
+
+      # Compare reduction targets by the guards they satisfy. Many targets
+      # differ only in LR state numbers that this particular expression ignores.
+      # @rbs (Integer entry, Array[Array[Redgraph::frame]] stacks) -> Array[bool]
+      def exact_matches: (Integer entry, Array[Array[Redgraph::frame]] stacks) -> Array[bool]
 
       # @rbs (Integer entry, Array[Redgraph::frame] stack) -> bool
       def exact?: (Integer entry, Array[Redgraph::frame] stack) -> bool

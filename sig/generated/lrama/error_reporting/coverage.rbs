@@ -25,10 +25,10 @@ module Lrama
       # @rbs (Dfa dfa) -> Integer
       def covered_tops: (Dfa dfa) -> Integer
 
-      # Consuming a noninitial frame is safe only if every possible frame
-      # below it immediately accepts. Deeper matches remain unproven.
-      # @rbs (Dfa dfa, Integer edge) -> Integer
-      def accepting_mask: (Dfa dfa, Integer edge) -> Integer
+      # Consuming a frame is safe only if every possible frame below it
+      # immediately accepts. Deeper matches remain unproven.
+      # @rbs (Dfa dfa, Integer edge) -> bool
+      def always_accepts?: (Dfa dfa, Integer edge) -> bool
     end
   end
 end
