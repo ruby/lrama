@@ -29,7 +29,8 @@ module Lrama
             names[rule.name] = true
             check_start(rule.start, rule.line) if rule.start
             rule.clauses.map.with_index do |clause, c|
-              prepare_clause(clause, @machine.patterns[r][c])
+              patterns = @machine.patterns[r][c].flat_map { |pattern| pattern.variants || [pattern] }
+              prepare_clause(clause, patterns)
             end
           end
         end
