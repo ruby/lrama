@@ -1,0 +1,27 @@
+# Generated from lib/lrama/error_reporting/reachability/word.rb with RBS::Inline
+
+module Lrama
+  module ErrorReporting
+    class Reachability
+      # Share derivations: even a small grammar can have an exponentially long shortest word.
+      class Word
+        attr_reader length: Integer
+
+        # @rbs (Integer? token, ?Word? left, ?Word? right) -> void
+        def initialize: (Integer? token, ?Word? left, ?Word? right) -> void
+
+        # @rbs (Word suffix) -> Word
+        def append: (Word suffix) -> Word
+
+        # @rbs () { () -> void } -> Array[Integer]
+        def tokens: () { () -> void } -> Array[Integer]
+
+        attr_reader token: Integer?
+
+        attr_reader left: Word?
+
+        attr_reader right: Word?
+      end
+    end
+  end
+end

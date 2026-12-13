@@ -16,6 +16,10 @@ module Lrama
         @defines = {} #: Hash[String, String?]
         @path = nil #: String?
         @locations = false
+        @format = nil #: String?
+        @sentences = false
+        @strict = false
+        @timeout = nil #: Float?
       end
 
       # @rbs () -> void
@@ -28,8 +32,16 @@ module Lrama
         states.validate!(Lrama::Logger.new(STDERR))
         context = Lrama::Context.new(states, preserve_unit_rules: true)
         view = GrammarView.new(grammar, states, context)
-        program = ErrorReporting.compile(@path, grammar, view) if @path
-        interpret(view, program) if @command == "interpret-error"
+        if @command == "interpret-error"
+          program = ErrorReporting.compile(@path, grammar, view) if @path
+          interpret(view, program)
+        else
+          _, report = ErrorReporting.analyze(@path, grammar, view, timeout: @timeout || DEFAULT_TIMEOUT)
+          report_coverage(report, grammar_file)
+        end
+      rescue Errno::EPIPE
+        # The reader has closed the output pipe.
+        exit 0
       rescue StandardError => e
         warn "lrama #{@command}: #{e.message}"
         exit 2
@@ -48,6 +60,16 @@ module Lrama
             @defines[key] = value
           end
           o.on("--locations", "enable location support") { @locations = true }
+          if @command == "list-errors"
+            o.on("--sentences", "include a witness token sequence for each gap") { @sentences = true }
+            o.on("--format=FORMAT", %w[markdown json], "enumeration format (markdown or json)") { |v| @format = v }
+          end
+          if @command != "interpret-error"
+            o.on("--strict", "fail if coverage is incomplete or a clause is redundant") { @strict = true }
+            o.on("--timeout=SECONDS", "coverage time limit in seconds or unlimited (default #{DEFAULT_TIMEOUT}s)") do |v|
+              @timeout = ErrorReporting.parse_timeout(v)
+            end
+          end
           o.on("-h", "--help", "show this help") { puts o; exit }
         end
         parser.permute!(@argv)
@@ -55,6 +77,22 @@ module Lrama
         raise Error, "missing -s FILE" if @command == "check-errors" && !@path
 
         @argv.fetch(0)
+      end
+
+      # @rbs (Coverage::Report report, String grammar_file) -> void
+      def report_coverage(report, grammar_file)
+        formatter = ReportFormatter.new(report)
+        if @command == "list-errors"
+          if @format == "json"
+            formatter.write_json($stdout, sentences: @sentences)
+          else
+            print formatter.markdown(sentences: @sentences)
+          end
+          return unless @strict
+        end
+        messages = formatter.diagnostics
+        messages.each { |message| warn "#{@path || grammar_file}: #{message}" }
+        exit 1 if @strict && !messages.empty?
       end
 
       # @rbs (GrammarView view, Codegen::C? program) -> void

@@ -74,6 +74,17 @@ module Lrama
         @symbols.fetch(number).name
       end
 
+      # @rbs (Integer state) -> String
+      def stack_symbol(state)
+        symbol = @states.fetch(state).accessing_symbol
+        return "_" if symbol.midrule?
+        name = symbol.name
+        return symbol.alias_name || "_" if name == "." || name == "_"
+        # Expanded parameterized names can contain quoted arguments inside an identifier.
+        return name if /\A#{Lrama::Lexer::IDENTIFIER_PATTERN}\z/.match?(name) || name.start_with?("'", '"')
+        "_"
+      end
+
       # @rbs (Integer number) -> String?
       def symbol_tag(number)
         tag = @symbols.fetch(number).tag

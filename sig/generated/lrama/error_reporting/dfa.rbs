@@ -23,7 +23,13 @@ module Lrama
       # @rbs (Array[Integer] stack, Integer count) -> [Integer, Array[Array[Integer]]]?
       def match: (Array[Integer] stack, Integer count) -> [ Integer, Array[Array[Integer]] ]?
 
+      # @rbs (Integer row, Integer state) -> [Integer, bool]
+      def advance: (Integer row, Integer state) -> [ Integer, bool ]
+
       private
+
+      # @rbs (Integer row, Integer state) -> transition
+      def edge: (Integer row, Integer state) -> transition
 
       # @rbs (Array[Integer] threads, Integer state) -> Integer
       def transition: (Array[Integer] threads, Integer state) -> Integer

@@ -2,7 +2,18 @@
 
 module Lrama
   module ErrorReporting
+    DEFAULT_TIMEOUT: ::Integer
+
+    # @rbs (String text) -> Float
+    def self.parse_timeout: (String text) -> Float
+
     # @rbs (String path, Grammar grammar, GrammarView view, ?warnings: bool) -> Codegen::C
     def self.compile: (String path, Grammar grammar, GrammarView view, ?warnings: bool) -> Codegen::C
+
+    # @rbs (String? path, Grammar grammar, GrammarView view, timeout: Numeric, ?warnings: bool) -> [Codegen::C?, Coverage::Report]
+    def self.analyze: (String? path, Grammar grammar, GrammarView view, timeout: Numeric, ?warnings: bool) -> [ Codegen::C?, Coverage::Report ]
+
+    # @rbs (String path, Grammar grammar, GrammarView view, warnings: bool) -> [Syntax::Spec, Machine, Codegen::C]
+    def self.prepare: (String path, Grammar grammar, GrammarView view, warnings: bool) -> [ Syntax::Spec, Machine, Codegen::C ]
   end
 end

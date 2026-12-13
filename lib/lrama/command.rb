@@ -119,12 +119,27 @@ module Lrama
       end
     end
 
+    def compile_error_messages(context, grammar)
+      path = @options.error_messages
+      warnings = !@options.warning_opts[:none]
+      view = ErrorReporting::GrammarView.new(grammar, context.states, context)
+      unless @options.error_messages_report || @options.error_messages_strict
+        return ErrorReporting.compile(path, grammar, view, warnings: warnings)
+      end
+
+      timeout = @options.error_messages_timeout || ErrorReporting::DEFAULT_TIMEOUT
+      program, report = ErrorReporting.analyze(path, grammar, view, timeout: timeout, warnings: warnings)
+      formatter = ErrorReporting::ReportFormatter.new(report)
+      File.write(@options.error_messages_report, formatter.markdown(sentences: true)) if @options.error_messages_report
+      diagnostics = formatter.diagnostics.map { |msg| "#{path}: #{msg}" }
+      raise ErrorReporting::Error, diagnostics.join("\n") if @options.error_messages_strict && !diagnostics.empty?
+      diagnostics.each { |msg| warn msg } if warnings
+      program
+    end
+
     def render_output(context, grammar)
       out = StringIO.new
-      if @options.error_messages
-        view = ErrorReporting::GrammarView.new(grammar, context.states, context)
-        error_reporting = ErrorReporting.compile(@options.error_messages, grammar, view, warnings: !@options.warning_opts[:none])
-      end
+      error_reporting = compile_error_messages(context, grammar) if @options.error_messages
       Lrama::Output.new(
         out: out,
         output_file_path: @options.outfile,
@@ -140,7 +155,7 @@ module Lrama
     rescue ParseError => e
       raise if @options.debug
       abort format_error_message(e.message)
-    rescue ErrorReporting::Error => e
+    rescue ErrorReporting::Error, SystemCallError => e
       abort format_error_message(e.message)
     end
   end

@@ -1,0 +1,18 @@
+# Generated from lib/lrama/error_reporting/coverage/report.rb with RBS::Inline
+
+module Lrama
+  module ErrorReporting
+    class Coverage
+      class Report < Struct[bool | Array[Gap] | Array[Redundancy]]
+        attr_accessor complete(): bool
+
+        attr_accessor uncovered(): Array[Gap]
+
+        attr_accessor redundant(): Array[Redundancy]
+
+        def self.new: (?bool complete, ?Array[Gap] uncovered, ?Array[Redundancy] redundant) -> instance
+                    | (?complete: bool, ?uncovered: Array[Gap], ?redundant: Array[Redundancy]) -> instance
+      end
+    end
+  end
+end
