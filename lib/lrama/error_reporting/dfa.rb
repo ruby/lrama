@@ -20,7 +20,7 @@ module Lrama
       # @rbs (Automaton graph, Integer entry, GrammarView view) -> void
       def initialize(graph, entry, view)
         @graph = graph
-        @register_count = 2 * graph.captures.size
+        @register_count = graph.register_count
         entry = graph.compact(entry)
         @rows = []
         @transitions = [[-1, [], nil]]
@@ -118,8 +118,10 @@ module Lrama
         @graph.step(threads, state) do |pc, source, writes|
           unless pc
             accept = [source, writes]
-            moves.clear
-            next_threads.clear
+            unless @graph.ordered
+              moves.clear
+              next_threads.clear
+            end
             break
           end
           next if next_threads.include?(pc)
