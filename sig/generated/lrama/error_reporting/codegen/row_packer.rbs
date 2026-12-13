@@ -1,0 +1,33 @@
+# Generated from lib/lrama/error_reporting/codegen/row_packer.rb with RBS::Inline
+
+module Lrama
+  module ErrorReporting
+    module Codegen
+      # Each row stores a default edge and a small palette of exceptions.
+      # Sparse rows list keys. Dense rows use a membership bitmap and the
+      # number of preceding set bits indexes the same packed palette slots.
+      class RowPacker
+        attr_reader key_bytes: Integer
+
+        attr_reader mask_bytes: Integer
+
+        attr_reader offsets: Array[Integer]
+
+        attr_reader data: Array[Integer]
+
+        attr_reader palette: Array[Integer]
+
+        # @rbs (Integer classes) -> void
+        def initialize: (Integer classes) -> void
+
+        # @rbs (Hash[Integer, Integer] row) -> void
+        def append: (Hash[Integer, Integer] row) -> void
+
+        private
+
+        # @rbs (Integer value) -> void
+        def unsigned: (Integer value) -> void
+      end
+    end
+  end
+end

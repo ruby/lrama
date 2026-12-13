@@ -3,6 +3,8 @@
 module Lrama
   module ErrorReporting
     class Machine
+      attr_reader shifted_lengths: Array[Array[Integer]]?
+
       attr_reader patterns: Array[Array[Array[Pattern]]]
 
       # @rbs (GrammarView view, Syntax::Spec spec, String path, ?warnings: bool) -> void
