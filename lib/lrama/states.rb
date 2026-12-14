@@ -206,17 +206,13 @@ module Lrama
       conflicted_states = @states.select(&:has_conflicts?)
       return if conflicted_states.empty?
 
-      reflexive = {}
-      @states.each do |state|
-        state.nterm_transitions.each do |goto|
-          reflexive[goto] = [goto]
-        end
-      end
+      # Propagate integer indexes in discovery order to preserve report ordering.
+      gotos = nterm_transitions
+      reflexive = {}.compare_by_identity
+      gotos.each_with_index { |goto, i| reflexive[goto] = [i] }
 
-      # compute_read_sets
-      read_sets = Digraph.new(nterm_transitions, @reads_relation, reflexive).compute
-      # compute_follow_sets
-      follow_sets = Digraph.new(nterm_transitions, @includes_relation, read_sets).compute
+      read_sets = Digraph.new(gotos, @reads_relation, reflexive).compute
+      follow_sets = Digraph.new(gotos, @includes_relation, read_sets).compute
 
       conflicted_states.each do |state|
         lookback_relation_on_state = @lookback_relation[state.id]
@@ -226,17 +222,18 @@ module Lrama
           next unless ary
 
           sources = {}
-          seen = {}.compare_by_identity
+          seen = {}
 
           ary.each do |goto|
             source = follow_sets[goto]
 
             next unless source
 
-            source.each do |goto2|
+            source.each do |i|
               # A goto contributes the same tokens on every path. Keep first-seen order.
-              next if seen[goto2]
-              seen[goto2] = true
+              next if seen[i]
+              seen[i] = true
+              goto2 = gotos[i]
 
               direct_read_sets[goto2].each do |token|
                 (sources[token] ||= []) << goto2
