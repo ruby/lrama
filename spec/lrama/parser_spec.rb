@@ -911,6 +911,8 @@ RSpec.describe Lrama::Parser do
 
     [
       "%left PLUS\n%token <i> PLUS \"+\"",
+      "%token PLUS \"+\"\n%type <i> PLUS\n%left PLUS",
+      "%type <i> PLUS\n%token PLUS \"+\"\n%left PLUS",
       "%token PLUS \"+\"\n%left <i> PLUS",
       "%left <i> PLUS\n%token PLUS \"+\"",
       "%token <i> PLUS \"+\"\n%left PLUS",
@@ -939,6 +941,8 @@ RSpec.describe Lrama::Parser do
 
     [
       "%token <i> PLUS\n%token <i> PLUS",
+      "%token <i> PLUS\n%type <l> PLUS",
+      "%type <l> PLUS\n%token <i> PLUS",
       "%token <i> PLUS\n%token <l> PLUS",
       "%token <i> PLUS\n%left <i> PLUS",
       "%left <i> PLUS\n%token <l> PLUS",
@@ -5424,6 +5428,13 @@ RSpec.describe Lrama::Parser do
       end
 
       context "when pass the terminal symbol to `%nterm`" do
+        it "rejects a token declared after %nterm" do
+          y = "%nterm NUM\n%token NUM\n%%\nstart: NUM;\n"
+
+          expect { Lrama::Parser.new(y, "nterm.y").parse }
+            .to raise_error(ParseError, /symbol NUM redeclared as a nonterminal/)
+        end
+
         it "raises an error" do
           y = <<~INPUT
             %{
