@@ -262,6 +262,9 @@ module Lrama
     # @rbs (Lexer::Token::Base token) -> void
     def validate_character_token!: (Lexer::Token::Base token) -> void
 
+    # @rbs (Node::RuleRhs::Prec node) -> Grammar::Symbol
+    def resolve_precedence_symbol: (Node::RuleRhs::Prec node) -> Grammar::Symbol
+
     # @rbs () -> void
     def _evaluate_nodes: () -> void
 

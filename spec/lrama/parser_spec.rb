@@ -4518,6 +4518,25 @@ RSpec.describe Lrama::Parser do
     end
 
     describe "valid prec" do
+      it "uses the same character terminal for %prec and a later rule" do
+        grammar = Lrama::Pipeline.new.build_grammar(<<~GRAMMAR, "prec.y")
+          %%
+          e: e '+' e %prec '*' | 'n' | e '*' e;
+        GRAMMAR
+
+        expect(grammar.rules[1].precedence_sym).to equal(grammar.rules.last.rhs[1])
+      end
+
+      it "accepts a character introduced by %prec in a parameterized rule" do
+        grammar = Lrama::Pipeline.new.build_grammar(<<~GRAMMAR, "prec.y")
+          %rule item(X): X %prec '*';
+          %%
+          start: item('n');
+        GRAMMAR
+
+        expect(grammar.rules[1].precedence_sym.token_id).to eq(42)
+      end
+
       it "does not raises error if ident appears after %prec, unless it is intermediate" do
         y = header + <<~INPUT
           %%

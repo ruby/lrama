@@ -417,6 +417,14 @@ module Lrama
       raise ParseError, token.location.generate_error_message(token.errors.join("\n"))
     end
 
+    # @rbs (Node::RuleRhs::Prec node) -> Grammar::Symbol
+    def resolve_precedence_symbol(node)
+      id = Grammar::Symbol::Id.from_token(node.token)
+      return add_term(id: id, location: node.location) if id.char?
+
+      find_symbol_by_id!(id, location: node.location)
+    end
+
     # @rbs () -> void
     def _evaluate_nodes
       @nodes.each do |node|
@@ -546,8 +554,7 @@ module Lrama
             when Node::RuleRhs::Action
               builder.add_rhs(rhs_node)
             when Node::RuleRhs::Prec
-              sym = find_symbol_by_id!(Grammar::Symbol::Id.from_token(rhs_node.token), location: rhs_node.location)
-              builder.precedence_sym = sym
+              builder.precedence_sym = resolve_precedence_symbol(rhs_node)
             else
               raise "Unknown Node: #{rhs_node}"
             end
@@ -573,8 +580,7 @@ module Lrama
               when Node::RuleRhs::Action
                 builder.action = rhs_node
               when Node::RuleRhs::Prec
-                sym = find_symbol_by_id!(Grammar::Symbol::Id.from_token(rhs_node.token), location: rhs_node.location)
-                builder.precedence_sym = sym
+                builder.precedence_sym = resolve_precedence_symbol(rhs_node)
               else
                 raise "Unknown Node: #{rhs_node}"
               end
