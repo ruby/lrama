@@ -123,9 +123,9 @@ module Lrama
     # @rbs (IO | StringIO io) -> void
     def print_generated_types(io)
       declared_types = @grammar.types.map { |type| type.id.name }.to_set
-      generated = @grammar.parameterized_resolver.created_lhs_list.map(&:name).to_set
+      generated = @grammar.parameterized_resolver.instantiations
       @grammar.nterms.each do |symbol|
-        if (tag = symbol.tag) && !declared_types.include?(symbol.name) && (generated.include?(symbol.name) || @shared.include?(symbol))
+        if (tag = symbol.tag) && !declared_types.include?(symbol.name) && (generated.key?(symbol.name) || @shared.include?(symbol))
           io.puts "%type #{tag.s_value} #{@names.output(symbol.name)}"
         end
       end

@@ -24,9 +24,6 @@ module Lrama
 
       # @rbs (String base) -> String
       def reserve_name: (String base) -> String
-
-      # @rbs (Grammar::Node::RuleRhs::InstantiateRule invocation) -> String
-      def expression: (Grammar::Node::RuleRhs::InstantiateRule invocation) -> String
     end
   end
 end

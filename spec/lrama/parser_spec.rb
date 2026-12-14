@@ -1267,6 +1267,43 @@ RSpec.describe Lrama::Parser do
       end
       let(:y) { File.read(fixture_path(path)) }
 
+      context "when parameterized rule names collide" do
+        let(:path) { "parameterized_args.y" }
+        let(:y) do
+          <<~GRAMMAR
+            %token a_b c a b_c pair_a_b_c_2
+            %rule pair(X, Y): X Y;
+            %%
+            program: pair(a_b, c) pair(a, b_c) pair(a, b_c)
+                   | list(option(pair(a, c))) list(option(pair(b_c, a_b)))
+                   | pair_a_b_c;
+            pair_a_b_c: a;
+          GRAMMAR
+        end
+
+        let(:program_rules) { grammar.find_rules_by_symbol!(grammar.find_symbol_by_s_value!("program")) }
+
+        it "keeps argument boundaries and reuses identical calls" do
+          first, second, repeated = program_rules.first.rhs
+          expect(grammar.find_rules_by_symbol!(first).first.rhs.map(&:name)).to eq(%w[a_b c])
+          expect(grammar.find_rules_by_symbol!(second).first.rhs.map(&:name)).to eq(%w[a b_c])
+          expect(repeated).to equal(second)
+        end
+
+        it "reserves terminal and nonterminal names before generating names" do
+          explicit = program_rules.last.rhs.first
+          expect(grammar.find_rules_by_symbol!(explicit).map { |rule| rule.rhs.map(&:name) }).to eq([["a"]])
+        end
+
+        it "keeps deeply nested arguments distinct in recursive calls" do
+          lists = program_rules[1].rhs
+          expect(lists.uniq.size).to eq(2)
+          lists.each do |list|
+            expect(grammar.find_rules_by_symbol!(list).last.rhs.first).to equal(list)
+          end
+        end
+      end
+
       context "when parameterized arguments have suffixes" do
         let(:path) { "parameterized_args.y" }
 

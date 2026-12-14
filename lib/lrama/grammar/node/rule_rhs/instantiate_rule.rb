@@ -19,6 +19,12 @@ module Lrama
             @lhs_tag = lhs_tag
             super(location: location)
           end
+
+          # @rbs () -> String
+          def expression
+            arguments = args.map { |arg| arg.is_a?(InstantiateRule) ? arg.expression : arg.name }
+            "#{name}(#{arguments.join(', ')})"
+          end
         end
       end
     end
