@@ -33,7 +33,7 @@ module Lrama
         #   @symbols_sorted: bool
         #
         #   type symbol_index_entry = [Integer, Grammar::Symbol]
-        #   type symbol_index = [Hash[::Symbol, Hash[String, symbol_index_entry]], Hash[String, symbol_index_entry]]
+        #   type symbol_index = [Hash[::Symbol, Hash[String | Integer, symbol_index_entry]], Hash[String, symbol_index_entry]]
 
         attr_reader :terms #: Array[Grammar::Symbol]
         attr_reader :nterms #: Array[Grammar::Symbol]
@@ -172,7 +172,7 @@ module Lrama
         # @rbs (Grammar::Symbol::Id id) -> Grammar::Symbol?
         def find_symbol_by_id(id)
           by_id, by_alias = symbol_index
-          a = by_id[id.kind]&.[](id.name)
+          a = by_id[id.kind]&.[](symbol_key(id))
           b = by_alias[id.name]
           return b&.last unless a
           return a.last unless b
@@ -301,7 +301,6 @@ module Lrama
           token_ids = @terms.map(&:token_id).compact
           token_id = [256, token_ids.max || 0].max + 1
 
-          # Equivalent character spellings may share a code.
           named_token_ids = {} #: Hash[Integer, bool]
           @terms.each do |sym|
             named_token_ids[sym.token_id] = true if sym.token_id && !sym.character?
@@ -432,12 +431,20 @@ module Lrama
           @symbol_index = index
         end
 
+        # @rbs (Grammar::Symbol::Id id) -> (String | Integer)
+        def symbol_key(id)
+          return id.name unless id.char?
+
+          Lexer::Token::Char.codepoint(id.name) || id.name
+        end
+
         # @rbs (symbol_index index, Grammar::Symbol sym, Integer rank) -> void
         def index_symbol(index, sym, rank)
           by_id, by_alias = index
           names = (by_id[sym.id.kind] ||= {})
-          cur = names[sym.id.name]
-          names[sym.id.name] = [rank, sym] if cur.nil? || cur.first > rank
+          key = symbol_key(sym.id)
+          cur = names[key]
+          names[key] = [rank, sym] if cur.nil? || cur.first > rank
           if (al = sym.alias_name)
             cur = by_alias[al]
             by_alias[al] = [rank, sym] if cur.nil? || cur.first > rank
