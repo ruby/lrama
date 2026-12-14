@@ -30,4 +30,6 @@ module Lrama
   autoload :RandomSentence, File.expand_path("lrama/random_sentence", File.dirname(__FILE__))
   autoload :Reporter, File.expand_path("lrama/reporter", File.dirname(__FILE__))
   autoload :ScannerFSA, File.expand_path("lrama/scanner_fsa", File.dirname(__FILE__))
+  autoload :StaticLookahead, File.expand_path("lrama/static_lookahead", File.dirname(__FILE__))
+  autoload :StaticLookaheadC, File.expand_path("lrama/static_lookahead_c", File.dirname(__FILE__))
 end

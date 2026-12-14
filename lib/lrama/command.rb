@@ -53,6 +53,9 @@ module Lrama
       states.validate!(@logger)
       render_output(context, grammar)
       @warnings.warn(grammar, states)
+    rescue States::StateLimitExceeded => e
+      @logger.error(e.message)
+      exit false
     end
 
     def build_grammar(text)
@@ -78,7 +81,7 @@ module Lrama
     end
 
     def write_graph_snapshot(grammar, states)
-      graph = Automaton::GraphBuilder.build(states, grammar, lr_type: grammar.ielr_defined? ? :ielr : :lalr,
+      graph = Automaton::GraphBuilder.build(states, grammar, lr_type: grammar.lr_type,
                                             grammar_file: @options.grammar_file, defines: @options.define)
       File.binwrite(@options.graph_snapshot_file, Automaton::Snapshot.dump(graph))
     end
@@ -102,12 +105,13 @@ module Lrama
       grammar.define.each do |name, value|
         case name
         when "lr.type"
-          next if %w[lalr ielr].include?(value)
+          next if %w[lalr ielr pslr].include?(value)
         when "api.pure"
           next if [nil, "true", "full"].include?(value)
         when "parse.error"
           next if %w[verbose custom].include?(value)
-        when "api.prefix", "api.token.raw", "lr.eliminate-unit-rules", "parse.trace", "parse.error.snapshot-aliases"
+        when "api.prefix", "api.token.raw", "lr.eliminate-unit-rules", "parse.trace", "parse.error.snapshot-aliases", "parse.lac",
+             "api.pslr.lexer", "api.pslr.state-member", "pslr.max-states", "pslr.max-state-ratio", "pslr.tables"
           next
         else
           message = "unused %define variable '#{name}'"
@@ -152,7 +156,7 @@ module Lrama
         error_reporting: error_reporting,
       ).render
       File.binwrite(@options.outfile, out.string)
-    rescue ParseError => e
+    rescue ParseError, StaticLookahead::GenerationError => e
       raise if @options.debug
       abort format_error_message(e.message)
     rescue ErrorReporting::Error, SystemCallError => e
