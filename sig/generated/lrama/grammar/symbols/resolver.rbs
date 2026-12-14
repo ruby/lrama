@@ -91,6 +91,9 @@ module Lrama
         # @rbs (bool api_token_raw) -> void
         def fill_terms_number: (bool api_token_raw) -> void
 
+        # @rbs (Grammar::Symbol sym) -> void
+        def fill_number: (Grammar::Symbol sym) -> void
+
         # @rbs () -> void
         def fill_nterms_number: () -> void
 

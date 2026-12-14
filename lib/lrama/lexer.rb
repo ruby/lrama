@@ -18,7 +18,8 @@ module Lrama
     #                      [::Symbol, Token::Char] |
     #                      [::Symbol, Token::Str]  |
     #                      [::Symbol, Token::Int]  |
-    #                      [::Symbol, Token::Ident]
+    #                      [::Symbol, Token::Ident] |
+    #                      [::Symbol, Token::Regex]
     #
     #   type c_token = [:C_DECLARATION, Token::UserCode]
 
@@ -32,6 +33,8 @@ module Lrama
     PERCENT_TOKENS = %w(
       %union
       %token
+      %token-pattern
+      %symbol-set
       %type
       %nterm
       %left
@@ -44,6 +47,11 @@ module Lrama
       %destructor
       %param
       %lex-param
+      %lexer-context
+      %lex-prec
+      %lex-tie
+      %lex-no-tie
+      %token-action
       %parse-param
       %initial-action
       %precedence
@@ -68,6 +76,7 @@ module Lrama
     PERCENT_TOKEN_PATTERN = Regexp.new("(?:#{PERCENT_TOKENS.join('|')})(?![-a-zA-Z0-9_.])") #: Regexp
     TAG_PATTERN = /<[a-zA-Z_][a-zA-Z0-9_]*(?:(?:\.|->)[a-zA-Z_][a-zA-Z0-9_]*)*>/.freeze #: Regexp
     CHARACTER_PATTERN = /'(?:[^'\\\n]|\\(?:['"?\\abfnrtv]|[0-7]{1,3}|x[0-9a-fA-F]+|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}))'/.freeze #: Regexp
+    LEX_PREC_OPERATOR_PATTERN = /<~|<-|-~|<<|-<|<s|-s/.freeze #: Regexp
     STRING_PATTERN = /"(?:\\.|[^"\\\n])*"/.freeze #: Regexp
 
     # Whitespace and comments between an identifier and what follows it.
@@ -93,14 +102,13 @@ module Lrama
 
     # Kinds of tokens by the first byte.
     TOKEN_KINDS = Array.new(256, 0) #: Array[Integer]
-    "{}[](),:|;".each_byte { |byte| TOKEN_KINDS[byte] = 1 }
-    TOKEN_KINDS["%".ord] = 2
-    "?+*".each_byte { |byte| TOKEN_KINDS[byte] = 3 }
-    TOKEN_KINDS["<".ord] = 4
-    TOKEN_KINDS["'".ord] = 5
-    TOKEN_KINDS['"'.ord] = 6
-    "0123456789".each_byte { |byte| TOKEN_KINDS[byte] = 7 }
-    (("a".."z").to_a + ("A".."Z").to_a + ["_", "."]).each { |char| TOKEN_KINDS[char.ord] = 8 }
+    "{}[](),:|?+*".each_byte { |byte| TOKEN_KINDS[byte] = 1 }
+    "%;".each_byte { |byte| TOKEN_KINDS[byte] = 2 }
+    TOKEN_KINDS["<".ord] = 3
+    TOKEN_KINDS["'".ord] = 4
+    TOKEN_KINDS['"'.ord] = 5
+    "0123456789".each_byte { |byte| TOKEN_KINDS[byte] = 6 }
+    (("a".."z").to_a + ("A".."Z").to_a + ["_", "."]).each { |char| TOKEN_KINDS[char.ord] = 7 }
     TOKEN_KINDS.freeze
     SINGLE_CHARACTER_TOKENS = Array.new(256) { |byte| byte < 128 ? byte.chr.freeze : nil }.freeze #: Array[String?]
 
@@ -114,6 +122,8 @@ module Lrama
       @end_symbol = nil
       # A column is a character offset. It is the same as a byte offset for ASCII text.
       @single_byte = grammar_file.text.ascii_only?
+      @directive = nil
+      @expect_token_pattern_regex = false
     end
 
     # @rbs () -> token?
@@ -140,12 +150,12 @@ module Lrama
       Location.at(@grammar_file, @head_line, @head_column, @line, column)
     end
 
-    # @rbs () -> lexer_token?
-    def lex_token
+    # Skip whitespace and comments.
+    # @rbs () -> void
+    def skip_blanks
       scanner = @scanner
       string = scanner.string
 
-      # Skip whitespace and comments.
       while true
         start = scanner.pos
         if (length = scanner.skip(/\s+/))
@@ -160,71 +170,89 @@ module Lrama
           end
         end
 
-        break unless string.getbyte(scanner.pos) == 47 # "/"
-
-        if scanner.skip(/\/\*/)
-          start = scanner.pos
-          length = scanner.skip(/[\s\S]*?\*\//)
-          raise ParseError, location.generate_error_message("Unterminated comment") unless length
-
-          count = string.byteslice(start, length).count("\n")
-          if count > 0
-            @line += count
-            @head = scanner.pos
-          end
-        elsif scanner.skip(/\/\/.*/)
-          newline if scanner.skip(/\n/)
-        else
-          break
-        end
+        break unless string.getbyte(scanner.pos) == 47 && skip_comment # "/"
       end
+    end
 
+    # @rbs () -> bool
+    def skip_comment
+      scanner = @scanner
+      if scanner.skip(/\/\*/)
+        start = scanner.pos
+        length = scanner.skip(/[\s\S]*?\*\//)
+        raise ParseError, location.generate_error_message("Unterminated comment") unless length
+
+        count = scanner.string.byteslice(start, length).count("\n")
+        if count > 0
+          @line += count
+          @head = scanner.pos
+        end
+        true
+      elsif !@expect_token_pattern_regex && scanner.skip(/\/\/.*/)
+        newline if scanner.skip(/\n/)
+        true
+      else
+        false
+      end
+    end
+
+    # @rbs () -> lexer_token?
+    def lex_token
+      skip_blanks
       reset_first_position
 
-      byte = string.getbyte(scanner.pos)
+      byte = @scanner.string.getbyte(@scanner.pos)
       return unless byte
 
+      lex_directive_operand || lex_token_by_first_byte(byte) ||
+        raise(ParseError, location.generate_error_message("Unexpected token"))
+    end
+
+    # @rbs (Integer byte) -> lexer_token?
+    def lex_token_by_first_byte(byte)
       case TOKEN_KINDS[byte]
       when 1
-        scanner.pos += 1
+        @scanner.pos += 1
         s_value = SINGLE_CHARACTER_TOKENS[byte] #: String
-        return [s_value, Lrama::Lexer::Token::Token.new(s_value: s_value, location: location)]
+        [s_value, Lrama::Lexer::Token::Token.new(s_value: s_value, location: location)]
       when 2
-        if (s_value = scanner.scan(SYMBOL_PATTERN) || scanner.scan(PERCENT_TOKEN_PATTERN))
-          return [s_value, Lrama::Lexer::Token::Token.new(s_value: s_value, location: location)]
-        end
+        lex_directive
       when 3
-        scanner.pos += 1
-        s_value = SINGLE_CHARACTER_TOKENS[byte] #: String
-        return [s_value, Lrama::Lexer::Token::Token.new(s_value: s_value, location: location)]
+        scan_token(TAG_PATTERN, :TAG, Lrama::Lexer::Token::Tag)
       when 4
-        if (s_value = scanner.scan(TAG_PATTERN))
-          return [:TAG, Lrama::Lexer::Token::Tag.new(s_value: s_value, location: location)]
-        end
+        scan_token(CHARACTER_PATTERN, :CHARACTER, Lrama::Lexer::Token::Char)
       when 5
-        if (s_value = scanner.scan(CHARACTER_PATTERN))
-          return [:CHARACTER, Lrama::Lexer::Token::Char.new(s_value: s_value, location: location)]
-        end
+        scan_token(STRING_PATTERN, :STRING, Lrama::Lexer::Token::Str)
       when 6
-        if (s_value = scanner.scan(STRING_PATTERN))
-          return [:STRING, Lrama::Lexer::Token::Str.new(s_value: s_value, location: location)]
-        end
+        s_value = @scanner.scan(/\d+/) #: String
+        [:INTEGER, Lrama::Lexer::Token::Int.new(s_value: Integer(s_value), location: location)]
       when 7
-        s_value = scanner.scan(/\d+/) #: String
-        return [:INTEGER, Lrama::Lexer::Token::Int.new(s_value: Integer(s_value), location: location)]
-      when 8
-        s_value = scanner.scan(IDENTIFIER_PATTERN) #: String
-        token = Lrama::Lexer::Token::Ident.new(s_value: s_value, location: location)
-        type =
-          if scanner.match?(IDENT_COLON_PATTERN)
-            :IDENT_COLON
-          else
-            :IDENTIFIER
-          end
-        return [type, token]
+        lex_identifier
       end
+    end
 
-      raise ParseError, location.generate_error_message("Unexpected token")
+    # @rbs () -> lexer_token?
+    def lex_directive
+      s_value = @scanner.scan(SYMBOL_PATTERN) || @scanner.scan(PERCENT_TOKEN_PATTERN)
+      return unless s_value
+
+      @directive = s_value
+      @expect_token_pattern_regex = false
+      [s_value, Lrama::Lexer::Token::Token.new(s_value: s_value, location: location)]
+    end
+
+    # @rbs (Regexp pattern, ::Symbol type, untyped token_class) -> lexer_token?
+    def scan_token(pattern, type, token_class)
+      s_value = @scanner.scan(pattern)
+      [type, token_class.new(s_value: s_value, location: location)] if s_value
+    end
+
+    # @rbs () -> lexer_token
+    def lex_identifier
+      s_value = @scanner.scan(IDENTIFIER_PATTERN) #: String
+      token = Lrama::Lexer::Token::Ident.new(s_value: s_value, location: location)
+      @expect_token_pattern_regex = @directive == "%token-pattern"
+      [@scanner.match?(IDENT_COLON_PATTERN) ? :IDENT_COLON : :IDENTIFIER, token]
     end
 
     # @rbs () -> c_token
@@ -392,6 +420,49 @@ module Lrama
         @scanner.pos = size
       end
       true
+    end
+
+    # @rbs () -> lexer_token?
+    def lex_directive_operand
+      if @expect_token_pattern_regex && (regex = scan_regex_token)
+        @expect_token_pattern_regex = false
+        [:REGEX, regex]
+      elsif @directive == "%lex-prec" && (s_value = @scanner.scan(LEX_PREC_OPERATOR_PATTERN))
+        [s_value, Lrama::Lexer::Token::Token.new(s_value: s_value, location: location)]
+      end
+    end
+
+    # @rbs () -> Token::Regex?
+    def scan_regex_token
+      return nil unless @scanner.peek(1) == "/"
+
+      start_pos = @scanner.pos
+      @scanner.getch
+      escaped = false
+      in_char_class = false
+
+      until @scanner.eos?
+        char = @scanner.getch
+
+        if escaped
+          escaped = false
+        elsif char == "\\"
+          escaped = true
+        elsif char == "["
+          in_char_class = true
+        elsif char == "]"
+          in_char_class = false
+        elsif char == "/" && !in_char_class
+          return Lrama::Lexer::Token::Regex.new(
+            s_value: @scanner.string.byteslice(start_pos...@scanner.pos),
+            location: location
+          )
+        elsif char == "\n"
+          newline
+        end
+      end
+
+      raise ParseError, location.generate_error_message("Unclosed regex pattern")
     end
 
     # @rbs () -> void
