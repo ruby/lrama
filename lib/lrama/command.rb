@@ -53,9 +53,10 @@ module Lrama
     end
 
     def read_input
-      text = @options.y.read
+      text = @options.y.binmode.read
       @options.y.close unless @options.y == STDIN
-      text
+      text.force_encoding(Encoding::UTF_8) if text.encoding == Encoding::BINARY
+      text.valid_encoding? ? text : text.b
     end
 
     def build_grammar(text)
@@ -104,7 +105,7 @@ module Lrama
         grammar: grammar,
         error_recovery: @options.error_recovery,
       ).render
-      File.write(@options.outfile, out.string)
+      File.binwrite(@options.outfile, out.string)
     rescue ParseError => e
       raise if @options.debug
       abort format_error_message(e.message)
