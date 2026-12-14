@@ -422,6 +422,31 @@ module Lrama
       print sprintf("]\n\n")
     end
 
+    # Bit p is a candidate if all slots at p + (from - from0) are free.
+    # Start with a small window so each shift only copies the bits we need.
+    def find_table_offset(occupied, used_res, offset, froms_and_tos)
+      from0 = froms_and_tos.first[0]
+      span = froms_and_tos.last[0] - from0
+      window = 1024
+
+      loop do
+        free = ~(occupied >> offset) & ((1 << (window + span)) - 1)
+        candidates = free & ((1 << window) - 1)
+        froms_and_tos.each do |from, _|
+          candidates &= free >> (from - from0)
+          break if candidates == 0
+        end
+        while candidates != 0
+          lowest = candidates & -candidates
+          res = lowest.bit_length - 1 + offset - from0
+          return res unless used_res[res]
+          candidates ^= lowest
+        end
+        offset += window
+        window *= 2
+      end
+    end
+
     def compute_packed_table
       # yypact and yypgoto
       @base = Array.new(vectors_count, BaseMin)
@@ -443,23 +468,11 @@ module Lrama
           next
         end
 
-        # Find the smallest `res` such that `@table[res + from]` is empty for all `from` in `froms_and_tos`
-        # and `res` is not used yet. Bit p of `candidates` is set iff every slot
-        # `p + (from - from0)` is free, so the search runs inside Integer ops.
+        res = find_table_offset(occupied, used_res, lowzero, froms_and_tos)
         from0 = froms_and_tos.first[0]
-        free = ~occupied
-        candidates = free >> lowzero
         pattern = 0
         froms_and_tos.each do |from, _|
-          d = from - from0
-          candidates &= free >> (lowzero + d)
-          pattern |= 1 << d
-        end
-        while true
-          lowest = candidates & -candidates
-          res = lowest.bit_length - 1 + lowzero - from0
-          break unless used_res[res]
-          candidates ^= lowest
+          pattern |= 1 << (from - from0)
         end
         occupied |= pattern << (res + from0)
 
