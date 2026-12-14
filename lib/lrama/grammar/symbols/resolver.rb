@@ -12,7 +12,7 @@ module Lrama
         #     def nterms: () -> Array[Grammar::Symbol]
         #     def terms: () -> Array[Grammar::Symbol]
         #     def add_nterm: (id: Grammar::Symbol::Id, ?alias_name: String?, ?tag: Lexer::Token::Tag?, ?location: Lexer::Location?) -> Grammar::Symbol
-        #     def add_term: (id: Grammar::Symbol::Id, ?alias_name: String?, ?tag: Lexer::Token::Tag?, ?token_id: Integer?, ?replace: bool, ?location: Lexer::Location?) -> Grammar::Symbol
+        #     def add_term: (id: Grammar::Symbol::Id, ?alias_name: String?, ?tag: Lexer::Token::Tag?, ?token_id: Integer?, ?replace: bool, ?replace_alias: bool, ?location: Lexer::Location?) -> Grammar::Symbol
         #     def find_symbol_by_number!: (Integer number) -> Grammar::Symbol
         #     def find_symbol_by_id!: (Grammar::Symbol::Id id, ?location: Lexer::Location?) -> Grammar::Symbol
         #     def find_term_by_s_value: (::String s_value) -> Grammar::Symbol?
@@ -58,10 +58,10 @@ module Lrama
           symbols.sort_by!(&:number)
         end
 
-        # @rbs (id: Grammar::Symbol::Id, ?alias_name: String?, ?tag: Lexer::Token::Tag?, ?token_id: Integer?, ?replace: bool, ?location: Lexer::Location?) -> Grammar::Symbol
-        def add_term(id:, alias_name: nil, tag: nil, token_id: nil, replace: false, location: nil)
+        # @rbs (id: Grammar::Symbol::Id, ?alias_name: String?, ?tag: Lexer::Token::Tag?, ?token_id: Integer?, ?replace: bool, ?replace_alias: bool, ?location: Lexer::Location?) -> Grammar::Symbol
+        def add_term(id:, alias_name: nil, tag: nil, token_id: nil, replace: false, replace_alias: false, location: nil)
           sym = find_symbol_by_id(id)
-          if alias_name&.start_with?('"') && (!sym || !sym.alias_name) && (literal = find_term_by_s_value(alias_name))
+          if alias_name&.start_with?('"') && (!sym || !sym.alias_name || replace_alias) && (literal = find_term_by_s_value(alias_name))
             if sym || (token_id && find_symbol_by_token_id(token_id))
               @terms.delete(literal)
               reset_symbols
@@ -92,12 +92,11 @@ module Lrama
               raise(location&.generate_error_message(message) || message)
             end
 
-            if alias_name && sym.alias_name && sym.alias_name != alias_name
-              add_term(id: Grammar::Symbol::Id.new(name: alias_name, kind: :string), location: location)
-            end
-            if alias_name && !sym.alias_name
+            if alias_name && (!sym.alias_name || replace_alias)
               sym.alias_name = alias_name
               @symbol_index = nil
+            elsif alias_name && sym.alias_name != alias_name
+              add_term(id: Grammar::Symbol::Id.new(name: alias_name, kind: :string), location: location)
             end
             sym.tag ||= tag
             sym.token_id = token_id if token_id
@@ -323,13 +322,7 @@ module Lrama
 
               sym.token_id = sym.number
             elsif sym.character?
-              code = Lexer::Token::Char.codepoint(sym.name)
-
-              raise "Unknown Char s_value #{sym}" unless code
-
-              unless (1..255).cover?(code)
-                raise "Invalid character: `#{sym.name}`. Character code must be between 1 and 255."
-              end
+              code = sym.character_code
 
               if sym.token_id.nil? && named_token_ids[code]
                 raise "code #{code} reassigned to token #{sym.name}"
