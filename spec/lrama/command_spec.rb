@@ -29,6 +29,18 @@ RSpec.describe Lrama::Command do
       end
     end
 
+    it "points to an untyped semantic value in an action" do
+      source = "%union { int i; }\n%token NUM\n%%\ne: NUM { $$ = $1; } ;\n"
+      _, stderr, status = Open3.capture3(RbConfig.ruby, exe_path("lrama"), "-o", File::NULL, "-", "input.y", stdin_data: source)
+
+      expect(status.exitstatus).to eq(1)
+      expect(stderr).to eq(<<~ERROR)
+        input.y:4:14: Tag is not specified for '$1' in 'e -> NUM'
+           4 | e: NUM { $$ = $1; } ;
+             |               ^~
+      ERROR
+    end
+
     it "warns about redeclared aliases without -W and still generates a parser" do
       y = "%token PLUS \"+\"\n%token PLUS \"plus\"\n%%\nstart: PLUS \"+\" \"plus\";\n"
       allow(STDIN).to receive(:read).and_return(y)

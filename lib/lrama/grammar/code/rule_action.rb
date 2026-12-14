@@ -131,7 +131,8 @@ module Lrama
 
         # @rbs (Reference ref) -> bot
         def raise_tag_not_found_error(ref)
-          raise "Tag is not specified for '$#{ref.value}' in '#{@rule.display_name}'"
+          location = token_code.location.partial_location(ref.first_column, ref.last_column)
+          raise ParseError, location.generate_error_message("Tag is not specified for '$#{ref.value}' in '#{@rule.display_name}'")
         end
       end
     end

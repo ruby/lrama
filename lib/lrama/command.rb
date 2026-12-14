@@ -105,6 +105,9 @@ module Lrama
         error_recovery: @options.error_recovery,
       ).render
       File.write(@options.outfile, out.string)
+    rescue ParseError => e
+      raise if @options.debug
+      abort format_error_message(e.message)
     end
   end
 end

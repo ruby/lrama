@@ -338,18 +338,18 @@ RSpec.describe Lrama::Grammar::Code do
           # midrule action in rule7
           # rule7 has tag
           code = grammar.rules.find {|r| r.lhs.id.name == "@2" }
-          expect { code.translated_code(grammar) }.to raise_error("Tag is not specified for '$$' in '@2 -> ε'")
+          expect { code.translated_code(grammar) }.to raise_error(ParseError, a_string_including("Tag is not specified for '$$' in '@2 -> ε'"))
 
           code = grammar.rules.find {|r| r.lhs.id.name == "rule7" }
-          expect { code.translated_code(grammar) }.to raise_error("Tag is not specified for '$2' in 'rule7 -> expr @2 '+' expr'")
+          expect { code.translated_code(grammar) }.to raise_error(ParseError, a_string_including("Tag is not specified for '$2' in 'rule7 -> expr @2 '+' expr'"))
 
           # midrule action in rule8
           # rule8 has no tag
           code = grammar.rules.find {|r| r.lhs.id.name == "@3" }
-          expect { code.translated_code(grammar) }.to raise_error("Tag is not specified for '$$' in '@3 -> ε'")
+          expect { code.translated_code(grammar) }.to raise_error(ParseError, a_string_including("Tag is not specified for '$$' in '@3 -> ε'"))
 
           code = grammar.rules.find {|r| r.lhs.id.name == "rule8" }
-          expect { code.translated_code(grammar) }.to raise_error("Tag is not specified for '$2' in 'rule8 -> expr @3 '+' expr'")
+          expect { code.translated_code(grammar) }.to raise_error(ParseError, a_string_including("Tag is not specified for '$2' in 'rule8 -> expr @3 '+' expr'"))
         end
       end
 
@@ -368,7 +368,7 @@ RSpec.describe Lrama::Grammar::Code do
 
             it "requires an explicit tag when a union is defined" do
               rule = grammar.rules.last
-              expect { rule.translated_code(grammar) }.to raise_error("Tag is not specified for '$0' in '#{rule.display_name}'")
+              expect { rule.translated_code(grammar) }.to raise_error(ParseError, a_string_including("Tag is not specified for '$0' in '#{rule.display_name}'"))
             end
 
             context "with an explicit tag" do
@@ -401,7 +401,7 @@ RSpec.describe Lrama::Grammar::Code do
 
           it "does not infer the tag from a following symbol" do
             rule = grammar.rules.find { |rule| rule.token_code }
-            expect { rule.translated_code(grammar) }.to raise_error("Tag is not specified for '$0' in '#{rule.display_name}'")
+            expect { rule.translated_code(grammar) }.to raise_error(ParseError, a_string_including("Tag is not specified for '$0' in '#{rule.display_name}'"))
           end
         end
       end
