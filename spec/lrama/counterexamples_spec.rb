@@ -2,6 +2,33 @@
 
 RSpec.describe Lrama::Counterexamples do
   describe "#compute" do
+    it "follows the preceding transition past empty reductions and recursive productions" do
+      path = fixture_path("states/reads_relation.y")
+      pipeline = Lrama::Pipeline.new
+      states = pipeline.compute_states(pipeline.build_grammar(File.read(path), path))
+      counterexamples = described_class.new(states)
+      conflicts = states.states.select(&:has_conflicts?)
+
+      paths = conflicts.map do |state|
+        example = counterexamples.compute(state).fetch(0)
+        expect(example.path1.last.state).to equal(state)
+        expect(example.path1_item.next_sym).to equal(example.conflict_symbol)
+        example.path1.map { |si| si.state.id }
+      end
+
+      expect(paths).to eq([[0, 0, 0], [0, 0, 0, 4, 6, 7, 7]])
+    end
+
+    it "renders a recovered shift/reduce example with a nullable suffix" do
+      path = fixture_path("ielr/always_contributions.y")
+      pipeline = Lrama::Pipeline.new
+      states = pipeline.compute_states(pipeline.build_grammar(File.read(path), path))
+      report = StringIO.new
+      Lrama::Reporter::States.new(counterexamples: true).report(report, states)
+
+      expect(report.string.scan("shift/reduce conflict on token").size).to eq(states.states.sum { |state| state.sr_conflicts.size })
+    end
+
     def format_example_path(path)
       sprintf("%3d. %s", path.state.id, path.item)
     end

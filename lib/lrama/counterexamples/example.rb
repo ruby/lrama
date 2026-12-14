@@ -123,6 +123,8 @@ module Lrama
 
         while (sis = queue.shift)
           si = sis.last
+          next if si.item.end_of_rule?
+
           next_sym = si.item.next_sym
 
           if next_sym == sym
