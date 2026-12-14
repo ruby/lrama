@@ -301,6 +301,9 @@ module Lrama
     #
     # @rbs () -> void
     def validate!
+      if @define.key?("api.prefix") && !@define["api.prefix"].to_s.match?(/\A[a-zA-Z_][a-zA-Z_0-9]*\z/)
+        raise "invalid value for %define api.prefix: #{@define["api.prefix"].inspect}"
+      end
       @symbols_resolver.validate!
       validate_no_precedence_for_nterm!
       validate_rule_lhs_is_nterm!

@@ -259,6 +259,10 @@ The text between `%{` and `%}` is copied to the generated parser before the pars
 
 In `%destructor`, `%printer` and `%error-token`, a `<tag>` applies the code to every symbol with that tag.
 
+`%define api.prefix {zz}` replaces the default `yy` prefix in the generated parser's public interface.
+Call `zzparse` and provide `zzlex` and `zzerror`. The header declares `ZZSTYPE`, `ZZLTYPE` and the built-in token constants such as `ZZEOF`.
+Use a C identifier for the prefix. Tokens you declare keep their names.
+
 `%define api.token.raw` makes the lexer token numbers match the parser's internal symbol numbers and omits the token translation table.
 Return the generated token constants from the lexer. Lrama ignores explicit nonzero token numbers in this mode and keeps token number `0` for end of input.
 Use named tokens or string aliases in place of character literals such as `'+'`.
