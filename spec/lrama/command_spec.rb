@@ -39,6 +39,32 @@ RSpec.describe Lrama::Command do
       expect(File.read(outfile)).not_to include('"plus" =')
     end
 
+    it "warns when the bundled skeleton ignores a definition" do
+      source = "%define lr.type canonical-lr\n%define lr.typo ielr\n%define parse.lac full\n%%\ns: 'a';\n"
+      _, err, status = Open3.capture3(RbConfig.ruby, exe_path("lrama"), *o_option, "-", "input.y", stdin_data: source)
+
+      expect(status).to be_success
+      expect(err).to include("input.y:1:", "unsupported value for %define lr.type: canonical-lr",
+                             "unused %define variable 'lr.typo'", "unused %define variable 'parse.lac'")
+    end
+
+    it "identifies a missing lr.type value" do
+      source = "%define lr.type\n%%\ns: 'a';\n"
+      _, err, status = Open3.capture3(RbConfig.ruby, exe_path("lrama"), *o_option, "-", "input.y", stdin_data: source)
+
+      expect(status).to be_success
+      expect(err).to include("missing value for %define lr.type")
+    end
+
+    it "warns about unused command-line definitions without warning about supported ones" do
+      source = "%define api.pure full\n%define parse.error verbose\n%%\ns: 'a';\n"
+      _, err, status = Open3.capture3(RbConfig.ruby, exe_path("lrama"), *o_option, "-Dlr.type=lalr",
+                                      "-Dlr.typo", "-", "input.y", stdin_data: source)
+
+      expect(status).to be_success
+      expect(err).to eq("warning: unused %define variable 'lr.typo'\n")
+    end
+
     it "writes the requested graph snapshot before checking expected conflicts" do
       path = File.join(Dir.tmpdir, "grammar.graph.json")
       allow(STDIN).to receive(:read).and_return("%expect 1\n%%\nstart: %empty;\n")

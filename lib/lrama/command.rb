@@ -46,6 +46,7 @@ module Lrama
       render_reports(states) if @options.report_file
       @tracer.trace(grammar)
       render_diagram(grammar)
+      warn_unused_defines(grammar) if @options.skeleton == "bison/yacc.c"
       @warnings.warn_inline_midrules(grammar)
       states.validate!(@logger)
       render_output(context, grammar)
@@ -89,6 +90,27 @@ module Lrama
 
       File.open(@options.diagram_file, "w+") do |f|
         Lrama::Diagram.render(out: f, grammar: grammar)
+      end
+    end
+
+    def warn_unused_defines(grammar)
+      grammar.define.each do |name, value|
+        case name
+        when "lr.type"
+          next if %w[lalr ielr].include?(value)
+        when "api.pure"
+          next if [nil, "true", "full"].include?(value)
+        when "parse.error"
+          next if value == "verbose"
+        when "api.prefix", "api.token.raw", "lr.eliminate-unit-rules", "parse.trace"
+          next
+        else
+          message = "unused %define variable '#{name}'"
+        end
+
+        message ||= value ? "unsupported value for %define #{name}: #{value}" : "missing value for %define #{name}"
+        node = grammar.nodes.reverse_each.find { |n| n.is_a?(Grammar::Node::DefineDecl) && n.variable == name }
+        @logger.warn(node ? node.location.generate_error_message(message).chomp : message)
       end
     end
 
