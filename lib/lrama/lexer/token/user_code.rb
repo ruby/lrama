@@ -43,6 +43,9 @@ module Lrama
           until scanner.eos? do
             case
             when scanner.skip(/\s+/)
+            # GeneratedCode also recognizes stack references starting with "(".
+            when scanner.skip(/[^\s$@\/"'(]+/)
+              has_code = true
             when reference = scan_reference(scanner)
               references << reference
             when scanner.scan(/\/\*/)

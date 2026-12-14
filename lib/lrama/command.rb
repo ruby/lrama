@@ -13,15 +13,17 @@ module Lrama
       @options = OptionParser.parse(argv)
       @tracer = Tracer.new(STDERR, **@options.trace_opts)
       @pipeline = Pipeline.new(debug: @options.debug, locations: @options.locations, define: @options.define, tracer: @tracer)
-      @reporter = Reporter.new(**@options.report_opts)
       @warnings = Warnings.new(@logger, @options.warnings)
     rescue => e
       abort format_error_message(e.message)
     end
 
     def run
-      Lrama::Reporter::Profile::CallStack.report(@options.profile_opts[:call_stack]) do
-        Lrama::Reporter::Profile::Memory.report(@options.profile_opts[:memory]) do
+      profile_opts = @options.profile_opts
+      return execute_command_workflow if profile_opts.empty?
+
+      Lrama::Reporter::Profile::CallStack.report(profile_opts[:call_stack]) do
+        Lrama::Reporter::Profile::Memory.report(profile_opts[:memory]) do
           execute_command_workflow
         end
       end
@@ -76,8 +78,9 @@ module Lrama
     end
 
     def render_reports(states)
+      reporter = Reporter.new(**@options.report_opts)
       File.open(@options.report_file, "w+") do |f|
-        @reporter.report(f, states)
+        reporter.report(f, states)
       end
     end
 

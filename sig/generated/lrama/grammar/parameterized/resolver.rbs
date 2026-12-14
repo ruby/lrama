@@ -16,17 +16,22 @@ module Lrama
 
         attr_reader inline_stack_builders: Hash[Inline::Action::StackAction, RuleBuilder]
 
-        attr_accessor rules: Array[Rule]
+        attr_reader rules: Array[Rule]
 
         attr_reader instantiations: Hash[String, Node::RuleRhs::InstantiateRule]
 
         attr_accessor created_lhs_list: Array[Grammar::Symbol::Id]
+
+        @inline_rules: Hash[String, Hash[Integer, Rule]]?
 
         # @rbs () -> void
         def initialize: () -> void
 
         # @rbs (Rule rule) -> Array[Rule]
         def add_rule: (Rule rule) -> Array[Rule]
+
+        # @rbs (Array[Rule] rules) -> Array[Rule]
+        def rules=: (Array[Rule] rules) -> Array[Rule]
 
         # @rbs (Node::RuleRhs::InstantiateRule instantiate_rule) -> Rule?
         def find_rule: (Node::RuleRhs::InstantiateRule instantiate_rule) -> Rule?

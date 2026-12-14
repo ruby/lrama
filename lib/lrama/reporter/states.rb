@@ -15,7 +15,7 @@ module Lrama
 
       # @rbs (IO io, Lrama::States states, ielr: bool) -> void
       def report(io, states, ielr: false)
-        cex = Counterexamples.new(states) if @counterexamples
+        cex = nil #: Lrama::Counterexamples?
 
         states.compute_la_sources_for_conflicted_states
         report_split_states(io, states.states) if ielr
@@ -29,7 +29,10 @@ module Lrama
           report_reduces(io, state)
           report_nterm_transitions(io, state)
           report_conflict_resolutions(io, state) if @solved
-          report_counterexamples(io, state, cex) if @counterexamples && state.has_conflicts? # @type var cex: Lrama::Counterexamples
+          if @counterexamples && state.has_conflicts?
+            cex ||= Counterexamples.new(states)
+            report_counterexamples(io, state, cex) # @type var cex: Lrama::Counterexamples
+          end
           report_verbose_info(io, state, states) if @verbose
           # End of Report State
           io << "\n"
@@ -329,12 +332,14 @@ module Lrama
       def report_lookback_relation(io, state, states)
         io << "  [Lookback Relation]\n"
 
-        states.rules.each do |rule|
-          gotos = states.lookback_relation.dig(state.id, rule.id)
-          next unless gotos
+        if (by_rule = states.lookback_relation[state.id])
+          states.rules.each do |rule|
+            gotos = by_rule[rule.id]
+            next unless gotos
 
-          gotos.each do |goto2|
-            io << "    (Rule: #{rule.display_name}) -> (State #{goto2.from_state.id}, #{goto2.next_sym.name})\n"
+            gotos.each do |goto2|
+              io << "    (Rule: #{rule.display_name}) -> (State #{goto2.from_state.id}, #{goto2.next_sym.name})\n"
+            end
           end
         end
 
@@ -363,11 +368,13 @@ module Lrama
         io << "  [Look-Ahead Sets]\n"
         look_ahead_rules = [] #: Array[[Lrama::Grammar::Rule, Array[Lrama::Grammar::Symbol]]]
 
-        states.rules.each do |rule|
-          syms = states.la.dig(state.id, rule.id)
-          next unless syms
+        if (by_rule = states.la[state.id])
+          states.rules.each do |rule|
+            syms = by_rule[rule.id]
+            next unless syms
 
-          look_ahead_rules << [rule, syms]
+            look_ahead_rules << [rule, syms]
+          end
         end
 
         return if look_ahead_rules.empty?

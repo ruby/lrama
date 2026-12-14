@@ -6,6 +6,8 @@ module Lrama
 
     type transition = Action::Shift | Action::Goto
 
+    type item_groups = [ Hash[Grammar::Symbol, Array[Item]], Array[Item] ]
+
     type lookahead_set = Hash[Item, Bitmap::bitmap]
 
     type dominant_contributions = Hash[InadequacyAnnotation, Array[InadequacyAnnotation::action]?]
@@ -82,8 +84,6 @@ module Lrama
 
     attr_reader items_to_state: Hash[Array[Item], State]
 
-    attr_reader lane_items: Hash[State, Array[[ Item, Item ]]]
-
     attr_accessor _transitions: Array[[ Grammar::Symbol, Array[Item] ]]
 
     attr_accessor reduces: Array[Action::Reduce]
@@ -112,11 +112,15 @@ module Lrama
     # @rbs () -> Array[Action::Reduce]
     def non_default_reduces: () -> Array[Action::Reduce]
 
-    # @rbs () -> void
-    def compute_transitions_and_reduces: () -> void
+    # @rbs (Array[Item] items) -> item_groups
+    def self.group_items: (Array[Item] items) -> item_groups
 
-    # @rbs (Grammar::Symbol next_sym, State next_state) -> void
-    def set_lane_items: (Grammar::Symbol next_sym, State next_state) -> void
+    # @rbs (?item_groups? closure_groups) -> void
+    def compute_transitions_and_reduces: (?item_groups? closure_groups) -> void
+
+    # Only IELR annotation propagation needs predecessor/successor pairs.
+    # @rbs () -> Hash[State, Array[[Item, Item]]]
+    def lane_items: () -> Hash[State, Array[[ Item, Item ]]]
 
     # @rbs (Array[Item] items, State next_state) -> void
     def set_items_to_state: (Array[Item] items, State next_state) -> void

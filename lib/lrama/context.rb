@@ -294,8 +294,12 @@ module Lrama
         # ErrorActionNumber entries are dropped instead.
         drop = state.default_reduction_rule ? rule_id_to_action_number(state.default_reduction_rule.id) : ErrorActionNumber
         s = []
-        actions.each_with_index do |n, i|
+        i = 0
+        size = actions.size
+        while i < size
+          n = actions[i]
           s << [i, n] unless n == 0 || n == drop
+          i += 1
         end
 
         if s.count != 0
@@ -318,7 +322,7 @@ module Lrama
       # of a default nterm transition destination.
       @yydefgoto = Array.new(@states.nterms.count, 0)
       # Mapping from nterm to next_states
-      nterm_to_to_states = {}
+      nterm_to_to_states = {}.compare_by_identity
 
       @states.states.each do |state|
         state.nterm_transitions.each do |goto|
@@ -360,36 +364,10 @@ module Lrama
     end
 
     def sort_actions
-      # This is not same with #sort_actions
-      #
-      # @sorted_actions = @_actions.sort_by do |_, _, count, width|
-      #   [-width, -count]
-      # end
-
-      @sorted_actions = []
-
-      @_actions.each do |action|
-        if @sorted_actions.empty?
-          @sorted_actions << action
-          next
-        end
-
-        j = @sorted_actions.count - 1
-        _state_id, _froms_and_tos, count, width = action
-
-        while (j >= 0) do
-          case
-          when @sorted_actions[j][3] < width
-            j -= 1
-          when @sorted_actions[j][3] == width && @sorted_actions[j][2] < count
-            j -= 1
-          else
-            break
-          end
-        end
-
-        @sorted_actions.insert(j + 1, action)
-      end
+      # Preserve insertion order when width and count tie, since it affects table placement.
+      @sorted_actions = @_actions.each_with_index.sort_by do |(_, _, count, width), index|
+        [-width, -count, index]
+      end.map(&:first)
     end
 
     def debug_sorted_actions
@@ -422,6 +400,31 @@ module Lrama
       print sprintf("]\n\n")
     end
 
+    # Bit p is a candidate if all slots at p + (from - from0) are free.
+    # Start with a small window so each shift only copies the bits we need.
+    def find_table_offset(occupied, used_res, offset, froms_and_tos)
+      from0 = froms_and_tos.first[0]
+      span = froms_and_tos.last[0] - from0
+      window = 1024
+
+      loop do
+        free = ~(occupied >> offset) & ((1 << (window + span)) - 1)
+        candidates = free & ((1 << window) - 1)
+        froms_and_tos.each do |from, _|
+          candidates &= free >> (from - from0)
+          break if candidates == 0
+        end
+        while candidates != 0
+          lowest = candidates & -candidates
+          res = lowest.bit_length - 1 + offset - from0
+          return res unless used_res[res]
+          candidates ^= lowest
+        end
+        offset += window
+        window *= 2
+      end
+    end
+
     def compute_packed_table
       # yypact and yypgoto
       @base = Array.new(vectors_count, BaseMin)
@@ -443,23 +446,11 @@ module Lrama
           next
         end
 
-        # Find the smallest `res` such that `@table[res + from]` is empty for all `from` in `froms_and_tos`
-        # and `res` is not used yet. Bit p of `candidates` is set iff every slot
-        # `p + (from - from0)` is free, so the search runs inside Integer ops.
+        res = find_table_offset(occupied, used_res, lowzero, froms_and_tos)
         from0 = froms_and_tos.first[0]
-        free = ~occupied
-        candidates = free >> lowzero
         pattern = 0
         froms_and_tos.each do |from, _|
-          d = from - from0
-          candidates &= free >> (lowzero + d)
-          pattern |= 1 << d
-        end
-        while true
-          lowest = candidates & -candidates
-          res = lowest.bit_length - 1 + lowzero - from0
-          break unless used_res[res]
-          candidates ^= lowest
+          pattern |= 1 << (from - from0)
         end
         occupied |= pattern << (res + from0)
 

@@ -360,12 +360,12 @@ module Lrama
       @grammar.aux
     end
 
-    def int_array_to_string(ary)
-      last = ary.count - 1
+    INT_ARRAY_LINE_FORMATS = (0..10).map { |n| ("  " + (["%6d"] * n).join(",")).freeze }.freeze
 
-      ary.each_with_index.each_slice(10).map do |slice|
-        "  " + slice.map { |e, i| sprintf("%6d%s", e, (i == last) ? "" : ",") }.join
-      end.join("\n")
+    def int_array_to_string(ary)
+      ary.each_slice(10).map do |slice|
+        format(INT_ARRAY_LINE_FORMATS[slice.size], *slice)
+      end.join(",\n")
     end
 
     def spec_mapped_header_file
@@ -438,9 +438,12 @@ module Lrama
     end
 
     def replace_special_variables(str, ofile)
+      quoted_ofile = "\"#{ofile}\""
       str.each_line.with_index(1).map do |line, i|
-        line.gsub!("[@oline@]", (i + 1).to_s)
-        line.gsub!("[@ofile@]", "\"#{ofile}\"")
+        if line.include?("[@o")
+          line.gsub!("[@oline@]", (i + 1).to_s)
+          line.gsub!("[@ofile@]", quoted_ofile)
+        end
         line
       end.join
     end
