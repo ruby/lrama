@@ -203,6 +203,9 @@ module Lrama
     end
 
     def compute_la_sources_for_conflicted_states
+      conflicted_states = @states.select(&:has_conflicts?)
+      return if conflicted_states.empty?
+
       reflexive = {}
       @states.each do |state|
         state.nterm_transitions.each do |goto|
@@ -215,7 +218,7 @@ module Lrama
       # compute_follow_sets
       follow_sets = Digraph.new(nterm_transitions, @includes_relation, read_sets).compute
 
-      @states.select(&:has_conflicts?).each do |state|
+      conflicted_states.each do |state|
         lookback_relation_on_state = @lookback_relation[state.id]
         next unless lookback_relation_on_state
         rules.each do |rule|
