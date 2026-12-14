@@ -108,6 +108,11 @@ module Lrama
       @internal_dependencies.clear
     end
 
+    # @rbs () -> Array[Grammar::Symbol]
+    def nonassoc_error_symbols
+      resolved_conflicts.select { |conflict| conflict.which == :error }.map(&:symbol)
+    end
+
     # @rbs () -> Array[Action::Reduce]
     def non_default_reduces
       reduces.reject do |reduce|

@@ -1498,6 +1498,12 @@ RSpec.describe Lrama::States do
           expect(reduces.first.selected_look_ahead.include?(token)).to be(resolution == :reduce)
           expect(reduces.last.selected_look_ahead).to include(token)
           expect(state.rr_conflicts.count).to eq(resolution == :error ? 0 : 1)
+          if resolution == :error
+            expect(state.default_reduction_rule).to be_nil
+            io = StringIO.new
+            Lrama::Reporter.new(states: true).report(io, states)
+            expect(io.string).not_to match(/'b' +reduce using rule/)
+          end
         end
       end
 
@@ -1896,7 +1902,6 @@ RSpec.describe Lrama::States do
 
               "end of file"  reduce using rule 2 (expr)
               '+'            reduce using rule 2 (expr)
-              '*'            reduce using rule 2 (expr)
 
               Conflict between rule 2 and token '*' resolved as shift ('+' < '*').
 
@@ -1928,6 +1933,19 @@ RSpec.describe Lrama::States do
   end
 
   describe '#compute_default_reduction' do
+    it "does not default to a reduction suppressed by %nonassoc" do
+      pipeline = Lrama::Pipeline.new
+      grammar = pipeline.build_grammar(<<~GRAMMAR, "nonassoc.y")
+        %nonassoc 'b'
+        %%
+        s: 'c' n 'b';
+        n: 'a' | n %prec 'b';
+      GRAMMAR
+      state = pipeline.compute_states(grammar).states.find { |s| s.resolved_conflicts.any? }
+
+      expect(state.default_reduction_rule).to be_nil
+    end
+
     it "selects a rule having most lookahead as default reduction rule" do
       y = <<~INPUT
         %{
@@ -3584,8 +3602,6 @@ RSpec.describe Lrama::States do
 
             a  shift, and go to state 9
             b  shift, and go to state 10
-
-            $default  reduce using rule 4 (A)
 
 
       STR

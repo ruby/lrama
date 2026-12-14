@@ -675,11 +675,18 @@ module Lrama
         # Do not set, if shift with `error` exists.
         next if state.term_transitions.map {|shift| shift.next_sym }.include?(@grammar.error_symbol)
 
-        state.default_reduction_rule = state.reduces.map do |r|
-          [r.rule, r.rule.id, (r.look_ahead || []).count]
-        end.min_by do |rule, rule_id, count|
-          [-count, rule_id]
-        end.first
+        # compute_la skips lookaheads in consistent states.
+        if state.reduces.one? && state.term_transitions.empty?
+          state.default_reduction_rule = state.reduces.first.rule
+          next
+        end
+
+        errors = state.nonassoc_error_symbols
+        count, rule = state.reduces.map do |reduce|
+          [(reduce.selected_look_ahead - errors).size, reduce.rule]
+        end.min_by { |size, candidate| [-size, candidate.id] }
+
+        state.default_reduction_rule = rule if count > 0
       end
     end
 
