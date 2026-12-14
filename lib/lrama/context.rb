@@ -177,6 +177,11 @@ module Lrama
       return a
     end
 
+    # @rbs (State::Action::Goto edge) -> State
+    def goto_destination(edge)
+      follow_eliminated_unit_rules(edge.from_state, edge.to_state)
+    end
+
     private
 
     # Compute these
@@ -324,7 +329,7 @@ module Lrama
         state.nterm_transitions.each do |goto|
           key = goto.next_sym
           nterm_to_to_states[key] ||= []
-          nterm_to_to_states[key] << [state, follow_eliminated_unit_rules(state, goto.to_state)] # [from_state, to_state]
+          nterm_to_to_states[key] << [state, goto_destination(goto)] # [from_state, to_state]
         end
       end
 
