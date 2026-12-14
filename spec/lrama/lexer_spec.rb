@@ -579,6 +579,7 @@ RSpec.describe Lrama::Lexer do
   [
     [' /* } */ { int x; } ', 1, 21],
     [' /* { */ int x; ', 1, 17],
+    [' f(R"tag(a " b)tag"); ', 1, 23],
     [" // don't {\n int x; ", 2, 8],
     [" // }\n int x; ", 2, 8],
     [" // comment\\\n } ignored\n int x; ", 3, 8],
@@ -638,6 +639,7 @@ RSpec.describe Lrama::Lexer do
     [%q( printf("\"{"); ), 1, 17],
     [%q( printf("\\\\"); { int x; } ), 1, 27],
     [" printf(\"あ\\\n\\\"}\"); ", 2, 7],
+    [" printf(\"a\\\r\n\\\"}\"); ", 2, 7],
   ].each do |code, last_line, last_column|
     it "lexes an action containing an escaped C string in #{code.inspect}" do
       grammar_file = Lrama::Lexer::GrammarFile.new("escaped.y", "{#{code}};")
@@ -672,6 +674,27 @@ RSpec.describe Lrama::Lexer do
       expect(lexer.next_token).to eq([:IDENTIFIER, token_class::Ident.new(s_value: 'NEXT')])
       expect(lexer.next_token).to be_nil
     end
+  end
+
+  it 'points to an unterminated string in a rule action' do
+    source = "%%\ns: %empty { f(\"foo); };\n"
+
+    expect { Lrama::Parser.new(source, "action.y").parse }.to raise_error(ParseError, <<~ERROR)
+      action.y:2:14: Unterminated string literal
+         2 | s: %empty { f("foo); };
+           |               ^
+    ERROR
+  end
+
+  it 'does not consume the next action as part of an unterminated string' do
+    source = <<~GRAMMAR
+      %%
+      s: 'a' { puts("a); }
+       | 'b' { puts("b); };
+    GRAMMAR
+
+    expect { Lrama::Parser.new(source, "action.y").parse }
+      .to raise_error(ParseError, /action\.y:2:14: Unterminated string literal/)
   end
 
   it 'rejects unterminated or multiline string aliases' do

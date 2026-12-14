@@ -179,7 +179,12 @@ module Lrama
         when @scanner.scan(/\n/)
           code << @scanner.matched
           newline
-        when (fragment = @scanner.scan(%r{/\*|//(?:\\\r?\n|[^\n])*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'}m))
+        when (fragment = @scanner.scan(%r{
+            /\* | //(?:\\\r?\n|[^\n])*
+          | R"([^\s()\\]{0,16})\(.*?\)\1"
+          | "(?:\\(?:\r\n|.)|[^"\\\r\n])*"
+          | '(?:\\.|[^'\\])*'
+        }mx))
           if fragment == '/*'
             comment = @scanner.scan_until(%r{\*/})
             raise ParseError, location.generate_error_message("Unterminated comment") unless comment
@@ -191,10 +196,13 @@ module Lrama
           if (last_newline = fragment.b.rindex("\n"))
             @head = @scanner.pos - fragment.bytesize + last_newline + 1
           end
+        when end_symbol == '}' && @scanner.check(/"/)
+          reset_first_position
+          raise ParseError, location.generate_error_message("Unterminated string literal")
         else
           start = @scanner.pos
           # Search for delimiters without retaining backtracking positions for ordinary C text.
-          if (length = @scanner.skip_until(%r{["'{}\n]|/[/*]|%\}}))
+          if (length = @scanner.skip_until(%r{["'{}\n]|R"|/[/*]|%\}}))
             delimiter_size = @scanner.matched_size
             @scanner.pos -= delimiter_size
             if length > delimiter_size
