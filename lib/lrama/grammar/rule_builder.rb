@@ -194,11 +194,17 @@ module Lrama
                 rule_builder = RuleBuilder.new(@rule_counter, @midrule_action_counter, @parameterized_resolver, lhs_tag: node.lhs_tag || parameterized_rule.tag)
                 rule_builder.lhs = lhs_id
                 rule_builder.lhs_location = node.location
-                r.symbols.each { |sym| rule_builder.add_rhs(bindings.resolve_symbol(sym)) }
+                r.rhs.each do |part|
+                  if part.is_a?(Node::RuleRhs::Action)
+                    rule_builder.add_rhs(r.resolve_action(bindings, part))
+                  else
+                    rule_builder.add_rhs(bindings.resolve_symbol(part))
+                  end
+                end
                 rule_builder.line = line
                 rule_builder.precedence_sym = r.precedence_sym
-                if (action = r.resolve_action(bindings))
-                  rule_builder.add_rhs(action)
+                if (action = r.action)
+                  rule_builder.add_rhs(r.resolve_action(bindings, action))
                 end
                 rule_builder.complete_input
                 rule_builder.setup_rules

@@ -25,9 +25,14 @@ static int yyerror(YYLTYPE *loc, const char *str);
 
 %locations
 
+%rule pick_mid(X, Y) <num>: X { $<num>$ = $X + 100; } Y { $$ = $<num>2; } ;
+%rule wrap(X) <num>: X { $$ = $1 + 10; } %prec EVEN ;
+
 %%
 
 program: stmts
+       | ';' pick_mid(ODD, EVEN) { printf("%d", $2); }
+       | ';' wrap(EVEN) { printf("%d", $2); }
        ;
 
 stmts: stmt+

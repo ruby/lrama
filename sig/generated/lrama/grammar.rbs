@@ -340,8 +340,8 @@ module Lrama
     # @rbs () -> bool
     def inline_locations?: () -> bool
 
-    # @rbs (RuleBuilder builder) -> bool
-    def rule_uses_locations?: (RuleBuilder builder) -> bool
+    # @rbs (RuleBuilder | Parameterized::Rhs) -> bool
+    def rule_uses_locations?: (RuleBuilder | Parameterized::Rhs) -> bool
 
     # @rbs () -> Enumerator[Parameterized::Rhs, void]
     def reachable_template_alternatives: () -> Enumerator[Parameterized::Rhs, void]

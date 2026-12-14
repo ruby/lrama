@@ -8,7 +8,7 @@ module Lrama
 
         attr_accessor explicit_empty: bool
 
-        attr_accessor symbols: Array[Node::RuleRhs::value]
+        attr_reader rhs: Array[Node::RuleRhs::value | Node::RuleRhs::Action]
 
         attr_accessor action: Node::RuleRhs::Action?
 
@@ -17,8 +17,11 @@ module Lrama
         # @rbs () -> void
         def initialize: () -> void
 
-        # @rbs (Grammar::Binding bindings) -> Node::RuleRhs::Action?
-        def resolve_action: (Grammar::Binding bindings) -> Node::RuleRhs::Action?
+        # @rbs () -> Array[Node::RuleRhs::value]
+        def symbols: () -> Array[Node::RuleRhs::value]
+
+        # @rbs (Grammar::Binding bindings, Node::RuleRhs::Action action) -> Node::RuleRhs::Action
+        def resolve_action: (Grammar::Binding bindings, Node::RuleRhs::Action action) -> Node::RuleRhs::Action
       end
     end
   end

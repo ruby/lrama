@@ -7,22 +7,25 @@ module Lrama
       class Rhs
         attr_accessor :location #: Lexer::Location?
         attr_accessor :explicit_empty #: bool
-        attr_accessor :symbols #: Array[Node::RuleRhs::value]
+        attr_reader :rhs #: Array[Node::RuleRhs::value | Node::RuleRhs::Action]
         attr_accessor :action #: Node::RuleRhs::Action?
         attr_accessor :precedence_sym #: Grammar::Symbol?
 
         # @rbs () -> void
         def initialize
-          @symbols = []
+          @rhs = []
           @action = nil
           @precedence_sym = nil
           @explicit_empty = false
         end
 
-        # @rbs (Grammar::Binding bindings) -> Node::RuleRhs::Action?
-        def resolve_action(bindings)
-          return unless action
+        # @rbs () -> Array[Node::RuleRhs::value]
+        def symbols
+          rhs.map { |node| node unless node.is_a?(Node::RuleRhs::Action) }.compact
+        end
 
+        # @rbs (Grammar::Binding bindings, Node::RuleRhs::Action action) -> Node::RuleRhs::Action
+        def resolve_action(bindings, action)
           resolved_code = Lexer::Token::UserCode.new(s_value: action.code.s_value, location: action.code.location)
           var_to_arg = {} #: Hash[String, String]
           symbols.each do |sym|

@@ -562,17 +562,21 @@ module Lrama
             first = rhs.first
             first = rhs[1] if first.is_a?(Node::RuleRhs::Empty)
             builder.location = (first || node).location
+            last = rhs.last
+            last = rhs[-2] if last.is_a?(Node::RuleRhs::Prec)
 
             rhs.each do |rhs_node|
               case rhs_node
               when Node::RuleRhs::Empty
                 builder.explicit_empty = true
-              when Node::RuleRhs::Symbol
-                builder.symbols << rhs_node
-              when Node::RuleRhs::InstantiateRule
-                builder.symbols << rhs_node
+              when Node::RuleRhs::Symbol, Node::RuleRhs::InstantiateRule
+                builder.rhs << rhs_node
               when Node::RuleRhs::Action
-                builder.action = rhs_node
+                if node.is_inline || rhs_node.equal?(last)
+                  builder.action = rhs_node
+                else
+                  builder.rhs << rhs_node
+                end
               when Node::RuleRhs::Prec
                 builder.precedence_sym = resolve_precedence_symbol(rhs_node)
               else
@@ -999,12 +1003,12 @@ module Lrama
     # @rbs () -> bool
     def inline_locations?
       return true if @rule_builders.any? { |builder| rule_uses_locations?(builder) }
-      return false unless parameterized_rules.any? { |rule| rule.rhs.any? { |rhs| uses_locations?(rhs.action) } }
+      return false unless parameterized_rules.any? { |rule| rule.rhs.any? { |rhs| rule_uses_locations?(rhs) } }
 
-      reachable_template_alternatives.any? { |rhs| uses_locations?(rhs.action) }
+      reachable_template_alternatives.any? { |rhs| rule_uses_locations?(rhs) }
     end
 
-    # @rbs (RuleBuilder builder) -> bool
+    # @rbs (RuleBuilder | Parameterized::Rhs) -> bool
     def rule_uses_locations?(builder)
       uses_locations?(builder.action) ||
         builder.rhs.any? { |node| node.is_a?(Node::RuleRhs::Action) && uses_locations?(node) }
