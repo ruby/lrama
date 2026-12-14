@@ -18,6 +18,18 @@ RSpec.describe Lrama::States do
       expect(states.states_count).to eq(22)
     end
 
+    it 'shares identical closures but keeps empty reductions local to each state' do
+      source = "%%\nstart: 'a' opt 'x' | 'b' opt 'y';\nopt: | 'c';\n"
+      pipeline = Lrama::Pipeline.new
+      states = pipeline.compute_states(pipeline.build_grammar(source, "shared.y"))
+      left, right = states.states.select { |state| state.closure.any?(&:empty_rule?) }
+
+      expect(left.closure).to equal(right.closure)
+      expect(left.reduces.first).not_to equal(right.reduces.first)
+      expect(left.reduces.first.look_ahead.map(&:name)).to eq(["'x'"])
+      expect(right.reduces.first.look_ahead.map(&:name)).to eq(["'y'"])
+    end
+
     it 'keeps equal rules and separate grammar instances distinct' do
       items = 2.times.map do
         grammar = Lrama::Parser.new("%%\nstart: 'a' | 'a';\n", "duplicate.y").parse

@@ -300,8 +300,8 @@ module Lrama
       return [state, true]
     end
 
-    # @rbs (State state) -> void
-    def setup_state(state)
+    # @rbs (State state, Hash[Bitmap::bitmap, [Array[State::Item], State::item_groups]] closures) -> void
+    def setup_state(state, closures)
       # closure: union of the precomputed closures of the nterms after the dot,
       # minus kernel items at position 0. Bit order == rule id order.
       closure_bits = nterm_closure_bits
@@ -314,6 +314,17 @@ module Lrama
       end
       bits &= ~kernel0
 
+      closure, groups = closures[bits] ||= begin
+        items = closure_items(bits).freeze
+        [items, State.group_items(items)]
+      end
+      state.closure = closure
+      @tracer.trace_closure(state)
+      state.compute_transitions_and_reduces(groups)
+    end
+
+    # @rbs (Bitmap::bitmap bits) -> Array[State::Item]
+    def closure_items(bits)
       closure = []
       unless bits == 0
         str = bits.to_s(2)
@@ -324,14 +335,7 @@ module Lrama
           break if i == 0
         end
       end
-
-      state.closure = closure
-
-      # Trace
-      @tracer.trace_closure(state)
-
-      # shift & reduce
-      state.compute_transitions_and_reduces
+      closure
     end
 
     # For each nterm A (by number), bitmap of rule ids in the LR(0) closure of
@@ -376,6 +380,8 @@ module Lrama
       # State queue
       states = []
       states_created = {}
+      closures = {} #: Hash[Bitmap::bitmap, [Array[State::Item], State::item_groups]]
+      destinations = {}.compare_by_identity #: Hash[Array[State::Item], State]
       @initial_items = {} #: Hash[Grammar::Rule, State::Item]
       @initial_items.compare_by_identity
       @initial_items_by_id = []
@@ -392,15 +398,18 @@ module Lrama
         # Trace
         @tracer.trace_state(state)
 
-        setup_state(state)
+        setup_state(state, closures)
 
         # `State#transitions` can not be used here
         # because `items_to_state` of the `state` is not set yet.
         state._transitions.each do |next_sym, to_items|
-          new_state, created = create_state(next_sym, to_items, states_created)
-          state.set_items_to_state(to_items, new_state)
-          state.set_lane_items(next_sym, new_state)
-          enqueue_state(states, new_state) if created
+          # Shared closure transitions reuse the exact same array of successor items.
+          destinations[to_items] ||= begin
+            new_state, created = create_state(next_sym, to_items, states_created)
+            enqueue_state(states, new_state) if created
+            new_state
+          end
+          state.set_items_to_state(to_items, destinations[to_items])
         end
       end
     end
