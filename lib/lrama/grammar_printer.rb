@@ -16,7 +16,7 @@ module Lrama
     # @rbs (Grammar grammar, mode: Symbol, source_path: String, ?logger: Logger?) -> void
     def initialize(grammar, mode:, source_path:, logger: nil)
       @grammar = grammar
-      @nonterminals = grammar.nterms.map(&:name).to_set
+      @symbol_names = grammar.symbols.flat_map { |symbol| [symbol.name, symbol.alias_name] }.compact.to_set
       @full = mode == :full
       @source_path = source_path
       @logger = logger
@@ -162,7 +162,7 @@ module Lrama
     # @rbs (String directive, Array[Grammar::Node::Symbol] symbols) -> String?
     def symbol_declaration(directive, symbols)
       # Inline expansion can remove nonterminals named in type declarations.
-      symbols = symbols.select { |symbol| @nonterminals.include?(symbol.id.s_value) }
+      symbols = symbols.select { |symbol| @symbol_names.include?(symbol.id.s_value) }
       return if symbols.empty?
 
       parts = [directive]

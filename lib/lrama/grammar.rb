@@ -405,6 +405,7 @@ module Lrama
 
     # @rbs () -> void
     def _evaluate_nodes
+      type_declarations = [] #: Array[Node::TypeDecl | Node::NtermDecl]
       @nodes.each do |node|
         validate_character_literals_in(node)
 
@@ -482,18 +483,8 @@ module Lrama
           node.tokens.each do |token|
             add_term(id: Grammar::Symbol::Id.from_token(token.id), alias_name: token.alias_name, token_id: token.token_id, tag: token.tag, replace: true, location: token.id.location)
           end
-        when Node::TypeDecl
-          node.symbols.each do |sym|
-            add_type(id: sym.id, tag: sym.tag)
-          end
-        when Node::NtermDecl
-          node.symbols.each do |sym|
-            if find_term_by_s_value(sym.id.s_value)
-              raise ParseError, sym.id.location.generate_error_message("symbol #{sym.id.s_value} redeclared as a nonterminal")
-            else
-              add_type(id: sym.id, tag: sym.tag)
-            end
-          end
+        when Node::TypeDecl, Node::NtermDecl
+          type_declarations << node
         when Node::PrecedenceDecl
           node.tokens.each do |token|
             sym = add_term(id: Grammar::Symbol::Id.from_token(token.id), tag: token.tag, location: token.id.location)
@@ -573,6 +564,22 @@ module Lrama
           add_parameterized_rule(rule)
         else
           raise "Unknown Node: #{node}"
+        end
+      end
+
+      # A %type declaration may precede the corresponding %token.
+      type_declarations.each do |node|
+        node.symbols.each do |sym|
+          id = Grammar::Symbol::Id.from_token(sym.id)
+          if id.char? || @symbols_resolver.find_symbol_by_id(id)&.term?
+            if node.is_a?(Node::NtermDecl)
+              raise ParseError, sym.id.location.generate_error_message("symbol #{id.name} redeclared as a nonterminal")
+            end
+
+            add_term(id: id, tag: sym.tag, location: sym.id.location)
+          else
+            add_type(id: sym.id, tag: sym.tag)
+          end
         end
       end
     end

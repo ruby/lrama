@@ -39,6 +39,23 @@ RSpec.describe Lrama::GrammarPrinter do
     expect(pipeline.build_grammar(out.string, "expanded.y").rules.map(&:display_name)).to eq(grammar.rules.map(&:display_name))
   end
 
+  it "preserves %type declarations for terminals and nonterminals" do
+    source = <<~GRAMMAR
+      %union { int i; }
+      %token NUM
+      %type <i> NUM s
+      %%
+      s: NUM { $$ = $1; };
+    GRAMMAR
+    pipeline = Lrama::Pipeline.new
+    grammar = pipeline.build_grammar(source, "input.y")
+    out = StringIO.new
+    described_class.new(grammar, mode: :full, source_path: "input.y").write(out)
+
+    expanded = pipeline.build_grammar(out.string, "expanded.y")
+    expect(expanded.rules.last.translated_code(expanded)).to eq(" (yyval.i) = (yyvsp[0].i); ")
+  end
+
   it "omits type declarations for expanded inline rules" do
     source = <<~GRAMMAR
       %union { int number; }

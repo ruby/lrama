@@ -79,11 +79,13 @@ module Lrama
 
           if sym
             if tag && (previous_tag = sym.tag)
+              previous = previous_tag.location
+              if previous && location
+                previous, location = [previous, location].sort_by { |loc| [loc.first_line, loc.first_column] }
+              end
               message = "%type redeclaration for #{id.name}"
               message = location&.generate_error_message(message) || message
-              if previous_tag.location
-                message += "\n" + previous_tag.location.generate_error_message("previous declaration")
-              end
+              message += "\n" + previous.generate_error_message("previous declaration") if previous
               raise message
             end
 
