@@ -149,7 +149,7 @@ module Lrama
 
       # @rbs (IO io, Lrama::State state) -> void
       def report_nonassoc_errors(io, state)
-        error_symbols = state.resolved_conflicts.select { |resolved| resolved.which == :error }.map { |error| error.symbol.display_name }
+        error_symbols = state.nonassoc_error_symbols.map(&:display_name)
 
         return if error_symbols.empty?
 
@@ -165,8 +165,9 @@ module Lrama
       def report_reduces(io, state)
         reduce_pairs = [] #: Array[[Lrama::Grammar::Symbol, Lrama::State::Action::Reduce]]
 
+        errors = state.nonassoc_error_symbols
         state.non_default_reduces.each do |reduce|
-          reduce.look_ahead&.each do |term|
+          (reduce.selected_look_ahead.compact - errors).each do |term|
             reduce_pairs << [term, reduce]
           end
         end

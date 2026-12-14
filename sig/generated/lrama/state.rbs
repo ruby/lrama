@@ -109,6 +109,9 @@ module Lrama
     # @rbs (Array[Item] closure) -> void
     def closure=: (Array[Item] closure) -> void
 
+    # @rbs () -> Array[Grammar::Symbol]
+    def nonassoc_error_symbols: () -> Array[Grammar::Symbol]
+
     # @rbs () -> Array[Action::Reduce]
     def non_default_reduces: () -> Array[Action::Reduce]
 
