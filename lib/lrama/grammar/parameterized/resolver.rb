@@ -11,9 +11,12 @@ module Lrama
         attr_accessor :inline_tags #: Hash[String, Lexer::Token::Tag?]
         attr_reader :inline_midrules #: Hash[Lexer::Location, String]
         attr_reader :inline_stack_builders #: Hash[Inline::Action::StackAction, RuleBuilder]
-        attr_accessor :rules #: Array[Rule]
+        attr_reader :rules #: Array[Rule]
         attr_reader :instantiations #: Hash[String, Node::RuleRhs::InstantiateRule]
         attr_accessor :created_lhs_list #: Array[Grammar::Symbol::Id]
+
+        # @rbs!
+        #   @inline_rules: Hash[String, Hash[Integer, Rule]]?
 
         # @rbs () -> void
         def initialize
@@ -30,7 +33,14 @@ module Lrama
 
         # @rbs (Rule rule) -> Array[Rule]
         def add_rule(rule)
+          @inline_rules = nil
           @rules << rule
+        end
+
+        # @rbs (Array[Rule] rules) -> Array[Rule]
+        def rules=(rules)
+          @inline_rules = nil
+          @rules = rules
         end
 
         # @rbs (Node::RuleRhs::InstantiateRule instantiate_rule) -> Rule?
@@ -40,13 +50,21 @@ module Lrama
 
         # @rbs (Node::RuleRhs::value node) -> Rule?
         def find_inline(node)
+          index = @inline_rules ||= begin
+            by_name = {} #: Hash[String, Hash[Integer, Rule]]
+            @rules.each do |rule|
+              next unless rule.inline?
+              (by_name[rule.name] ||= {})[rule.required_parameters_count] = rule
+            end
+            by_name
+          end
           arity = node.is_a?(Node::RuleRhs::InstantiateRule) ? node.args.length : 0
-          @rules.reverse_each.find { |rule| rule.inline? && rule.name == node.name && rule.required_parameters_count == arity }
+          index.dig(node.name, arity)
         end
 
         # @rbs (String lhs_s_value) -> Grammar::Symbol::Id?
         def created_lhs(lhs_s_value)
-          @created_lhs_list.reverse.find { |created_lhs| created_lhs.name == lhs_s_value }
+          @created_lhs_list.reverse_each.find { |created_lhs| created_lhs.name == lhs_s_value }
         end
 
         # @rbs () -> Array[Rule]
