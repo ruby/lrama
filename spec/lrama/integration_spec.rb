@@ -374,6 +374,14 @@ RSpec.describe "integration" do
         STR
         test_parser("parameterized", "1 \n 2; 3 4", expected, preprocess: preprocess)
       end
+
+      it "preserves the value of a midrule action after #{preprocess ? 'grammar preprocessing' : 'normal expansion'}" do
+        test_parser("parameterized", ";1 2", "101", preprocess: preprocess)
+      end
+
+      it "keeps the final action before %prec after #{preprocess ? 'grammar preprocessing' : 'normal expansion'}" do
+        test_parser("parameterized", ";2", "12", preprocess: preprocess)
+      end
     end
   end
 
