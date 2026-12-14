@@ -216,6 +216,11 @@ module Lrama
       return a
     end
 
+    # @rbs (State::Action::Goto edge) -> State
+    def goto_destination(edge)
+      follow_eliminated_unit_rules(edge.from_state, edge.to_state)
+    end
+
     private
 
     # Compute these
