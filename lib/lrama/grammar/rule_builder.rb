@@ -288,7 +288,7 @@ module Lrama
           next unless ref.index
 
           token.invalid_ref(ref, "Can not refer following component. #{ref.index} >= #{position}.") if ref.index >= position
-          next if ref.type == :at
+          next if ref.type == :at || ref.index <= 0
 
           mark_rhs_node_referred(symbols[ref.index - 1])
         end

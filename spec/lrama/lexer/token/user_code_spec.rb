@@ -5,6 +5,11 @@ RSpec.describe Lrama::Lexer::Token::UserCode do
     let(:grammar_file) { Lrama::Lexer::GrammarFile.new("test.y", "") }
     let(:location) { Lrama::Lexer::Location.new(grammar_file: grammar_file, first_line: 1, first_column: 0, last_line: 1, last_column: 2) }
 
+    it "reads signed semantic value offsets in decimal" do
+      references = described_class.new(s_value: "$-08 $<long>-010", location: location).references
+      expect(references.map(&:index)).to eq([-8, -10])
+    end
+
     it "returns references in user code" do
       # $$
       references = Lrama::Lexer::Token::UserCode.new(s_value: " $$ ", location: location).references

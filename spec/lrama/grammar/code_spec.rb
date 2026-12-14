@@ -353,6 +353,24 @@ RSpec.describe Lrama::Grammar::Code do
         end
       end
 
+      context "references before the start of the rule" do
+        let(:y) do
+          <<~GRAMMAR
+            %%
+            start: 'x' 'y' expr;
+            expr: { } { } { $$ = $0 + $-1; };
+          GRAMMAR
+        end
+
+        it "does not mark midrule values as referenced" do
+          expect(grammar.rules.last.rhs.map(&:name)).to eq(['$@1', '$@2'])
+        end
+
+        it "translates negative offsets relative to the start of the rule" do
+          expect(grammar.rules.last.translated_code(grammar)).to eq(" (yyval) = (yyvsp[-2]) + (yyvsp[-3]); ")
+        end
+      end
+
       context "$0 is used" do
         [["STR", -1], ["%empty", 0]].each do |rhs, offset|
           context "with #{rhs} on the right-hand side" do
@@ -372,10 +390,10 @@ RSpec.describe Lrama::Grammar::Code do
             end
 
             context "with an explicit tag" do
-              let(:action) { "$$ = $<i>0;" }
+              let(:action) { "$$ = $<i>0 + $<i>-1;" }
 
               it "uses the explicit tag" do
-                expect(grammar.rules.last.translated_code(grammar)).to eq(" (yyval.i) = (yyvsp[#{offset}].i); ")
+                expect(grammar.rules.last.translated_code(grammar)).to eq(" (yyval.i) = (yyvsp[#{offset}].i) + (yyvsp[#{offset - 1}].i); ")
               end
             end
 
