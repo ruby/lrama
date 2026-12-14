@@ -50,7 +50,7 @@ module Lrama
 
         type symbol_index_entry = [ Integer, Grammar::Symbol ]
 
-        type symbol_index = [ Hash[::Symbol, Hash[String, symbol_index_entry]], Hash[String, symbol_index_entry] ]
+        type symbol_index = [ Hash[::Symbol, Hash[String | Integer, symbol_index_entry]], Hash[String, symbol_index_entry] ]
 
         attr_reader terms: Array[Grammar::Symbol]
 
@@ -145,6 +145,9 @@ module Lrama
         #
         # @rbs () -> symbol_index
         def symbol_index: () -> symbol_index
+
+        # @rbs (Grammar::Symbol::Id id) -> (String | Integer)
+        def symbol_key: (Grammar::Symbol::Id id) -> (String | Integer)
 
         # @rbs (symbol_index index, Grammar::Symbol sym, Integer rank) -> void
         def index_symbol: (symbol_index index, Grammar::Symbol sym, Integer rank) -> void

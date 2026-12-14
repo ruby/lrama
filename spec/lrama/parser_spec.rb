@@ -193,12 +193,14 @@ RSpec.describe Lrama::Parser do
 
     ["", "%token 'A' 65\n"].each do |declaration|
       it "accepts equivalent character spellings with #{declaration.inspect}" do
-        literals = [%q('A'), %q('\101'), %q('\x41')]
+        literals = [%q('\101'), %q('A'), %q('\x41'), %q('?'), %q('\?')]
         grammar = Lrama::Parser.new("#{declaration}%%\nstart: #{literals.join(' ')};\n", "character.y").parse
         grammar.prepare
         grammar.validate!
 
-        expect(grammar.rules.last.rhs.map(&:token_id)).to eq([65, 65, 65])
+        rhs = grammar.rules.last.rhs
+        expect(rhs.map(&:token_id)).to eq([65, 65, 65, 63, 63])
+        expect(rhs.uniq.map(&:token_id)).to eq([65, 63])
       end
     end
 
