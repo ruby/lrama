@@ -99,6 +99,12 @@ RSpec.describe "lrama diff" do
     expect(run_diff("--old-lr-type=lalr", "--new-lr-type=ielr", path, path)).to match([include("split 1"), "", 0])
   end
 
+  it "ignores PSLR state limits when forcing LALR and IELR" do
+    path = fixture_path("command/pslr_growth_limit.y")
+    expect(run_diff("--old-lr-type=lalr", "--new-lr-type=ielr", "-Dpslr.max-states=2", path, path))
+      .to match([include("unchanged"), "", 0])
+  end
+
   it "writes the selected report to a file" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "diff.txt")

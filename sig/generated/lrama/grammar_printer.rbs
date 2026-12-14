@@ -32,6 +32,10 @@ module Lrama
     # @rbs (IO | StringIO io) -> void
     def print_generated_types: (IO | StringIO io) -> void
 
+    # Flattened rules no longer carry the arguments used to infer their context.
+    # @rbs (IO | StringIO io) -> void
+    def print_inherited_lexer_contexts: (IO | StringIO io) -> void
+
     # @rbs () -> void
     def warn_about_rule_order: () -> void
 

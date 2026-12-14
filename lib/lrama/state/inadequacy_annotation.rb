@@ -72,28 +72,14 @@ module Lrama
         # If a later rule discards the shift, the earliest unresolved reduction wins.
         first_unresolved_reduce = nil
         reduces.each do |reduce|
-          reduce_prec = reduce.rule.precedence
-          unless reduce_prec
+          case State.resolve_shift_reduce(shift_prec, reduce.rule.precedence)
+          when nil
             first_unresolved_reduce ||= reduce
-            next
-          end
-
-          return [first_unresolved_reduce || reduce] if shift_prec < reduce_prec
-          next if shift_prec > reduce_prec
-
-          case shift_prec.type
-          when :precedence
-            first_unresolved_reduce ||= reduce
-          when :right
-            next
-          when :left
+          when :reduce
             return [first_unresolved_reduce || reduce]
-          when :nonassoc
+          when :error
             # An explicit syntax error overrides every remaining action for this token.
-            # https://www.gnu.org/software/bison/manual/html_node/Using-Precedence.html
             return []
-          else
-            raise "Unknown precedence type. #{shift_prec.type}"
           end
         end
 

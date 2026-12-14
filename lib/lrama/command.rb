@@ -48,6 +48,9 @@ module Lrama
       states.validate!(@logger)
       render_output(context, grammar)
       @warnings.warn(grammar, states)
+    rescue States::StateLimitExceeded => e
+      @logger.error(e.message)
+      exit false
     end
 
     def read_input
@@ -70,7 +73,7 @@ module Lrama
     end
 
     def write_graph_snapshot(grammar, states)
-      graph = Automaton::GraphBuilder.build(states, grammar, lr_type: grammar.ielr_defined? ? :ielr : :lalr,
+      graph = Automaton::GraphBuilder.build(states, grammar, lr_type: grammar.lr_type,
                                             grammar_file: @options.grammar_file, defines: @options.define)
       File.binwrite(@options.graph_snapshot_file, Automaton::Snapshot.dump(graph))
     end
@@ -102,6 +105,9 @@ module Lrama
         error_recovery: @options.error_recovery,
       ).render
       File.write(@options.outfile, out.string)
+    rescue StaticLookahead::GenerationError => e
+      raise if @options.debug
+      abort format_error_message(e.message)
     end
   end
 end
