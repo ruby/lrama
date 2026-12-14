@@ -87,7 +87,7 @@ module Lrama
             # It need to wrap an identifier with brackets to use ".-" for identifiers
             \$(#{Lrama::Lexer::TAG_PATTERN})?(?:
               (\$)                            # $$, $<long>$
-            | (\d+)                           # $1, $2, $<long>1
+            | (-?\d+)                         # $1, $0, $-1, $<long>-1
             | ([a-zA-Z_][a-zA-Z0-9_]*)        # $foo, $expr, $<long>program (named reference without brackets)
             | \[([a-zA-Z_.][-a-zA-Z0-9_.]*)\] # $[expr.right], $[expr-right], $<long>[expr.right] (named reference with brackets)
             )
@@ -117,9 +117,10 @@ module Lrama
             when scanner[2] # $$, $<long>$
               tag = scanner[1] ? Lrama::Lexer::Token::Tag.new(s_value: scanner[1]) : nil
               return Lrama::Grammar::Reference.new(type: :dollar, name: "$", ex_tag: tag, first_column: start, last_column: last_column)
-            when scanner[3] # $1, $2, $<long>1
+            when scanner[3] # $1, $0, $-1, $<long>-1
               tag = scanner[1] ? Lrama::Lexer::Token::Tag.new(s_value: scanner[1]) : nil
-              return Lrama::Grammar::Reference.new(type: :dollar, number: Integer(scanner[3]), index: Integer(scanner[3]), ex_tag: tag, first_column: start, last_column: last_column)
+              number = Integer(scanner[3], 10)
+              return Lrama::Grammar::Reference.new(type: :dollar, number: number, index: number, ex_tag: tag, first_column: start, last_column: last_column)
             when scanner[4] # $foo, $expr, $<long>program (named reference without brackets)
               tag = scanner[1] ? Lrama::Lexer::Token::Tag.new(s_value: scanner[1]) : nil
               return Lrama::Grammar::Reference.new(type: :dollar, name: scanner[4], ex_tag: tag, first_column: start, last_column: last_column)
