@@ -135,50 +135,47 @@ RSpec.describe Lrama::Grammar do
 
       it 'raises error with message' do
         expect { grammar.validate! }
-          .to raise_error('[BUG] LHS of + -> ε (line: 15) is terminal symbol. It should be nonterminal symbol.')
+          .to raise_error('rule given for +, which is a token (line: 15)')
       end
     end
 
-    context 'when multiple rules have term as lhs' do
-      before do
-        lhs1 = Lrama::Grammar::Symbol.new(id: symbol_id('+'), term: true)
-        lhs2 = Lrama::Grammar::Symbol.new(id: symbol_id('expr'), term: false)
-        lhs3 = Lrama::Grammar::Symbol.new(id: symbol_id('-'), term: true)
-        rule1 = Lrama::Grammar::Rule.new(
-          id: 1,
-          _lhs: Lrama::Grammar::Symbol::Id.new(name: '+', kind: :ident),
-          rhs: [],
-          token_code: nil,
-          lineno: 15
-        )
-        rule2 = Lrama::Grammar::Rule.new(
-          id: 2,
-          _lhs: Lrama::Grammar::Symbol::Id.new(name: 'expr', kind: :ident),
-          rhs: [],
-          token_code: nil,
-          lineno: 20
-        )
-        rule3 = Lrama::Grammar::Rule.new(
-          id: 3,
-          _lhs: Lrama::Grammar::Symbol::Id.new(name: '-', kind: :ident),
-          rhs: [],
-          token_code: nil,
-          lineno: 25
-        )
-        rule1.lhs = lhs1
-        rule2.lhs = lhs2
-        rule3.lhs = lhs3
+    it "points to each token used as a rule's left-hand side" do
+      source = <<~GRAMMAR
+        %token NUM PLUS
+        %%
+        NUM: %empty | PLUS;
+        expr: NUM;
+        PLUS: %empty;
+      GRAMMAR
+      grammar = Lrama::Parser.new(source, "rules.y").parse
+      grammar.prepare
 
-        grammar.rules = [rule1, rule2, rule3]
-      end
+      expect { grammar.validate! }.to raise_error(ParseError, <<~ERROR)
+        rules.y:3:0: rule given for NUM, which is a token
+           3 | NUM: %empty | PLUS;
+             | ^~~
 
-      it 'raises error with all messages joined' do
-        expected_message = "[BUG] LHS of + -> ε (line: 15) is terminal symbol. It should be nonterminal symbol.\n" \
-                            '[BUG] LHS of - -> ε (line: 25) is terminal symbol. It should be nonterminal symbol.'
+        rules.y:5:0: rule given for PLUS, which is a token
+           5 | PLUS: %empty;
+             | ^~~~
+      ERROR
+    end
 
-        expect { grammar.validate! }
-          .to raise_error(expected_message)
-      end
+    it "rejects a token as the explicit start symbol" do
+      source = <<~GRAMMAR
+        %start NUM
+        %token NUM
+        %%
+        expr: NUM;
+      GRAMMAR
+      grammar = Lrama::Parser.new(source, "start.y").parse
+      grammar.prepare
+
+      expect { grammar.validate! }.to raise_error(ParseError, <<~ERROR)
+        start.y:1:7: the start symbol NUM is a token
+           1 | %start NUM
+             |        ^~~
+      ERROR
     end
 
     context 'when rules array is empty' do
