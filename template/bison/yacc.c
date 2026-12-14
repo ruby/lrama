@@ -1321,7 +1321,7 @@ yy_free_repairs(yy_repairs *reps<%= output.user_formals %>)
 }
 
 static int
-yy_process_repairs(yy_repairs *reps, yysymbol_kind_t token)
+yy_process_repairs(yy_repairs *reps, yysymbol_kind_t token<%= output.user_formals %>)
 {
   int yyn;
   int yystate = *reps->state;
@@ -1331,7 +1331,25 @@ yy_process_repairs(yy_repairs *reps, yysymbol_kind_t token)
   goto yyrecover_backup;
 
 yyrecover_newstate:
-  // TODO: check reps->stack_length
+  if (reps->state - reps->states + 1 == reps->stack_length)
+    {
+      YYPTRDIFF_T used = reps->stack_length;
+      if (used >= YYMAXDEPTH)
+        return 0;
+
+      YYPTRDIFF_T size = used > YYMAXDEPTH / 2 ? YYMAXDEPTH : 2 * used;
+      if (size > YYSIZE_MAXIMUM / YYSIZEOF (yy_state_t))
+        return 0;
+      yy_state_t *states = (yy_state_t *) YYMALLOC (size * sizeof (yy_state_t));
+      if (!states)
+        return 0;
+
+      YYCOPY (states, reps->states, used);
+      YYFREE (reps->states);
+      reps->states = states;
+      reps->state = states + used - 1;
+      reps->stack_length = size;
+    }
   reps->state += 1;
   *reps->state = (yy_state_t) yystate;
 
@@ -1411,13 +1429,15 @@ yyrecover(yy_state_t *yyss, yy_state_t *yyssp, int yychar<%= output.user_formals
   head->repair_length = 0;
   head->prev_repair = 0;
 
-  stack_length = (stack_length * 2 > 100) ? (stack_length * 2) : 100;
   count++;
 
   while (current)
     {
       int yystate = *current->state;
       int yyn = yypact[yystate];
+      stack_length = current->stack_length;
+      if (current->state - current->states + 1 == stack_length && stack_length < YYMAXDEPTH)
+        ++stack_length;
       /* See also: yypcontext_expected_tokens */
       if (!yypact_value_is_default (yyn))
         {
@@ -1445,9 +1465,9 @@ yyrecover(yy_state_t *yyss, yy_state_t *yyssp, int yychar<%= output.user_formals
                   reps->repair.term = (yysymbol_kind_t) yyx;
 
                   /* Process PDA assuming next token is yyx */
-                  if (! yy_process_repairs (reps, (yysymbol_kind_t)yyx))
+                  if (! yy_process_repairs (reps, (yysymbol_kind_t)yyx<%= output.user_args %>))
                     {
-                      YYFREE (reps);
+                      yy_free_repairs (reps<%= output.user_args %>);
                       continue;
                     }
 
