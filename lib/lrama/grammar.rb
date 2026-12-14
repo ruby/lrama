@@ -53,6 +53,7 @@ module Lrama
     #   @error_tokens: Array[ErrorToken]
     #   @symbols_resolver: Symbols::Resolver
     #   @types: Array[Type]
+    #   @type_locations: Hash[String, Lexer::Location]
     #   @rule_builders: Array[RuleBuilder]
     #   @rules: Array[Rule]
     #   @sym_to_rules: Hash[Integer, Array[Rule]]
@@ -126,6 +127,7 @@ module Lrama
       @parse_params = []
       @symbols_resolver = Grammar::Symbols::Resolver.new
       @types = []
+      @type_locations = {}
       @rule_builders = []
       @rules = []
       @sym_to_rules = {}
@@ -180,6 +182,14 @@ module Lrama
 
     # @rbs (id: Lexer::Token::Base, tag: Lexer::Token::Tag?) -> Array[Type]
     def add_type(id:, tag:)
+      if (previous = @type_locations[id.s_value])
+        return @types unless tag
+
+        message = id.location.generate_error_message("%type redeclaration for #{id.s_value}")
+        raise ParseError, message + "\n" + previous.generate_error_message("previous declaration")
+      end
+
+      @type_locations[id.s_value] = id.location if tag
       @types << Type.new(id: Grammar::Symbol::Id.from_token(id), tag: tag)
     end
 

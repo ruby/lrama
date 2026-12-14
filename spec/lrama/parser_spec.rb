@@ -887,6 +887,29 @@ RSpec.describe Lrama::Parser do
     end
 
     [
+      "%type <i> start\n%type <l> start",
+      "%nterm <i> start\n%type <i> start",
+      "%type <i> start\n%nterm <l> start",
+    ].each do |declarations|
+      it "rejects a redeclared nonterminal type: #{declarations.inspect}" do
+        y = "%union { int i; long l; }\n#{declarations}\n%%\nstart: %empty;\n"
+
+        expect { Lrama::Parser.new(y, "redeclared_type.y").parse }
+          .to raise_error(/redeclared_type.y:3:\d+: %type redeclaration for start.*redeclared_type.y:2:\d+: previous declaration/m)
+      end
+    end
+
+    ["%type <i> start\n%nterm start", "%nterm start\n%type <i> start"].each do |declarations|
+      it "keeps a nonterminal type across an untyped declaration: #{declarations.inspect}" do
+        y = "%union { int i; }\n#{declarations}\n%%\nstart: %empty;\n"
+        grammar = Lrama::Parser.new(y, "redeclared_type.y").parse
+        grammar.prepare
+
+        expect(grammar.find_symbol_by_s_value!("start").tag).to eq(T::Tag.new(s_value: "<i>"))
+      end
+    end
+
+    [
       "%left PLUS\n%token <i> PLUS \"+\"",
       "%token PLUS \"+\"\n%left <i> PLUS",
       "%left <i> PLUS\n%token PLUS \"+\"",

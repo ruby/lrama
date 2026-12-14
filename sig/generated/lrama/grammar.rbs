@@ -44,6 +44,8 @@ module Lrama
 
     @types: Array[Type]
 
+    @type_locations: Hash[String, Lexer::Location]
+
     @rule_builders: Array[RuleBuilder]
 
     @rules: Array[Rule]
