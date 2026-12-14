@@ -312,6 +312,21 @@ RSpec.describe Lrama::Output do
   end
 
   describe "#render" do
+    context "when file names contain quotes or backslashes" do
+      let(:text) { "%{\nint x;\n%}\n%union { int i; }\n%%\ns: 'a' { x = 1; };\n" }
+      let(:grammar_file_path) { 'src\quote"name.y' }
+      let(:output_file_path) { 'build\1"parser.c' }
+      let(:header_file_path) { 'build\parser.h' }
+
+      it "quotes the grammar and output names in #line directives" do
+        output.render
+
+        grammar_name = '"src\\\\quote\"name.y"'
+        expect(out.string.scan(/^#line \d+ (.*)$/).flatten.uniq).to contain_exactly(grammar_name, '"build\\\\1\"parser.c"')
+        expect(header_out.string.scan(/^#line \d+ (.*)$/).flatten.uniq).to contain_exactly(grammar_name, '"build\\\\parser.h"')
+      end
+    end
+
     context "with repeated declarations" do
       let(:grammar_file_path) { "blocks.y" }
       let(:text) do

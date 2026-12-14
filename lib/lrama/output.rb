@@ -8,7 +8,7 @@ module Lrama
     extend Forwardable
     include Tracer::Duration
 
-    attr_reader :grammar_file_path, :context, :grammar, :error_recovery, :include_header
+    attr_reader :grammar_file_path, :quoted_grammar_file_path, :context, :grammar, :error_recovery, :include_header
 
     def_delegators "@context", :yyfinal, :yylast, :yyntokens, :yynnts, :yynrules, :yynstates,
                                :yymaxutok, :yypact_ninf, :yytable_ninf
@@ -23,6 +23,7 @@ module Lrama
       @output_file_path = output_file_path
       @template_name = template_name
       @grammar_file_path = grammar_file_path
+      @quoted_grammar_file_path = quote_filename(grammar_file_path)
       @header_out = header_out
       @header_file_path = header_file_path
       @context = context
@@ -131,7 +132,7 @@ module Lrama
 
         <<-STR
     case #{sym.enum_name}: /* #{sym.comment}  */
-#line #{sym.printer.lineno} "#{@grammar_file_path}"
+#line #{sym.printer.lineno} #{@quoted_grammar_file_path}
          {#{sym.printer.translated_code(sym.tag)}}
 #line [@oline@] [@ofile@]
         break;
@@ -146,7 +147,7 @@ module Lrama
 
         <<-STR
     case #{sym.enum_name}: /* #{sym.comment}  */
-#line #{sym.destructor.lineno} "#{@grammar_file_path}"
+#line #{sym.destructor.lineno} #{@quoted_grammar_file_path}
          {#{sym.destructor.translated_code(sym.tag)}}
 #line [@oline@] [@ofile@]
         break;
@@ -161,7 +162,7 @@ module Lrama
 
       <<-STR
         #{comment}
-#line #{@grammar.initial_action.line} "#{@grammar_file_path}"
+#line #{@grammar.initial_action.line} #{@quoted_grammar_file_path}
         {#{@grammar.initial_action.translated_code}}
       STR
     end
@@ -171,7 +172,7 @@ module Lrama
 
       <<-STR
         #{comment}
-#line #{@grammar.after_shift.line} "#{@grammar_file_path}"
+#line #{@grammar.after_shift.line} #{@quoted_grammar_file_path}
         {#{@grammar.after_shift.s_value}(#{parse_param_name});}
 #line [@oline@] [@ofile@]
       STR
@@ -182,7 +183,7 @@ module Lrama
 
       <<-STR
         #{comment}
-#line #{@grammar.before_reduce.line} "#{@grammar_file_path}"
+#line #{@grammar.before_reduce.line} #{@quoted_grammar_file_path}
         {#{@grammar.before_reduce.s_value}(yylen#{user_args});}
 #line [@oline@] [@ofile@]
       STR
@@ -193,7 +194,7 @@ module Lrama
 
       <<-STR
         #{comment}
-#line #{@grammar.after_reduce.line} "#{@grammar_file_path}"
+#line #{@grammar.after_reduce.line} #{@quoted_grammar_file_path}
         {#{@grammar.after_reduce.s_value}(yylen#{user_args});}
 #line [@oline@] [@ofile@]
       STR
@@ -204,7 +205,7 @@ module Lrama
 
       <<-STR
         #{comment}
-#line #{@grammar.after_shift_error_token.line} "#{@grammar_file_path}"
+#line #{@grammar.after_shift_error_token.line} #{@quoted_grammar_file_path}
         {#{@grammar.after_shift_error_token.s_value}(#{parse_param_name});}
 #line [@oline@] [@ofile@]
       STR
@@ -215,7 +216,7 @@ module Lrama
 
       <<-STR
         #{comment}
-#line #{@grammar.after_pop_stack.line} "#{@grammar_file_path}"
+#line #{@grammar.after_pop_stack.line} #{@quoted_grammar_file_path}
         {#{@grammar.after_pop_stack.s_value}(#{len}#{user_args});}
 #line [@oline@] [@ofile@]
       STR
@@ -227,7 +228,7 @@ module Lrama
 
         <<-STR
     case #{sym.enum_name}: /* #{sym.comment}  */
-#line #{sym.error_token.lineno} "#{@grammar_file_path}"
+#line #{sym.error_token.lineno} #{@quoted_grammar_file_path}
          {#{sym.error_token.translated_code(sym.tag)}}
 #line [@oline@] [@ofile@]
         break;
@@ -251,7 +252,7 @@ module Lrama
 
         <<-STR
   case #{rule.id + 1}: /* #{rule.as_comment}  */
-#line #{code.line} "#{@grammar_file_path}"
+#line #{code.line} #{@quoted_grammar_file_path}
 #{spaces}{#{rule.translated_code(@grammar)}}
 #line [@oline@] [@ofile@]
     break;
@@ -402,7 +403,7 @@ module Lrama
       return "" if nodes.empty?
 
       nodes.map do |node|
-        %Q(#line #{node.code.first_line} "#{grammar_file_path}"\n#{node.code.s_value}\n)
+        %Q(#line #{node.code.first_line} #{@quoted_grammar_file_path}\n#{node.code.s_value}\n)
       end.join + "#line [@oline@] [@ofile@]\n"
     end
 
@@ -452,12 +453,17 @@ module Lrama
       result + tmp
     end
 
+    def quote_filename(path)
+      escaped = path.gsub(/["\\\r\n]/) { |char| char.dump[1...-1] }
+      %("#{escaped}")
+    end
+
     def replace_special_variables(str, ofile)
-      quoted_ofile = "\"#{ofile}\""
+      quoted_ofile = quote_filename(ofile)
       str.each_line.with_index(1).map do |line, i|
         if line.include?("[@o")
           line.gsub!("[@oline@]", (i + 1).to_s)
-          line.gsub!("[@ofile@]", quoted_ofile)
+          line.gsub!("[@ofile@]") { quoted_ofile }
         end
         line
       end.join
