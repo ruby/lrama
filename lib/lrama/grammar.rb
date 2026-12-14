@@ -315,6 +315,10 @@ module Lrama
       validate_no_precedence_for_nterm!
       validate_rule_lhs_is_nterm!
       validate_duplicated_precedence!
+
+      if (start = @start_nterm) && find_term_by_s_value(start.s_value)
+        raise ParseError, start.location.generate_error_message("the start symbol #{start.s_value} is a token")
+      end
     end
 
     # @rbs (Grammar::Symbol sym) -> Array[Rule]
@@ -934,12 +938,13 @@ module Lrama
       rules.each do |rule|
         next if rule.lhs.nterm?
 
-        errors << "[BUG] LHS of #{rule.display_name} (line: #{rule.lineno}) is terminal symbol. It should be nonterminal symbol."
+        message = "rule given for #{rule.lhs.name}, which is a token"
+        errors << (rule._lhs_location&.generate_error_message(message) || "#{message} (line: #{rule.lineno})")
       end
 
       return if errors.empty?
 
-      raise errors.join("\n")
+      raise ParseError, errors.uniq.join("\n")
     end
 
     # # @rbs () -> void
