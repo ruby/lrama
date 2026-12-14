@@ -13,9 +13,10 @@ module Lrama
         attr_reader :inline_stack_builders #: Hash[Inline::Action::StackAction, RuleBuilder]
         attr_reader :rules #: Array[Rule]
         attr_reader :instantiations #: Hash[String, Node::RuleRhs::InstantiateRule]
-        attr_accessor :created_lhs_list #: Array[Grammar::Symbol::Id]
+        attr_reader :reserved_names #: Set[String]
 
         # @rbs!
+        #   @created_lhs: Hash[String, Grammar::Symbol::Id]
         #   @inline_rules: Hash[String, Hash[Integer, Rule]]?
 
         # @rbs () -> void
@@ -28,7 +29,8 @@ module Lrama
           @inline_stack_builders = {}
           @rules = []
           @instantiations = {}
-          @created_lhs_list = []
+          @reserved_names = Set.new
+          @created_lhs = {}
         end
 
         # @rbs (Rule rule) -> Array[Rule]
@@ -62,9 +64,21 @@ module Lrama
           index.dig(node.name, arity)
         end
 
-        # @rbs (String lhs_s_value) -> Grammar::Symbol::Id?
-        def created_lhs(lhs_s_value)
-          @created_lhs_list.reverse_each.find { |created_lhs| created_lhs.name == lhs_s_value }
+        # @rbs (Node::RuleRhs::InstantiateRule node) -> Grammar::Symbol::Id?
+        def created_lhs(node)
+          @created_lhs[node.expression]
+        end
+
+        # @rbs (Node::RuleRhs::InstantiateRule node, String base) -> Grammar::Symbol::Id
+        def create_lhs(node, base)
+          name = base
+          suffix = 2
+          while @reserved_names.include?(name) || @instantiations.key?(name)
+            name = "#{base}_#{suffix}"
+            suffix += 1
+          end
+          @instantiations[name] = node
+          @created_lhs[node.expression] = Grammar::Symbol::Id.new(name: name, kind: :ident)
         end
 
         # @rbs () -> Array[Rule]

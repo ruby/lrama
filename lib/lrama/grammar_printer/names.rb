@@ -21,11 +21,11 @@ module Lrama
         @origins = {} #: Hash[String, [String, String]]
         grammar.parameterized_resolver.instantiations.each do |name, invocation|
           if IDENTIFIER.match?(name)
-            @origins[name] = [name, expression(invocation)]
+            @origins[name] = [name, invocation.expression]
           else
             output_name = reserve_name(mangle(name))
             @names[name] = output_name
-            @origins[output_name] = [name, expression(invocation)]
+            @origins[output_name] = [name, invocation.expression]
           end
         end
         return if shared.empty?
@@ -71,14 +71,6 @@ module Lrama
         end
         @used.add(candidate)
         candidate
-      end
-
-      # @rbs (Grammar::Node::RuleRhs::InstantiateRule invocation) -> String
-      def expression(invocation)
-        args = invocation.args.map do |arg|
-          arg.is_a?(Grammar::Node::RuleRhs::InstantiateRule) ? expression(arg) : arg.name
-        end
-        "#{invocation.name}(#{args.join(', ')})"
       end
     end
   end

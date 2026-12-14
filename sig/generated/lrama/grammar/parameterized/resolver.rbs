@@ -20,7 +20,9 @@ module Lrama
 
         attr_reader instantiations: Hash[String, Node::RuleRhs::InstantiateRule]
 
-        attr_accessor created_lhs_list: Array[Grammar::Symbol::Id]
+        attr_reader reserved_names: Set[String]
+
+        @created_lhs: Hash[String, Grammar::Symbol::Id]
 
         @inline_rules: Hash[String, Hash[Integer, Rule]]?
 
@@ -39,8 +41,11 @@ module Lrama
         # @rbs (Node::RuleRhs::value node) -> Rule?
         def find_inline: (Node::RuleRhs::value node) -> Rule?
 
-        # @rbs (String lhs_s_value) -> Grammar::Symbol::Id?
-        def created_lhs: (String lhs_s_value) -> Grammar::Symbol::Id?
+        # @rbs (Node::RuleRhs::InstantiateRule node) -> Grammar::Symbol::Id?
+        def created_lhs: (Node::RuleRhs::InstantiateRule node) -> Grammar::Symbol::Id?
+
+        # @rbs (Node::RuleRhs::InstantiateRule node, String base) -> Grammar::Symbol::Id
+        def create_lhs: (Node::RuleRhs::InstantiateRule node, String base) -> Grammar::Symbol::Id
 
         # @rbs () -> Array[Rule]
         def redefined_rules: () -> Array[Rule]

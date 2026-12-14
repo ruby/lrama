@@ -790,6 +790,8 @@ module Lrama
     # @rbs () -> void
     def normalize_rules
       add_accept_rule
+      @parameterized_resolver.reserved_names.merge(terms.map(&:name))
+      @parameterized_resolver.reserved_names.merge(@rule_builders.map { |builder| builder.lhs&.name }.compact)
       setup_rules
       seen = Set.new #: Set[Integer]
       @rule_builders.each do |builder|
@@ -1005,7 +1007,7 @@ module Lrama
         return unless rule
 
         bindings = Binding.new(rule.parameters, node.args)
-        [rule, bindings.concatenated_args_str(node), bindings]
+        [rule, node.expression, bindings]
       when Node::RuleRhs::Symbol
         rule = @parameterized_resolver.find_inline(node)
         [rule, node.name, nil] if rule
