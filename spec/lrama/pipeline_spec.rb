@@ -23,6 +23,12 @@ RSpec.describe "Lrama::Pipeline" do
     expect(lalr).not_to be_ielr_defined
   end
 
+  it "rejects an api.prefix that is not a C identifier" do
+    pipeline = Lrama::Pipeline.new(define: { "api.prefix" => "invalid-prefix" })
+    expect { pipeline.build_grammar("%%\nstart: %empty;", "prefix.y") }
+      .to raise_error(/invalid value for %define api\.prefix/)
+  end
+
   describe "%define api.token.raw" do
     let(:pipeline) { Lrama::Pipeline.new }
 

@@ -62,10 +62,15 @@ module Lrama
       end
     end
 
+    def api_prefix
+      @grammar.define.fetch("api.prefix", "yy")
+    end
+
     # A part of b4_token_enums
     def token_enums
       tokens = @context.yytokentype
       tokens.map.with_index do |(s_value, token_id, display_name), index|
+        s_value = s_value.sub(/\AYY/, api_prefix.upcase) if %w[YYEMPTY YYEOF YYerror YYUNDEF].include?(s_value)
         s = sprintf("%s = %d%s", s_value, token_id, index == tokens.length - 1 ? "" : ",")
 
         if display_name
@@ -374,7 +379,7 @@ module Lrama
 
     def b4_cpp_guard__b4_spec_mapped_header_file
       if @header_file_path
-        "YY_YY_" + @header_file_path.gsub(/[^a-zA-Z_0-9]+/, "_").upcase + "_INCLUDED"
+        "YY_#{api_prefix.upcase}_" + @header_file_path.gsub(/[^a-zA-Z_0-9]+/, "_").upcase + "_INCLUDED"
       else
         ""
       end

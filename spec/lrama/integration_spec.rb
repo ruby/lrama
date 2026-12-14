@@ -87,6 +87,41 @@ RSpec.describe "integration" do
 
   include IntegrationHelper
 
+  it "links an api.prefix parser with a separate lexer and caller" do
+    Dir.mktmpdir do |dir|
+      grammar = File.join(dir, "prefix.y")
+      parser = File.join(dir, "prefix#{file_extension}")
+      client = File.join(dir, "client#{file_extension}")
+      exe = File.join(dir, "client")
+      File.write(grammar, <<~YACC)
+        %define api.prefix {zz}
+        %locations
+        %union { int num; }
+        %token <num> NUMBER
+        %code provides {
+          int zzlex(ZZSTYPE *, ZZLTYPE *);
+          void zzerror(ZZLTYPE *, const char *);
+        }
+        %%
+        start: NUMBER { if ($1 != 42) YYABORT; };
+      YACC
+      File.write(client, <<~C)
+        #include "prefix.h"
+        int zzlex(ZZSTYPE *value, ZZLTYPE *location) {
+          static int done;
+          value->num = 42;
+          return done++ ? ZZEOF : NUMBER;
+        }
+        void zzerror(ZZLTYPE *location, const char *message) {}
+        int main(void) { zzdebug = 0; return zzparse(); }
+      C
+      Lrama::Command.new(["-d", "-o", parser, grammar]).run
+      _, err, status = Open3.capture3(compiler, "-DZZDEBUG=1", parser, client, "-o", exe)
+      expect(status).to be_success, err
+      expect(system(exe)).to be(true)
+    end
+  end
+
   describe "api.token.raw" do
     it "emits symbol numbers in the generated token enum and omits the translation table" do
       Dir.mktmpdir do |directory|

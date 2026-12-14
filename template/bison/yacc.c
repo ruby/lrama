@@ -66,6 +66,18 @@
 
 /* Pull parsers.  */
 #define YYPULL 1
+<%- prefix = output.api_prefix -%>
+<%- upper = prefix.upcase -%>
+<%- if prefix != "yy" -%>
+<%- %w[parse lex error debug nerrs lval char lloc].each do |name| -%>
+#define yy<%= name %> <%= prefix %><%= name %>
+<%- end -%>
+<%- end -%>
+<%- if upper != "YY" -%>
+<%- %w[STYPE LTYPE EMPTY EOF error UNDEF].each do |name| -%>
+#define YY<%= name %> <%= upper %><%= name %>
+<%- end -%>
+<%- end -%>
 
 
 <%# b4_user_pre_prologue -%>
@@ -397,8 +409,8 @@ void free (void *); /* INFRINGES ON USER NAME SPACE */
 
 #if (! defined yyoverflow \
      && (! defined __cplusplus \
-         || (defined YYLTYPE_IS_TRIVIAL && YYLTYPE_IS_TRIVIAL \
-             && defined YYSTYPE_IS_TRIVIAL && YYSTYPE_IS_TRIVIAL)))
+         || (defined <%= upper %>LTYPE_IS_TRIVIAL && <%= upper %>LTYPE_IS_TRIVIAL \
+             && defined <%= upper %>STYPE_IS_TRIVIAL && <%= upper %>STYPE_IS_TRIVIAL)))
 
 /* A type that is properly aligned for any stack member.  */
 union yyalloc
@@ -505,7 +517,7 @@ static const <%= output.int_type_for(output.context.yytranslate_inverted) %> yyt
 <%= output.yytranslate_inverted %>
 };
 <%- end -%>
-#if YYDEBUG
+#if <%= upper %>DEBUG
 /* YYRLINE[YYN] -- Source line where rule number YYN was defined.  */
 static const <%= output.int_type_for(output.context.yyrline) %> yyrline[] =
 {
@@ -677,7 +689,7 @@ enum { YYENOMEM = -2 };
 
 
 /* Enable debugging if requested.  */
-#if YYDEBUG
+#if <%= upper %>DEBUG
 
 # ifndef YYFPRINTF
 #  include <stdio.h> /* INFRINGES ON USER NAME SPACE */
@@ -704,7 +716,7 @@ do {                                            \
       undocumented and private YY_LOCATION_PRINT macros.  */
 #   define YYLOCATION_PRINT(File, Loc<%= output.user_args %>)  YY_LOCATION_PRINT(File, *(Loc)<%= output.user_args %>)
 
-#  elif defined YYLTYPE_IS_TRIVIAL && YYLTYPE_IS_TRIVIAL
+#  elif defined <%= upper %>LTYPE_IS_TRIVIAL && <%= upper %>LTYPE_IS_TRIVIAL
 
 /* Print *YYLOCP on YYO.  Private, do not rely on its existence. */
 
@@ -862,15 +874,15 @@ do {                                    \
 
 /* Nonzero means print parse trace.  It is left uninitialized so that
    multiple parsers can coexist.  */
-#ifndef yydebug
+#ifndef <%= prefix %>debug
 int yydebug;
 #endif
-#else /* !YYDEBUG */
+#else /* !<%= upper %>DEBUG */
 # define YYDPRINTF(Args) ((void) 0)
 # define YY_SYMBOL_PRINT(Title, Kind, Value, Location<%= output.user_args %>)
 # define YY_STACK_PRINT(Bottom, Top<%= output.user_args %>)
 # define YY_REDUCE_PRINT(Rule<%= output.user_args %>)
-#endif /* !YYDEBUG */
+#endif /* !<%= upper %>DEBUG */
 
 
 /* YYINITDEPTH -- initial size of the parser's stacks.  */
@@ -1536,7 +1548,7 @@ YYSTYPE yylval YY_INITIAL_VALUE (= yyval_default);
 
 /* Location data for the lookahead symbol.  */
 static const YYLTYPE yyloc_default
-# if defined YYLTYPE_IS_TRIVIAL && YYLTYPE_IS_TRIVIAL
+# if defined <%= upper %>LTYPE_IS_TRIVIAL && <%= upper %>LTYPE_IS_TRIVIAL
   = { 1, 1, 1, 1 }
 # endif
 ;
@@ -1844,7 +1856,7 @@ yyreduce:
                  ? yytable[yyi]
                  : yydefgoto[yylhs]);
       yyerror_range[1] = *yylsp;
-#if YYDEBUG
+#if <%= upper %>DEBUG
       if (YY_UNLIKELY (yydebug))
         {
           yy_reduce_print (yyssp, yyvsp, yylsp, yyn<%= output.user_args %>);
