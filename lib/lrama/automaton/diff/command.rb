@@ -55,9 +55,8 @@ module Lrama
           defines = @options.defines.merge(side_defines)
           pipeline = Pipeline.new(define: defines)
           grammar = pipeline.build_grammar(text, path)
-          ielr = lr_type ? lr_type == "ielr" : grammar.ielr_defined?
-          states = pipeline.compute_states(grammar, ielr: ielr)
-          GraphBuilder.build(states, grammar, lr_type: ielr ? :ielr : :lalr, grammar_file: path, defines: defines)
+          states = pipeline.compute_states(grammar, ielr: lr_type && lr_type == "ielr")
+          GraphBuilder.build(states, grammar, lr_type: (lr_type || grammar.lr_type).to_sym, grammar_file: path, defines: defines)
         rescue StandardError => e
           raise InputError, "#{side}: #{path}: #{e.message}"
         end

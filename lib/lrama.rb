@@ -26,6 +26,7 @@ module Lrama
   autoload :GrammarPrinter, File.expand_path("lrama/grammar_printer", File.dirname(__FILE__))
   autoload :Interpreter, File.expand_path("lrama/interpreter", File.dirname(__FILE__))
   autoload :LengthPrecedences, File.expand_path("lrama/length_precedences", File.dirname(__FILE__))
+  autoload :LexerContextClassifier, File.expand_path("lrama/lexer_context_classifier", File.dirname(__FILE__))
   autoload :RandomSentence, File.expand_path("lrama/random_sentence", File.dirname(__FILE__))
   autoload :Reporter, File.expand_path("lrama/reporter", File.dirname(__FILE__))
   autoload :ScannerFSA, File.expand_path("lrama/scanner_fsa", File.dirname(__FILE__))

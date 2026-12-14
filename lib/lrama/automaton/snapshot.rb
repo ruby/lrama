@@ -42,7 +42,7 @@ module Lrama
         end
         graph = Graph.new(
           meta: Meta.new(lrama_version: field(meta, "lrama_version", String), grammar_file: field(meta, "grammar_file", String),
-                         lr_type: enum(meta, "lr_type", %w[lalr ielr]), defines: defines.sort.to_h),
+                         lr_type: enum(meta, "lr_type", %w[lalr ielr pslr]), defines: defines.sort.to_h),
           symbols: records(root, "symbols") do |s|
             SymbolInfo.new(name: field(s, "name", String), kind: enum(s, "kind", %w[term nterm]), display_name: field(s, "display_name", String))
           end,

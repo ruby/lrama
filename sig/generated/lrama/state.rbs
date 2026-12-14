@@ -8,6 +8,8 @@ module Lrama
 
     type lookahead_set = Hash[Item, Bitmap::bitmap]
 
+    type dominant_contributions = Hash[InadequacyAnnotation, Array[InadequacyAnnotation::action]?]
+
     type item_pair = [ State, Item ]
 
     type item_lookahead_dependencies = Hash[Integer, Array[[ State, Item, Array[item_pair] ]]]
@@ -45,6 +47,8 @@ module Lrama
     @item_index: Hash[[ Grammar::Symbol, Integer?, Integer ], Array[Item]]?
 
     @kernel_indices: Hash[Item, Integer]?
+
+    @dominant_contributions: dominant_contributions?
 
     EMPTY: Array[untyped]
 
@@ -87,6 +91,11 @@ module Lrama
     attr_accessor not_selected_shifts: Bitmap::bitmap
 
     attr_writer term_bits: Bitmap::bitmap
+
+    # The following ones are only used by PSLR.
+    attr_accessor lookaheads_recomputed: bool
+
+    attr_accessor lexer_context: Integer?
 
     # @rbs (Integer id, Grammar::Symbol accessing_symbol, Array[Item] kernels) -> void
     def initialize: (Integer id, Grammar::Symbol accessing_symbol, Array[Item] kernels) -> void
@@ -153,6 +162,11 @@ module Lrama
     # @rbs (Array[Integer] own_syms, Array[Array[Item]] own_to_items, Array[State] own_dests) -> void
     def replace_core_transitions: (Array[Integer] own_syms, Array[Array[Item]] own_to_items, Array[State] own_dests) -> void
 
+    # Redirects a transition and keeps the goto tables of the state.
+    #
+    # @rbs (transition transition, State next_state) -> void
+    def update_transition: (transition transition, State next_state) -> void
+
     # @rbs (State other) -> bool
     def ==: (State other) -> bool
 
@@ -162,12 +176,24 @@ module Lrama
     # @rbs () -> Array[Action::Reduce]
     def non_default_reduces: () -> Array[Action::Reduce]
 
+    # @rbs () -> Array[Action::Reduce]
+    def reduces_in_rule_order: () -> Array[Action::Reduce]
+
+    # @rbs (Grammar::Precedence? shift_prec, Grammar::Precedence? reduce_prec) -> ResolvedConflict::which_enum?
+    def self.resolve_shift_reduce: (Grammar::Precedence? shift_prec, Grammar::Precedence? reduce_prec) -> ResolvedConflict::which_enum?
+
     # Only IELR annotation propagation needs predecessor/successor pairs.
     # @rbs () -> Hash[State, Array[[Item, Item]]]
     def lane_items: () -> Hash[State, Array[[ Item, Item ]]]
 
     # @rbs (Grammar::Rule rule, Array[Grammar::Symbol] look_ahead) -> void
     def set_look_ahead: (Grammar::Rule rule, Array[Grammar::Symbol] look_ahead) -> void
+
+    # @rbs (Action::Reduce reduce, ?lookahead_set lookaheads) -> Bitmap::bitmap
+    def acceptable_pslr_reduce_lookahead: (Action::Reduce reduce, ?lookahead_set lookaheads) -> Bitmap::bitmap
+
+    # @rbs (?lookahead_set? lookaheads) -> Array[Grammar::Symbol]
+    def pslr_error_tokens: (?lookahead_set? lookaheads) -> Array[Grammar::Symbol]
 
     # @rbs (Grammar::Rule rule, Hash[Grammar::Symbol, Array[Action::Goto]] sources) -> void
     def set_look_ahead_sources: (Grammar::Rule rule, Hash[Grammar::Symbol, Array[Action::Goto]] sources) -> void
@@ -233,8 +259,15 @@ module Lrama
 
     # Definition 3.40 (propagate_lookaheads)
     #
-    # @rbs (State next_state, ?lookahead_set filters) -> lookahead_set
-    def propagate_lookaheads: (State next_state, ?lookahead_set filters) -> lookahead_set
+    # Propagates all lookaheads if filters are nil.
+    #
+    # @rbs (State next_state, ?lookahead_set? filters, ?lookaheads: lookahead_set?) -> lookahead_set
+    def propagate_lookaheads: (State next_state, ?lookahead_set? filters, ?lookaheads: lookahead_set?) -> lookahead_set
+
+    # Definition 3.43 (is_compatible)
+    #
+    # @rbs (lookahead_set filtered_lookahead, ?dominant_contributions incoming_contributions) -> bool
+    def is_compatible?: (lookahead_set filtered_lookahead, ?dominant_contributions incoming_contributions) -> bool
 
     # Definition 3.38 (lookahead_set_filters)
     #
@@ -293,12 +326,15 @@ module Lrama
     # @rbs (Grammar::Rule rule, Integer position) -> Array[Item]
     def items_for_rule: (Grammar::Rule rule, Integer position) -> Array[Item]
 
+    # @rbs () -> void
+    def clear_predecessors: () -> void
+
     # @rbs (State prev_state) -> void
     def append_predecessor: (State prev_state) -> void
 
     # Definition 3.39 (compute_goto_follow_set)
     #
-    # @rbs (Grammar::Symbol nterm_token) -> Bitmap::bitmap
-    def goto_follow_set: (Grammar::Symbol nterm_token) -> Bitmap::bitmap
+    # @rbs (Grammar::Symbol nterm_token, ?lookahead_set? lookaheads) -> Bitmap::bitmap
+    def goto_follow_set: (Grammar::Symbol nterm_token, ?lookahead_set? lookaheads) -> Bitmap::bitmap
   end
 end
