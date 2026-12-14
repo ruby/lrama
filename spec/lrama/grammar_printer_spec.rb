@@ -39,6 +39,62 @@ RSpec.describe Lrama::GrammarPrinter do
     expect(pipeline.build_grammar(out.string, "expanded.y").rules.map(&:display_name)).to eq(grammar.rules.map(&:display_name))
   end
 
+  it "preserves grouped token patterns and prints lexical actions and precedence in full mode" do
+    source = <<~GRAMMAR
+      %define lr.type pslr
+      %token-pattern <word> A /a/ "letter" B /b/ <num> NUM /[0-9]+/
+      %token-action A { mark(); } NUM { count(); }
+      %lex-prec A <- B -~ NUM
+      %%
+      start: "letter" B NUM;
+    GRAMMAR
+    pipeline = Lrama::Pipeline.new
+    grammar = pipeline.build_grammar(source, "pslr.y")
+    [:bare, :full].each do |mode|
+      out = StringIO.new
+      described_class.new(grammar, mode: mode, source_path: "pslr.y").write(out)
+      expanded = pipeline.build_grammar(out.string, "expanded.y")
+      expect(expanded.rules.last.rhs.map(&:name)).to eq(%w[A B NUM])
+      expect(expanded.rules.last.rhs.map { |sym| sym.tag.s_value }).to eq(%w[<word> <word> <num>])
+      if mode == :full
+        expect(out.string).to include("%token-action A { mark(); }", "%token-action NUM { count(); }",
+                                      "%lex-prec A <- B", "%lex-prec B -~ NUM")
+      else
+        expect(out.string).not_to include("%token-action")
+      end
+    end
+  end
+
+  it "preserves command-line PSLR state limits when reloading the full grammar" do
+    pipeline = Lrama::Pipeline.new(define: { "pslr.max-states" => "64", "pslr.max-state-ratio" => "1.5" })
+    grammar = pipeline.build_grammar("%define lr.type pslr\n%%\nstart: 'a';", "limits.y")
+    out = StringIO.new
+    described_class.new(grammar, mode: :full, source_path: "limits.y").write(out)
+
+    expanded = Lrama::Pipeline.new.build_grammar(out.string, "expanded.y")
+    expect(expanded.pslr_max_states).to eq(64)
+    expect(expanded.pslr_max_state_ratio).to eq(1.5)
+  end
+
+  it "preserves lexer contexts inherited from parameterized rule arguments in full mode" do
+    source = <<~GRAMMAR
+      %define lr.type pslr
+      %token-pattern B /b/
+      %lexer-context FIRST B
+      %lexer-context SECOND '+'
+      %lexer-context THIRD '+'
+      %%
+      start: option('+') B;
+    GRAMMAR
+    pipeline = Lrama::Pipeline.new
+    grammar = pipeline.build_grammar(source, "contexts.y")
+    out = StringIO.new
+    described_class.new(grammar, mode: :full, source_path: "contexts.y").write(out)
+
+    expanded = pipeline.build_grammar(out.string, "expanded.y")
+    expect(pipeline.compute_states(expanded).lexer_context_table).to eq(pipeline.compute_states(grammar).lexer_context_table)
+  end
+
   it "omits type declarations for expanded inline rules" do
     source = <<~GRAMMAR
       %union { int number; }

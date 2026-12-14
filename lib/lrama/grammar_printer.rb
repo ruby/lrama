@@ -2,6 +2,7 @@
 # frozen_string_literal: true
 
 require_relative "grammar_printer/names"
+require_relative "lexer_context_classifier"
 require_relative "preprocessed_grammar_header"
 
 module Lrama
@@ -54,6 +55,8 @@ module Lrama
       case node
       when Grammar::Node::TokenDecl, Grammar::Node::PrecedenceDecl, Grammar::Node::NoStdlibDecl
         source_text(node.location)
+      when Grammar::Node::TokenPatternDecl
+        ["%token-pattern", node.tag&.s_value, source_text(node.location)].compact.join(" ")
       when Grammar::Node::TypeDecl
         symbol_declaration("%type", node.symbols)
       when Grammar::Node::NtermDecl
@@ -76,6 +79,10 @@ module Lrama
         "%code #{node.id.s_value} {#{node.code.s_value}}"
       when Grammar::Node::InitialActionDecl
         "%initial-action {#{node.code.s_value}}"
+      when Grammar::Node::TokenActionDecl
+        "%token-action #{node.id.s_value} {#{node.code.s_value}}"
+      when Grammar::Node::LexPrecDecl
+        "%lex-prec #{source_text(node.location)}"
       when Grammar::Node::ParamDecl
         "%param #{node.params.map { |param| "{#{param.s_value}}" }.join(" ")}"
       when Grammar::Node::LexParamDecl
@@ -97,6 +104,7 @@ module Lrama
       io.puts "%locations" if @grammar.locations && !includes_locations
       print_command_line_defines(io)
       print_generated_types(io)
+      print_inherited_lexer_contexts(io)
     end
 
     # @rbs (IO | StringIO io) -> void
@@ -127,6 +135,27 @@ module Lrama
       @grammar.nterms.each do |symbol|
         if (tag = symbol.tag) && !declared_types.include?(symbol.name) && (generated.include?(symbol.name) || @shared.include?(symbol))
           io.puts "%type #{tag.s_value} #{@names.output(symbol.name)}"
+        end
+      end
+    end
+
+    # Flattened rules no longer carry the arguments used to infer their context.
+    # @rbs (IO | StringIO io) -> void
+    def print_inherited_lexer_contexts(io)
+      contexts = @grammar.lexer_contexts
+      expansions = @grammar.parameterized_expansion_args
+      return if contexts.empty? || expansions.empty?
+
+      classifier = LexerContextClassifier.new(contexts, expansions)
+      @grammar.nterms.each do |symbol|
+        next unless expansions.key?(symbol.name)
+
+        mask = classifier.classify_symbol_context(symbol)
+        contexts.each_value do |context|
+          next if (mask & context.bitmask).zero?
+          next if context.symbols.any? { |token| token.s_value == symbol.name }
+
+          io.puts "%lexer-context #{context.name} #{@names.output(symbol.name)}"
         end
       end
     end

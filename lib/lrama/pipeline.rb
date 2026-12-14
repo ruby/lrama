@@ -28,11 +28,19 @@ module Lrama
       grammar
     end
 
-    # @rbs (Grammar grammar, ?ielr: bool) -> States
-    def compute_states(grammar, ielr: grammar.ielr_defined?)
+    # @rbs (Grammar grammar, ?ielr: bool?) -> States
+    def compute_states(grammar, ielr: nil)
+      # An explicit LR type also controls limits and default reductions during LR(0) construction.
+      unless ielr.nil?
+        grammar = grammar.dup
+        grammar.define = grammar.define.merge("lr.type" => ielr ? "ielr" : "lalr")
+      end
       states = States.new(grammar, @tracer)
       states.compute
-      states.compute_ielr if ielr
+      case grammar.lr_type
+      when :pslr then states.compute_pslr
+      when :ielr then states.compute_ielr
+      end
       states
     end
 
