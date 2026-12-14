@@ -84,13 +84,13 @@ module Lrama
       @predecessors = []
       @lalr_isocore = self
       @ielr_isocores = [self]
-      @internal_dependencies = {}
-      @successor_dependencies = {}
+      @internal_dependencies = {}.compare_by_identity
+      @successor_dependencies = {}.compare_by_identity
       @annotation_list = []
       @lookaheads_recomputed = false
-      @follow_kernel_items = {}
-      @always_follows = {}
-      @goto_follows = {}
+      @follow_kernel_items = {}.compare_by_identity
+      @always_follows = {}.compare_by_identity
+      @goto_follows = {}.compare_by_identity
       @lhs_contributions = {}
     end
 
@@ -664,7 +664,7 @@ module Lrama
         symbols
       end)
       syms = dependency_symbols[goto.next_sym]
-      @internal_dependencies[goto] = nterm_transitions.select {|goto2| syms && syms[goto2.next_sym] }
+      @internal_dependencies[goto] = syms ? nterm_transitions.select {|goto2| syms[goto2.next_sym] } : []
     end
 
     # Definition 3.5 (Goto Follows Successor Relation)

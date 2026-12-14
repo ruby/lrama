@@ -718,7 +718,7 @@ module Lrama
 
     # @rbs () -> Hash[State::Action::Goto, Array[State::Action::Goto]]
     def compute_goto_internal_relation
-      relations = {}
+      relations = {}.compare_by_identity
 
       @states.each do |state|
         state.nterm_transitions.each do |goto|
@@ -731,10 +731,12 @@ module Lrama
 
     # @rbs () -> Hash[State::Action::Goto, Bitmap::bitmap]
     def compute_goto_bitmaps
-      nterm_transitions.map {|goto|
+      bitmaps = {}.compare_by_identity #: Hash[State::Action::Goto, Bitmap::bitmap]
+      nterm_transitions.each do |goto|
         bools = goto.from_state.kernels.map.with_index {|kernel, i| i if kernel.next_sym == goto.next_sym && kernel.symbols_after_transition.all?(&:nullable) }.compact
-        [goto, Bitmap.from_array(bools)]
-      }.to_h
+        bitmaps[goto] = Bitmap.from_array(bools)
+      end
+      bitmaps
     end
 
     # Definition 3.20 (always_follows, one closure)
@@ -743,15 +745,15 @@ module Lrama
     def compute_always_follows
       set = nterm_transitions
       relation = compute_goto_successor_or_internal_relation
-      base_function = compute_transition_bitmaps
-      Digraph.new(set, relation, base_function).compute.each do |goto, always_follows_bitmap|
+      # Before splitting, the outgoing terminals of each destination are its direct read set.
+      Digraph.new(set, relation, @direct_read_sets).compute.each do |goto, always_follows_bitmap|
         goto.from_state.always_follows[goto] = always_follows_bitmap
       end
     end
 
     # @rbs () -> Hash[State::Action::Goto, Array[State::Action::Goto]]
     def compute_goto_successor_or_internal_relation
-      relations = {}
+      relations = {}.compare_by_identity
 
       @states.each do |state|
         state.nterm_transitions.each do |goto|
@@ -760,13 +762,6 @@ module Lrama
       end
 
       relations
-    end
-
-    # @rbs () -> Hash[State::Action::Goto, Bitmap::bitmap]
-    def compute_transition_bitmaps
-      nterm_transitions.map {|goto|
-        [goto, Bitmap.from_array(goto.to_state.term_transitions.map {|shift| shift.next_sym.number })]
-      }.to_h
     end
 
     # Definition 3.24 (goto_follows, via always_follows)
@@ -782,7 +777,7 @@ module Lrama
 
     # @rbs () -> Hash[State::Action::Goto, Array[State::Action::Goto]]
     def compute_goto_internal_or_predecessor_dependencies
-      relations = {}
+      relations = {}.compare_by_identity
       # Scope origins to this construction, before state splitting changes predecessors.
       cache = {} #: State::item_origins_cache
 
