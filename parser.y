@@ -406,7 +406,7 @@ rule
         }
 
   token_declarations_for_precedence:
-      id+
+      symbol+
         {
           result = val[0].map do |id|
             Grammar::Node::Token.new(
@@ -415,7 +415,7 @@ rule
             )
           end
         }
-    | (TAG id+)+
+    | (TAG symbol+)+
         {
           result = val[0].flat_map do |tag, ids|
             ids.map do |id|
@@ -427,7 +427,7 @@ rule
             end
           end
         }
-    | id+ TAG id+
+    | symbol+ TAG symbol+
         {
           # result = [{tag: nil, tokens: val[0]}, {tag: val[1], tokens: val[2]}]
           result = val[0].map do |id|
