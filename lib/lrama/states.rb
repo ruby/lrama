@@ -226,6 +226,7 @@ module Lrama
           next unless ary
 
           sources = {}
+          seen = {}.compare_by_identity
 
           ary.each do |goto|
             source = follow_sets[goto]
@@ -233,10 +234,12 @@ module Lrama
             next unless source
 
             source.each do |goto2|
-              tokens = direct_read_sets[goto2]
-              tokens.each do |token|
-                sources[token] ||= []
-                sources[token] |= [goto2]
+              # A goto contributes the same tokens on every path. Keep first-seen order.
+              next if seen[goto2]
+              seen[goto2] = true
+
+              direct_read_sets[goto2].each do |token|
+                (sources[token] ||= []) << goto2
               end
             end
           end
