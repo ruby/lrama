@@ -94,8 +94,11 @@ module Lrama
     # @rbs (Grammar::Symbol accessing_symbol, Array[State::Item] kernels, Hash[Array[State::Item], State] states_created) -> [State, bool]
     def create_state: (Grammar::Symbol accessing_symbol, Array[State::Item] kernels, Hash[Array[State::Item], State] states_created) -> [ State, bool ]
 
-    # @rbs (State state) -> void
-    def setup_state: (State state) -> void
+    # @rbs (State state, Hash[Bitmap::bitmap, [Array[State::Item], State::item_groups]] closures) -> void
+    def setup_state: (State state, Hash[Bitmap::bitmap, [ Array[State::Item], State::item_groups ]] closures) -> void
+
+    # @rbs (Bitmap::bitmap bits) -> Array[State::Item]
+    def closure_items: (Bitmap::bitmap bits) -> Array[State::Item]
 
     # For each nterm A (by number), bitmap of rule ids in the LR(0) closure of
     # `X -> . A ...`: A's productive rules plus those of every nterm reachable
@@ -178,9 +181,6 @@ module Lrama
 
     # @rbs () -> Hash[State::Action::Goto, Array[State::Action::Goto]]
     def compute_goto_successor_or_internal_relation: () -> Hash[State::Action::Goto, Array[State::Action::Goto]]
-
-    # @rbs () -> Hash[State::Action::Goto, Bitmap::bitmap]
-    def compute_transition_bitmaps: () -> Hash[State::Action::Goto, Bitmap::bitmap]
 
     # Definition 3.24 (goto_follows, via always_follows)
     #

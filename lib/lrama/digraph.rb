@@ -65,6 +65,12 @@ module Lrama
 
       # F in the paper
       @result = {}
+
+      # Use the same node equality for traversal and attribute lookup.
+      if base_function.compare_by_identity?
+        @h.compare_by_identity
+        @result.compare_by_identity
+      end
     end
 
     # @rbs () -> Hash[X, Y]
@@ -109,7 +115,7 @@ module Lrama
           if @h[x] == d
             while (z = @stack.pop) do
               @h[z] = Float::INFINITY
-              break if z == x
+              break if z.equal?(x)
               @result[z] = @result[x] # F (Top of S) = F x
             end
           end

@@ -18,6 +18,7 @@ module Lrama
     # @rbs!
     #   type conflict = State::ShiftReduceConflict | State::ReduceReduceConflict
     #   type transition = Action::Shift | Action::Goto
+    #   type item_groups = [Hash[Grammar::Symbol, Array[Item]], Array[Item]]
     #   type lookahead_set = Hash[Item, Bitmap::bitmap]
     #   type dominant_contributions = Hash[InadequacyAnnotation, Array[InadequacyAnnotation::action]?]
     #   type item_pair = [State, Item]
@@ -58,7 +59,6 @@ module Lrama
     attr_reader :annotation_list #: Array[InadequacyAnnotation]
     attr_reader :predecessors #: Array[State]
     attr_reader :items_to_state #: Hash[Array[Item], State]
-    attr_reader :lane_items #: Hash[State, Array[[Item, Item]]]
 
     attr_accessor :_transitions #: Array[[Grammar::Symbol, Array[Item]]]
     attr_accessor :reduces #: Array[Action::Reduce]
@@ -84,15 +84,14 @@ module Lrama
       @predecessors = []
       @lalr_isocore = self
       @ielr_isocores = [self]
-      @internal_dependencies = {}
-      @successor_dependencies = {}
+      @internal_dependencies = {}.compare_by_identity
+      @successor_dependencies = {}.compare_by_identity
       @annotation_list = []
       @lookaheads_recomputed = false
-      @follow_kernel_items = {}
-      @always_follows = {}
-      @goto_follows = {}
+      @follow_kernel_items = {}.compare_by_identity
+      @always_follows = {}.compare_by_identity
+      @goto_follows = {}.compare_by_identity
       @lhs_contributions = {}
-      @lane_items = {}
     end
 
     # @rbs (State other) -> bool
@@ -116,37 +115,49 @@ module Lrama
       end
     end
 
-    # @rbs () -> void
-    def compute_transitions_and_reduces
-      _transitions = {}
-      @_lane_items ||= {}
-      reduces = []
+    # @rbs (Array[Item] items) -> item_groups
+    def self.group_items(items)
+      transitions = {}.compare_by_identity #: Hash[Grammar::Symbol, Array[Item]]
+      completed = [] #: Array[Item]
       items.each do |item|
-        # TODO: Consider what should be pushed
         if item.end_of_rule?
-          reduces << Action::Reduce.new(item)
+          completed << item
         else
-          key = item.next_sym
-          _transitions[key] ||= []
-          @_lane_items[key] ||= []
-          next_item = item.new_by_next_position
-          _transitions[key] << next_item
-          @_lane_items[key] << [item, next_item]
+          (transitions[item.next_sym] ||= []) << item.new_by_next_position
         end
       end
-
-      # It seems Bison 3.8.2 iterates transitions order by symbol number
-      transitions = _transitions.sort_by do |next_sym, to_items|
-        next_sym.number
-      end
-
-      self._transitions = transitions.freeze
-      self.reduces = reduces.freeze
+      [transitions, completed]
     end
 
-    # @rbs (Grammar::Symbol next_sym, State next_state) -> void
-    def set_lane_items(next_sym, next_state)
-      @lane_items[next_state] = @_lane_items[next_sym]
+    # @rbs (?item_groups? closure_groups) -> void
+    def compute_transitions_and_reduces(closure_groups = nil)
+      transitions, completed = State.group_items(closure_groups ? kernels : items)
+      if closure_groups
+        shifts, empty = closure_groups
+        transitions.merge!(shifts) { |_, kernel_items, closure_items| kernel_items.concat(closure_items) }
+        completed.concat(empty)
+      end
+
+      # Bison visits transitions in symbol number order.
+      self._transitions = transitions.sort_by { |sym, _| sym.number }.freeze
+      # Each reduction carries state-specific lookaheads.
+      self.reduces = completed.map { |item| Action::Reduce.new(item) }.freeze
+    end
+
+    # Only IELR annotation propagation needs predecessor/successor pairs.
+    # @rbs () -> Hash[State, Array[[Item, Item]]]
+    def lane_items
+      @lane_items ||= begin
+        lanes = {} #: Hash[State, Array[[Item, Item]]]
+        unless @items_to_state.empty?
+          items.each do |item|
+            next if item.end_of_rule?
+            destination = transitions_by_symbol_number.fetch(item.next_sym.number).to_state
+            (lanes[destination] ||= []) << [item, item.new_by_next_position]
+          end
+        end
+        lanes
+      end
     end
 
     # @rbs (Array[Item] items, State next_state) -> void
@@ -653,7 +664,7 @@ module Lrama
         symbols
       end)
       syms = dependency_symbols[goto.next_sym]
-      @internal_dependencies[goto] = nterm_transitions.select {|goto2| syms && syms[goto2.next_sym] }
+      @internal_dependencies[goto] = syms ? nterm_transitions.select {|goto2| syms[goto2.next_sym] } : []
     end
 
     # Definition 3.5 (Goto Follows Successor Relation)

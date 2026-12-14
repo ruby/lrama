@@ -63,7 +63,7 @@ module Lrama
       # `@direct_read_sets` is a hash whose
       # key is goto,
       # value is bitmap of term.
-      @direct_read_sets = {}
+      @direct_read_sets = {}.compare_by_identity
 
       # Reads relation on nonterminal transitions (pair of state and nterm)
       # `(p, A) reads (r, C) iff p -(A)-> r -(C)-> and C =>* ε`
@@ -72,14 +72,14 @@ module Lrama
       # `@reads_relation` is a hash whose
       # key is goto,
       # value is array of goto.
-      @reads_relation = {}
+      @reads_relation = {}.compare_by_identity
 
       # `Read(p, A) =s DR(p, A) ∪ ∪{Read(r, C) | (p, A) reads (r, C)}`
       #
       # `@read_sets` is a hash whose
       # key is goto,
       # value is bitmap of term.
-      @read_sets = {}
+      @read_sets = {}.compare_by_identity
 
       # `(p, A) includes (p', B) iff B -> βAγ, γ =>* ε, p' -(β)-> p`
       #   where p, p' are state, A, B are nterm, β, γ is sequence of symbol.
@@ -87,7 +87,7 @@ module Lrama
       # `@includes_relation` is a hash whose
       # key is goto,
       # value is array of goto.
-      @includes_relation = {}
+      @includes_relation = {}.compare_by_identity
 
       # `(q, A -> ω) lookback (p, A) iff p -(ω)-> q`
       #   where p, q are state, A -> ω is rule, A is nterm, ω is sequence of symbol.
@@ -103,7 +103,7 @@ module Lrama
       # `@follow_sets` is a hash whose
       # key is goto,
       # value is bitmap of term.
-      @follow_sets = {}
+      @follow_sets = {}.compare_by_identity
 
       # `LA(q, A -> ω) = ∪{Follow(p, A) | (q, A -> ω) lookback (p, A)`
       #
@@ -206,17 +206,13 @@ module Lrama
       conflicted_states = @states.select(&:has_conflicts?)
       return if conflicted_states.empty?
 
-      reflexive = {}
-      @states.each do |state|
-        state.nterm_transitions.each do |goto|
-          reflexive[goto] = [goto]
-        end
-      end
+      # Propagate integer indexes in discovery order to preserve report ordering.
+      gotos = nterm_transitions
+      reflexive = {}.compare_by_identity
+      gotos.each_with_index { |goto, i| reflexive[goto] = [i] }
 
-      # compute_read_sets
-      read_sets = Digraph.new(nterm_transitions, @reads_relation, reflexive).compute
-      # compute_follow_sets
-      follow_sets = Digraph.new(nterm_transitions, @includes_relation, read_sets).compute
+      read_sets = Digraph.new(gotos, @reads_relation, reflexive).compute
+      follow_sets = Digraph.new(gotos, @includes_relation, read_sets).compute
 
       conflicted_states.each do |state|
         lookback_relation_on_state = @lookback_relation[state.id]
@@ -226,17 +222,21 @@ module Lrama
           next unless ary
 
           sources = {}
+          seen = {}
 
           ary.each do |goto|
             source = follow_sets[goto]
 
             next unless source
 
-            source.each do |goto2|
-              tokens = direct_read_sets[goto2]
-              tokens.each do |token|
-                sources[token] ||= []
-                sources[token] |= [goto2]
+            source.each do |i|
+              # A goto contributes the same tokens on every path. Keep first-seen order.
+              next if seen[i]
+              seen[i] = true
+              goto2 = gotos[i]
+
+              direct_read_sets[goto2].each do |token|
+                (sources[token] ||= []) << goto2
               end
             end
           end
@@ -297,8 +297,8 @@ module Lrama
       return [state, true]
     end
 
-    # @rbs (State state) -> void
-    def setup_state(state)
+    # @rbs (State state, Hash[Bitmap::bitmap, [Array[State::Item], State::item_groups]] closures) -> void
+    def setup_state(state, closures)
       # closure: union of the precomputed closures of the nterms after the dot,
       # minus kernel items at position 0. Bit order == rule id order.
       closure_bits = nterm_closure_bits
@@ -311,6 +311,17 @@ module Lrama
       end
       bits &= ~kernel0
 
+      closure, groups = closures[bits] ||= begin
+        items = closure_items(bits).freeze
+        [items, State.group_items(items)]
+      end
+      state.closure = closure
+      @tracer.trace_closure(state)
+      state.compute_transitions_and_reduces(groups)
+    end
+
+    # @rbs (Bitmap::bitmap bits) -> Array[State::Item]
+    def closure_items(bits)
       closure = []
       unless bits == 0
         str = bits.to_s(2)
@@ -321,14 +332,7 @@ module Lrama
           break if i == 0
         end
       end
-
-      state.closure = closure
-
-      # Trace
-      @tracer.trace_closure(state)
-
-      # shift & reduce
-      state.compute_transitions_and_reduces
+      closure
     end
 
     # For each nterm A (by number), bitmap of rule ids in the LR(0) closure of
@@ -339,8 +343,8 @@ module Lrama
     def nterm_closure_bits
       @nterm_closure_bits ||= begin
         nterms = @grammar.nterms
-        base = {}
-        relation = {}
+        base = {}.compare_by_identity
+        relation = {}.compare_by_identity
         nterms.each do |nterm|
           bits = 0
           succ = []
@@ -373,6 +377,8 @@ module Lrama
       # State queue
       states = []
       states_created = {}
+      closures = {} #: Hash[Bitmap::bitmap, [Array[State::Item], State::item_groups]]
+      destinations = {}.compare_by_identity #: Hash[Array[State::Item], State]
       @initial_items = {} #: Hash[Grammar::Rule, State::Item]
       @initial_items.compare_by_identity
       @initial_items_by_id = []
@@ -389,15 +395,18 @@ module Lrama
         # Trace
         @tracer.trace_state(state)
 
-        setup_state(state)
+        setup_state(state, closures)
 
         # `State#transitions` can not be used here
         # because `items_to_state` of the `state` is not set yet.
         state._transitions.each do |next_sym, to_items|
-          new_state, created = create_state(next_sym, to_items, states_created)
-          state.set_items_to_state(to_items, new_state)
-          state.set_lane_items(next_sym, new_state)
-          enqueue_state(states, new_state) if created
+          # Shared closure transitions reuse the exact same array of successor items.
+          destinations[to_items] ||= begin
+            new_state, created = create_state(next_sym, to_items, states_created)
+            enqueue_state(states, new_state) if created
+            new_state
+          end
+          state.set_items_to_state(to_items, destinations[to_items])
         end
       end
     end
@@ -455,10 +464,11 @@ module Lrama
 
     # @rbs () -> void
     def compute_includes_and_lookback_relations
+      includes = [] #: Array[State::Action::Goto]
       @states.each do |state|
         state.nterm_transitions.each do |goto|
           @grammar.find_productive_rules_by_symbol(goto.next_sym).each do |rule|
-            includes = [] #: Array[State::Action::Goto]
+            includes.clear
             state2 = state
             rule.rhs.each do |sym|
               step = state2.transitions_by_symbol_number[sym.number]
@@ -470,13 +480,11 @@ module Lrama
               state2 = step.to_state
             end
 
-            @lookback_relation[state2.id] ||= {}
-            @lookback_relation[state2.id][rule.id] ||= []
-            @lookback_relation[state2.id][rule.id] << goto
+            by_rule = @lookback_relation[state2.id] ||= {}
+            (by_rule[rule.id] ||= []) << goto
 
             includes.reverse_each do |key|
-              @includes_relation[key] ||= []
-              @includes_relation[key] << goto
+              (@includes_relation[key] ||= []) << goto
             end
           end
         end
@@ -707,7 +715,7 @@ module Lrama
 
     # @rbs () -> Hash[State::Action::Goto, Array[State::Action::Goto]]
     def compute_goto_internal_relation
-      relations = {}
+      relations = {}.compare_by_identity
 
       @states.each do |state|
         state.nterm_transitions.each do |goto|
@@ -720,10 +728,12 @@ module Lrama
 
     # @rbs () -> Hash[State::Action::Goto, Bitmap::bitmap]
     def compute_goto_bitmaps
-      nterm_transitions.map {|goto|
+      bitmaps = {}.compare_by_identity #: Hash[State::Action::Goto, Bitmap::bitmap]
+      nterm_transitions.each do |goto|
         bools = goto.from_state.kernels.map.with_index {|kernel, i| i if kernel.next_sym == goto.next_sym && kernel.symbols_after_transition.all?(&:nullable) }.compact
-        [goto, Bitmap.from_array(bools)]
-      }.to_h
+        bitmaps[goto] = Bitmap.from_array(bools)
+      end
+      bitmaps
     end
 
     # Definition 3.20 (always_follows, one closure)
@@ -732,15 +742,15 @@ module Lrama
     def compute_always_follows
       set = nterm_transitions
       relation = compute_goto_successor_or_internal_relation
-      base_function = compute_transition_bitmaps
-      Digraph.new(set, relation, base_function).compute.each do |goto, always_follows_bitmap|
+      # Before splitting, the outgoing terminals of each destination are its direct read set.
+      Digraph.new(set, relation, @direct_read_sets).compute.each do |goto, always_follows_bitmap|
         goto.from_state.always_follows[goto] = always_follows_bitmap
       end
     end
 
     # @rbs () -> Hash[State::Action::Goto, Array[State::Action::Goto]]
     def compute_goto_successor_or_internal_relation
-      relations = {}
+      relations = {}.compare_by_identity
 
       @states.each do |state|
         state.nterm_transitions.each do |goto|
@@ -749,13 +759,6 @@ module Lrama
       end
 
       relations
-    end
-
-    # @rbs () -> Hash[State::Action::Goto, Bitmap::bitmap]
-    def compute_transition_bitmaps
-      nterm_transitions.map {|goto|
-        [goto, Bitmap.from_array(goto.to_state.term_transitions.map {|shift| shift.next_sym.number })]
-      }.to_h
     end
 
     # Definition 3.24 (goto_follows, via always_follows)
@@ -771,7 +774,7 @@ module Lrama
 
     # @rbs () -> Hash[State::Action::Goto, Array[State::Action::Goto]]
     def compute_goto_internal_or_predecessor_dependencies
-      relations = {}
+      relations = {}.compare_by_identity
       # Scope origins to this construction, before state splitting changes predecessors.
       cache = {} #: State::item_origins_cache
 

@@ -176,7 +176,7 @@ module Lrama
       @triples[key] ||= Triple.new(state_item, precise_lookahead_set)
     end
 
-    # @rbs (State conflict_state, State::ShiftReduceConflict conflict) -> Example
+    # @rbs (State conflict_state, State::ShiftReduceConflict conflict) -> Example?
     def shift_reduce_example(conflict_state, conflict)
       conflict_symbol = conflict.symbols.first
       # @type var shift_conflict_item: ::Lrama::State::Item
@@ -186,6 +186,10 @@ module Lrama
       end
       path1 = with_timeout("#find_shift_conflict_shortest_path:") do
         find_shift_conflict_shortest_path(path2, conflict_state, shift_conflict_item)
+      end
+      unless path1
+        STDERR.puts "Counterexamples calculation for state #{conflict_state.id}: no matching shift path"
+        return nil
       end
 
       Example.new(path1, path2, conflict, conflict_symbol, self)
@@ -204,38 +208,34 @@ module Lrama
       Example.new(path1, path2, conflict, conflict_symbol, self)
     end
 
-    # @rbs (Array[StateItem]? reduce_state_items, State conflict_state, State::Item conflict_item) -> Array[StateItem]
+    # @rbs (Array[StateItem]? reduce_state_items, State conflict_state, State::Item conflict_item) -> Array[StateItem]?
     def find_shift_conflict_shortest_path(reduce_state_items, conflict_state, conflict_item)
       time1 = Time.now.to_f
       @iterate_count = 0
 
       target_state_item = get_state_item(conflict_state, conflict_item)
       result = [target_state_item]
-      reversed_state_items = reduce_state_items.to_a.reverse
+      # An empty reduction starts with productions in the conflict state. Find the transition into it.
+      reversed_state_items = reduce_state_items.to_a.reverse.drop_while { |si| si.type == :production }
       # Index for state_item
       i = 0
 
       while (state_item = reversed_state_items[i])
-        # Index for prev_state_item
-        j = i + 1
-        _j = j
-
-        while (prev_state_item = reversed_state_items[j])
-          if prev_state_item.type == :production
-            j += 1
-          else
-            break
-          end
-        end
-
-        if target_state_item == state_item || target_state_item.item.start_item?
+        if target_state_item == state_item
           result.concat(
-            reversed_state_items[_j..-1] #: Array[StateItem]
+            reversed_state_items[(i + 1)..-1] #: Array[StateItem]
           )
           break
         end
+        break if target_state_item.item.start_item?
 
+        j = i + 1
+        j += 1 while reversed_state_items[j]&.type == :production
+        prev_state_item = reversed_state_items[j]
+
+        previous_i = i
         if target_state_item.type == :production
+          visited = { target_state_item => true }.compare_by_identity
           queue = [] #: Array[Node[StateItem]]
           queue << Node.new(target_state_item, nil)
 
@@ -257,6 +257,8 @@ module Lrama
               # @type var key: [State, Grammar::Symbol]
               key = [si.state, si.item.lhs]
               @reverse_productions[key].each do |state_item|
+                next if visited[state_item]
+                visited[state_item] = true
                 queue << Node.new(state_item, sis)
               end
             else
@@ -286,6 +288,12 @@ module Lrama
             i = j
             break
           end
+        end
+
+        # Retrying the same reduction position would explore the same paths.
+        if i == previous_i && !target_state_item.item.start_item?
+          increment_total_duration(Time.now.to_f - time1)
+          return nil
         end
       end
 
