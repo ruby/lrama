@@ -56,7 +56,7 @@ module Lrama
           if @header_out
             @header_out << tmp
           else
-            File.write(@header_file_path, tmp)
+            File.binwrite(@header_file_path, tmp)
           end
         end
       end

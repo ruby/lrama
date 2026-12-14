@@ -9,6 +9,27 @@ RSpec.describe Lrama::Command do
     let(:outfile) { File.join(Dir.tmpdir, "parse.c") }
     let(:o_option) { ["-o", "#{outfile}"] }
 
+    it "preserves UTF-8 source in a US-ASCII locale" do
+      path = File.join(Dir.tmpdir, "input.y")
+      header = File.join(Dir.tmpdir, "parse.h")
+      File.binwrite(path, "%{\n/* コメント */\n%}\n%code requires { /* ヘッダー */ }\n%%\ns: 'a';\n")
+      %w[US-ASCII US-ASCII:UTF-8].each do |encoding|
+        _, err, status = Open3.capture3(RbConfig.ruby, "-E#{encoding}", exe_path("lrama"), *o_option, "-H#{header}", path)
+
+        expect([status.exitstatus, err]).to eq([0, ""])
+        expect(File.binread(outfile)).to include("コメント".b)
+        expect(File.binread(header)).to include("ヘッダー".b)
+      end
+    end
+
+    it "preserves non-UTF-8 bytes in user code from stdin" do
+      source = "%{\n/* caf\xE9 */\n%}\n%%\ns: 'a';\n".b
+      _, err, status = Open3.capture3(RbConfig.ruby, "-EUTF-8", exe_path("lrama"), *o_option, "-", "input.y", stdin_data: source)
+
+      expect([status.exitstatus, err]).to eq([0, ""])
+      expect(File.binread(outfile)).to include("caf\xE9".b)
+    end
+
     context "when grammar file is specified" do
       it "ends successfully" do
         command = Lrama::Command.new(o_option + [fixture_path("command/basic.y")])
