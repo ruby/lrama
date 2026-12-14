@@ -2,6 +2,21 @@
 
 RSpec.describe Lrama::Digraph do
   describe "#compute" do
+    it "keeps equal nodes distinct when the input uses identity keys" do
+      a, b = [], []
+      base = {}.compare_by_identity
+      base[a] = 1
+      base[b] = 2
+      edges = {}.compare_by_identity
+      edges[a] = [b]
+      edges[b] = [a]
+
+      result = described_class.new([a, b], edges, base).compute
+
+      expect(result.size).to eq(2)
+      expect(result.values).to eq([3, 3])
+    end
+
     it "handles an empty graph" do
       expect(described_class.new([], {}, {}).compute).to eq({})
     end

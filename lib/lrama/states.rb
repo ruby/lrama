@@ -63,7 +63,7 @@ module Lrama
       # `@direct_read_sets` is a hash whose
       # key is goto,
       # value is bitmap of term.
-      @direct_read_sets = {}
+      @direct_read_sets = {}.compare_by_identity
 
       # Reads relation on nonterminal transitions (pair of state and nterm)
       # `(p, A) reads (r, C) iff p -(A)-> r -(C)-> and C =>* ε`
@@ -72,14 +72,14 @@ module Lrama
       # `@reads_relation` is a hash whose
       # key is goto,
       # value is array of goto.
-      @reads_relation = {}
+      @reads_relation = {}.compare_by_identity
 
       # `Read(p, A) =s DR(p, A) ∪ ∪{Read(r, C) | (p, A) reads (r, C)}`
       #
       # `@read_sets` is a hash whose
       # key is goto,
       # value is bitmap of term.
-      @read_sets = {}
+      @read_sets = {}.compare_by_identity
 
       # `(p, A) includes (p', B) iff B -> βAγ, γ =>* ε, p' -(β)-> p`
       #   where p, p' are state, A, B are nterm, β, γ is sequence of symbol.
@@ -87,7 +87,7 @@ module Lrama
       # `@includes_relation` is a hash whose
       # key is goto,
       # value is array of goto.
-      @includes_relation = {}
+      @includes_relation = {}.compare_by_identity
 
       # `(q, A -> ω) lookback (p, A) iff p -(ω)-> q`
       #   where p, q are state, A -> ω is rule, A is nterm, ω is sequence of symbol.
@@ -103,7 +103,7 @@ module Lrama
       # `@follow_sets` is a hash whose
       # key is goto,
       # value is bitmap of term.
-      @follow_sets = {}
+      @follow_sets = {}.compare_by_identity
 
       # `LA(q, A -> ω) = ∪{Follow(p, A) | (q, A -> ω) lookback (p, A)`
       #
@@ -346,8 +346,8 @@ module Lrama
     def nterm_closure_bits
       @nterm_closure_bits ||= begin
         nterms = @grammar.nterms
-        base = {}
-        relation = {}
+        base = {}.compare_by_identity
+        relation = {}.compare_by_identity
         nterms.each do |nterm|
           bits = 0
           succ = []
@@ -467,10 +467,11 @@ module Lrama
 
     # @rbs () -> void
     def compute_includes_and_lookback_relations
+      includes = [] #: Array[State::Action::Goto]
       @states.each do |state|
         state.nterm_transitions.each do |goto|
           @grammar.find_productive_rules_by_symbol(goto.next_sym).each do |rule|
-            includes = [] #: Array[State::Action::Goto]
+            includes.clear
             state2 = state
             rule.rhs.each do |sym|
               step = state2.transitions_by_symbol_number[sym.number]
@@ -482,13 +483,11 @@ module Lrama
               state2 = step.to_state
             end
 
-            @lookback_relation[state2.id] ||= {}
-            @lookback_relation[state2.id][rule.id] ||= []
-            @lookback_relation[state2.id][rule.id] << goto
+            by_rule = @lookback_relation[state2.id] ||= {}
+            (by_rule[rule.id] ||= []) << goto
 
             includes.reverse_each do |key|
-              @includes_relation[key] ||= []
-              @includes_relation[key] << goto
+              (@includes_relation[key] ||= []) << goto
             end
           end
         end

@@ -318,7 +318,7 @@ module Lrama
       # of a default nterm transition destination.
       @yydefgoto = Array.new(@states.nterms.count, 0)
       # Mapping from nterm to next_states
-      nterm_to_to_states = {}
+      nterm_to_to_states = {}.compare_by_identity
 
       @states.states.each do |state|
         state.nterm_transitions.each do |goto|

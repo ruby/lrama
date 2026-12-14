@@ -117,7 +117,7 @@ module Lrama
 
     # @rbs (Array[Item] items) -> item_groups
     def self.group_items(items)
-      transitions = {} #: Hash[Grammar::Symbol, Array[Item]]
+      transitions = {}.compare_by_identity #: Hash[Grammar::Symbol, Array[Item]]
       completed = [] #: Array[Item]
       items.each do |item|
         if item.end_of_rule?
