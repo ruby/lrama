@@ -23,11 +23,11 @@ RSpec.describe Lrama::Command do
     end
 
     it "preserves non-UTF-8 bytes in user code from stdin" do
-      source = "%{\n/* caf\xE9 */\n%}\n%%\ns: 'a';\n".b
+      source = "%{\n/* \xE9 */\n%}\n%%\ns: 'a';\n".b
       _, err, status = Open3.capture3(RbConfig.ruby, "-EUTF-8", exe_path("lrama"), *o_option, "-", "input.y", stdin_data: source)
 
       expect([status.exitstatus, err]).to eq([0, ""])
-      expect(File.binread(outfile)).to include("caf\xE9".b)
+      expect(File.binread(outfile)).to include("/* \xE9 */".b)
     end
 
     context "when grammar file is specified" do
