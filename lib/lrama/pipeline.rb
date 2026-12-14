@@ -31,8 +31,7 @@ module Lrama
     # @rbs (Grammar grammar, ?ielr: bool) -> States
     def compute_states(grammar, ielr: grammar.ielr_defined?)
       states = States.new(grammar, @tracer)
-      states.compute
-      states.compute_ielr if ielr
+      states.compute(ielr: ielr)
       states
     end
 

@@ -11,8 +11,8 @@ module Lrama
 
       private
 
-      # @rbs (IO io, Array[Lrama::State] states) -> void
-      def report_split_states: (IO io, Array[Lrama::State] states) -> void
+      # @rbs (IO io, Lrama::States states) -> void
+      def report_split_states: (IO io, Lrama::States states) -> void
 
       # @rbs (IO io, Lrama::State state) -> void
       def report_state_header: (IO io, Lrama::State state) -> void

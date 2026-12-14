@@ -466,6 +466,14 @@ A conflict is usually one of:
 - an empty alternative that the parser must reduce before it can see enough input;
 - a helper nonterminal that forces a reduction too early, which `%inline` can remove.
 
+### Unreachable states
+
+When precedence disables a shift, some states may no longer be reachable from the initial state. By default, Lrama omits those states from the parser tables and state report and excludes their conflicts from warnings and `%expect` checks.
+
+Use `%define lr.keep-unreachable-state true` or `-Dlr.keep-unreachable-state=true` to keep those states and count their conflicts. This can help explain how precedence affected the grammar. The default is `false`. Counterexamples follow only enabled transitions, so a retained conflict may have no counterexample.
+
+Parser tables and reports number the retained states consecutively. Graph snapshots keep the full automaton with its original state numbers and default reductions. If an IELR split survives but its original LALR state was removed, the report labels the original state as omitted.
+
 ### IELR(1)
 
 LALR(1) merges states that have the same items, and the merge can create conflicts that the grammar does not have under canonical LR(1). Lrama can build IELR(1) tables instead, which split such states only where needed:

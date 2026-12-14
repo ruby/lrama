@@ -28,8 +28,10 @@ module Lrama
         symbols = @grammar.symbols.map do |sym|
           SymbolInfo.new(name: @keys.symbol_key(sym), kind: sym.term? ? :term : :nterm, display_name: sym.display_name)
         end
+        original = states.states_in_creation_order
+        @state_ids = original.each_with_index.to_h
         Graph.new(meta: meta, symbols: symbols, rules: @grammar.rules.map { |r| @keys.rule_key(r) },
-                  states: states.states.map { |state| node(state) }).sort!
+                  states: original.map { |state| node(state) }).sort!
       end
 
       private
@@ -43,7 +45,7 @@ module Lrama
                          which: resolved.which, by_precedence: resolved.resolved_by_precedence)
         end
         Node.new(
-          id: state.id,
+          id: @state_ids.fetch(state),
           accessing_symbol: @keys.symbol_key(state.accessing_symbol),
           kernel: state.kernels.map { |item| @keys.item_key(item) },
           transitions: state.transitions.map { |action| transition(action) },
@@ -51,7 +53,7 @@ module Lrama
           default_reduction: default && @keys.rule_key(default),
           conflicts: state.conflicts.map { |c| conflict(c) },
           resolutions: resolutions,
-          split_from: state.split_state? ? state.lalr_isocore.id : nil
+          split_from: state.split_state? ? @state_ids.fetch(state.lalr_isocore) : nil
         )
       end
 
@@ -59,7 +61,7 @@ module Lrama
       def transition(action)
         shift = action.is_a?(State::Action::Shift)
         Transition.new(symbol: @keys.symbol_key(action.next_sym), kind: shift ? :shift : :goto,
-                       to: action.to_state.id, selected: !(action.is_a?(State::Action::Shift) && action.not_selected))
+                       to: @state_ids.fetch(action.to_state), selected: !(action.is_a?(State::Action::Shift) && action.not_selected))
       end
 
       # @rbs (State::Action::Reduce action, bool unconditional) -> Reduction

@@ -244,6 +244,9 @@ module Lrama
     def ielr_defined?: () -> bool
 
     # @rbs () -> bool
+    def keep_unreachable_state?: () -> bool
+
+    # @rbs () -> bool
     def eliminate_unit_rules?: () -> bool
 
     # @rbs () -> bool

@@ -16,6 +16,23 @@ RSpec.describe "Automaton::GraphBuilder" do
     expect(graph.symbols.find { |s| s.name == "YYEOF" }.display_name).to eq('"end of file"')
   end
 
+  it "preserves snapshot IDs and default reductions when unreachable states are omitted from tables" do
+    source = <<~GRAMMAR
+      %left 'x'
+      %%
+      s: 'a' t 'x' | 'a' 'x' u;
+      t: %empty %prec 'x';
+      u: 'b' | v;
+      v: 'b';
+    GRAMMAR
+    [false, true].each do |ielr|
+      graph = build_graph("unreachable.y", text: source, ielr: ielr)
+      kept = build_graph("unreachable.y", text: source, ielr: ielr, defines: { "lr.keep-unreachable-state" => "true" })
+      expect(graph.states).to eq(kept.states)
+      expect(graph.states.map(&:default_reduction)).to include("u: v")
+    end
+  end
+
   it "lists the earlier rule first in a reduce/reduce conflict" do
     priorities = ["a: 'x'", "b: ε"]
     { "a: 'x'; b: %empty;" => priorities, "b: %empty; a: 'x';" => priorities.reverse }.each do |rules, expected|

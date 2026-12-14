@@ -18,7 +18,7 @@ module Lrama
         cex = nil #: Lrama::Counterexamples?
 
         states.compute_la_sources_for_conflicted_states
-        report_split_states(io, states.states) if ielr
+        report_split_states(io, states) if ielr
 
         states.states.each do |state|
           report_state_header(io, state)
@@ -41,16 +41,18 @@ module Lrama
 
       private
 
-      # @rbs (IO io, Array[Lrama::State] states) -> void
+      # @rbs (IO io, Lrama::States states) -> void
       def report_split_states(io, states)
-        ss = states.select(&:split_state?)
+        ss = states.states.select(&:split_state?)
 
         return if ss.empty?
 
         io << "Split States\n\n"
 
         ss.each do |state|
-          io << "    State #{state.id} is split from state #{state.lalr_isocore.id}\n"
+          core = state.lalr_isocore
+          origin = states.include?(core) ? "state #{core.id}" : "an omitted LALR state"
+          io << "    State #{state.id} is split from #{origin}\n"
         end
 
         io << "\n"
@@ -105,7 +107,7 @@ module Lrama
             io << "shift/reduce(#{conflict.reduce.item.rule.lhs.display_name})\n"
 
             conflict.symbols.each do |token|
-              conflict.reduce.look_ahead_sources[token].each do |goto| # steep:ignore NoMethod
+              conflict.reduce.look_ahead_sources&.dig(token)&.each do |goto|
                 io << "      #{token.display_name} comes from state #{goto.from_state.id} goto by #{goto.next_sym.display_name}\n"
               end
             end
@@ -114,11 +116,11 @@ module Lrama
             io << "reduce(#{conflict.reduce1.item.rule.lhs.display_name})/reduce(#{conflict.reduce2.item.rule.lhs.display_name})\n"
 
             conflict.symbols.each do |token|
-              conflict.reduce1.look_ahead_sources[token].each do |goto| # steep:ignore NoMethod
+              conflict.reduce1.look_ahead_sources&.dig(token)&.each do |goto|
                 io << "      #{token.display_name} comes from state #{goto.from_state.id} goto by #{goto.next_sym.display_name}\n"
               end
 
-              conflict.reduce2.look_ahead_sources[token].each do |goto| # steep:ignore NoMethod
+              conflict.reduce2.look_ahead_sources&.dig(token)&.each do |goto|
                 io << "      #{token.display_name} comes from state #{goto.from_state.id} goto by #{goto.next_sym.display_name}\n"
               end
             end
@@ -288,6 +290,7 @@ module Lrama
           next unless goto2
 
           goto2.each do |goto2|
+            next unless states.include?(goto2.from_state)
             io << "    (State #{goto2.from_state.id}, #{goto2.next_sym.name})\n"
           end
         end
@@ -321,6 +324,7 @@ module Lrama
           next unless gotos
 
           gotos.each do |goto2|
+            next unless states.include?(goto2.from_state)
             io << "    (State #{state.id}, #{goto.next_sym.name}) -> (State #{goto2.from_state.id}, #{goto2.next_sym.name})\n"
           end
         end
@@ -338,6 +342,7 @@ module Lrama
             next unless gotos
 
             gotos.each do |goto2|
+              next unless states.include?(goto2.from_state)
               io << "    (Rule: #{rule.display_name}) -> (State #{goto2.from_state.id}, #{goto2.next_sym.name})\n"
             end
           end
