@@ -40,6 +40,7 @@ module Lrama
         GrammarPrinter.new(grammar, mode: mode, source_path: @options.grammar_file, logger: logger).write($stdout)
         return
       end
+      validate_code_qualifiers(grammar) if @options.skeleton == "bison/yacc.c"
       states = @pipeline.compute_states(grammar)
       write_graph_snapshot(grammar, states) if @options.graph_snapshot_file
       context = Lrama::Context.new(states)
@@ -63,6 +64,15 @@ module Lrama
     rescue => e
       raise e if @options.debug
       abort format_error_message(e.message)
+    end
+
+    def validate_code_qualifiers(grammar)
+      grammar.nodes.grep(Grammar::Node::CodeDecl).each do |node|
+        next if %w[top requires provides].include?(node.id.s_value)
+
+        message = node.id.location.generate_error_message("unknown %code qualifier '#{node.id.s_value}'")
+        abort format_error_message(message)
+      end
     end
 
     def format_error_message(message)

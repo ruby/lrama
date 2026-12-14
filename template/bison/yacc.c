@@ -68,13 +68,9 @@
 #define YYPULL 1
 
 
+<%= output.percent_code("top") -%>
 <%# b4_user_pre_prologue -%>
-<%- if output.aux.prologue -%>
-/* First part of user prologue.  */
-#line <%= output.aux.prologue_first_lineno %> "<%= output.grammar_file_path %>"
-<%= output.aux.prologue %>
-#line [@oline@] [@ofile@]
-<%- end -%>
+<%= output.prologue -%>
 
 <%# b4_cast_define -%>
 # ifndef YY_CAST
@@ -119,6 +115,7 @@ typedef enum yysymbol_kind_t yysymbol_kind_t;
 
 
 <%# b4_user_post_prologue -%>
+<%= output.prologue(after_union: true) -%>
 <%# b4_c99_int_type_define -%>
 #ifdef short
 # undef short

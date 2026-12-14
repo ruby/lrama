@@ -312,6 +312,36 @@ RSpec.describe Lrama::Output do
   end
 
   describe "#render" do
+    context "with repeated declarations" do
+      let(:grammar_file_path) { "blocks.y" }
+      let(:text) do
+        <<~GRAMMAR
+          %{ int first; %}
+          %token A
+          %require "3.8"
+          %{ int second; %}
+          %union { int i; }
+          %{ YYSTYPE value; %}
+          %union { char c; }
+          %code top { int top; }
+          %%
+          start: A;
+        GRAMMAR
+      end
+
+      it "places prologues and %code top around the header in source order" do
+        output.render
+        expect(out.string).to match(/int top;.*int first;.*int second;.*#include "y\.tab\.h".*YYSTYPE value;/m)
+        expect(out.string).to include(%(#line 4 "blocks.y"\n int second;))
+        expect(header_out.string).not_to include("int top;", "YYSTYPE value;")
+      end
+
+      it "emits every %union block with its own source line" do
+        output.render
+        expect(header_out.string).to match(/union YYSTYPE\n\{\n#line 5 "blocks.y"\n int i;.*#line 7 "blocks.y"\n char c;/m)
+      end
+    end
+
     context "header_file_path is specified" do
       before do
         output.render

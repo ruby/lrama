@@ -380,16 +380,31 @@ module Lrama
       end
     end
 
+    def prologue(after_union: false)
+      nodes = @grammar.nodes
+      split = nodes.index { |node| node.is_a?(Grammar::Node::UnionDecl) } || nodes.size
+      declarations = after_union ? nodes.drop(split) : nodes.take(split)
+      source_blocks(declarations.grep(Grammar::Node::PrologueDecl))
+    end
+
+    def union_members
+      source_blocks(@grammar.nodes.grep(Grammar::Node::UnionDecl))
+    end
+
     # b4_percent_code_get
     def percent_code(name)
-      @grammar.percent_codes.select do |percent_code|
-        percent_code.name == name
-      end.map do |percent_code|
-        percent_code.code
-      end.join
+      source_blocks(@grammar.nodes.grep(Grammar::Node::CodeDecl).select { |node| node.id.s_value == name })
     end
 
     private
+
+    def source_blocks(nodes)
+      return "" if nodes.empty?
+
+      nodes.map do |node|
+        %Q(#line #{node.code.first_line} "#{grammar_file_path}"\n#{node.code.s_value}\n)
+      end.join + "#line [@oline@] [@ofile@]\n"
+    end
 
     def include_header_path(output_file_path, header_file_path)
       if File.identical?(File.dirname(output_file_path), File.dirname(header_file_path))

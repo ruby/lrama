@@ -16,6 +16,15 @@ RSpec.describe Lrama::Command do
       end
     end
 
+    it "diagnoses unknown %code qualifiers in the default skeleton" do
+      source = "%code unknown { int value; }\n%%\nstart: ;\n"
+      _, stderr, status = Open3.capture3(RbConfig.ruby, exe_path("lrama"), "-o", File::NULL,
+                                        "-", "input.y", stdin_data: source)
+
+      expect(status.exitstatus).to eq(1)
+      expect(stderr).to include("input.y:1:6: unknown %code qualifier 'unknown'")
+    end
+
     it "prints a bare preprocessed grammar without generating parser files or states" do
       Dir.mktmpdir do |dir|
         source = "%expect 1\n%%\nstart: option('x') { $$ = $1; };\n"
