@@ -2116,7 +2116,7 @@ yyreturnlab:
 
 <%# b4_percent_code_get([[epilogue]]) -%>
 <%- if output.aux.epilogue -%>
-#line <%= output.aux.epilogue_first_lineno - 1 %> "<%= output.grammar_file_path %>"
+#line <%= output.aux.epilogue_first_lineno - 1 %> <%= output.quoted_grammar_file_path %>
 <%= output.aux.epilogue -%>
 <%- end -%>
 
