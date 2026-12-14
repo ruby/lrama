@@ -228,7 +228,7 @@ Declarations may contain prologue blocks:
 %}
 ```
 
-The text between `%{` and `%}` is copied to the generated parser before the parser code. Use it for `#include` directives, macros, and declarations that actions need.
+Lrama copies prologue blocks into the generated parser in declaration order. Blocks before the first `%union` appear before the token and value type declarations. Blocks after it can use types such as `YYSTYPE`. Use prologue blocks for `#include` directives, macros, and declarations that actions need.
 
 ### Declarations
 
@@ -240,14 +240,14 @@ The text between `%{` and `%}` is copied to the generated parser before the pars
 | `%left`, `%right`, `%nonassoc` | `%left [<tag>] symbol ...` | Declares precedence and associativity. See [Precedence](#precedence). |
 | `%precedence` | `%precedence [<tag>] symbol ...` | Declares precedence without associativity. |
 | `%start` | `%start symbol` | Selects the start symbol. The default is the left-hand side of the first rule. Lrama rejects more than one `%start`. |
-| `%union` | `%union { ... }` | Defines the members of `YYSTYPE`. See [Semantic values](#semantic-values). |
+| `%union` | `%union { ... }` | Each block adds members to `YYSTYPE`. See [Semantic values](#semantic-values). |
 | `%expect` | `%expect N` | Declares the expected number of shift/reduce conflicts. See [Conflicts](#conflicts). |
 | `%define` | `%define name [value]`, `%define name { value }` | Sets a variable. Examples include `lr.type` (see [IELR(1)](#ielr1)) and `api.token.raw`. |
 | `%locations` | `%locations` | Enables location tracking. |
 | `%lex-param` | `%lex-param { type name }` | Adds a parameter to `yylex`. |
 | `%parse-param` | `%parse-param { type name }` | Adds a parameter to `yyparse` and `yyerror`. |
 | `%param` | `%param { type name }` | Accepted, but has no effect on the generated parser. Use `%lex-param` and `%parse-param`. |
-| `%code` | `%code ID { ... }` | Inserts code at the place in the skeleton named by `ID`, such as `provides`. |
+| `%code` | `%code ID { ... }` | The default skeleton places `top` before the first prologue, `requires` before the token declarations, and `provides` after the parser declaration. Other qualifiers are an error. |
 | `%initial-action` | `%initial-action { ... }` | Code run at the start of `yyparse`, before the first token is read. |
 | `%destructor` | `%destructor { ... } symbol-or-tag ...` | Code run when the parser discards a semantic value. |
 | `%printer` | `%printer { ... } symbol-or-tag ...` | Code that prints a semantic value in debug traces. |

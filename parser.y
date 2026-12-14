@@ -6,14 +6,10 @@ class Lrama::Parser
 
 rule
 
-  input: prologue_declaration* bison_declaration* "%%" rules_or_grammar_declaration+ epilogue_declaration?
+  input: bison_declaration* "%%" rules_or_grammar_declaration+ epilogue_declaration?
         {
-          ary = []
-          ary.concat(val[0]) if val[0]
-          ary.concat(val[1]) if val[1]
-          ary.concat(val[3].flatten)
-          ary.append(val[4]) if val[4]
-          result = ary
+          result = val[0] + val[2].flatten
+          result.append(val[3]) if val[3]
         }
 
   prologue_declaration:
@@ -35,7 +31,8 @@ rule
         }
 
   bison_declaration:
-      parser_option ";"*
+      prologue_declaration
+    | parser_option ";"*
     | grammar_declaration ";"*
 
   parser_option:
@@ -409,7 +406,7 @@ rule
         }
 
   token_declarations_for_precedence:
-      id+
+      symbol+
         {
           result = val[0].map do |id|
             Grammar::Node::Token.new(
@@ -418,7 +415,7 @@ rule
             )
           end
         }
-    | (TAG id+)+
+    | (TAG symbol+)+
         {
           result = val[0].flat_map do |tag, ids|
             ids.map do |id|
@@ -430,7 +427,7 @@ rule
             end
           end
         }
-    | id+ TAG id+
+    | symbol+ TAG symbol+
         {
           # result = [{tag: nil, tokens: val[0]}, {tag: val[1], tokens: val[2]}]
           result = val[0].map do |id|

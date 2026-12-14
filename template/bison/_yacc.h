@@ -42,9 +42,7 @@ extern int <%= prefix %>debug;
 #if ! defined <%= upper %>STYPE && ! defined <%= upper %>STYPE_IS_DECLARED
 union <%= upper %>STYPE
 {
-#line <%= output.grammar.union.lineno %> "<%= output.grammar_file_path %>"
-<%= output.grammar.union.braces_less_code %>
-#line [@oline@] [@ofile@]
+<%= output.union_members -%>
 
 };
 typedef union <%= upper %>STYPE <%= upper %>STYPE;

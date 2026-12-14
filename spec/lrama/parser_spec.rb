@@ -1048,6 +1048,22 @@ RSpec.describe Lrama::Parser do
       expect(grammar.terms.map(&:name)).to contain_exactly("END", "YYerror", "YYUNDEF", "A")
     end
 
+    it "resolves string aliases in precedence declarations to their named tokens" do
+      grammar = Lrama::Pipeline.new.build_grammar(<<~GRAMMAR, "aliases.y")
+        %token OR "//" AND "&&" EQ "==" NE "!="
+        %right "//"
+        %left <i> "&&"
+        %nonassoc "==" <i> "!="
+        %%
+        e: e "//" e | e AND e | e EQ e | e NE e | 'n';
+      GRAMMAR
+
+      tokens = %w[OR AND EQ NE].map { |name| grammar.find_symbol_by_s_value!(name) }
+      expect(tokens.map { |token| token.precedence.type }).to eq([:right, :left, :nonassoc, :nonassoc])
+      expect(tokens.map { |token| token.tag&.s_value }).to eq([nil, "<i>", nil, "<i>"])
+      expect(grammar.rules[1].precedence_sym).to equal(tokens.first)
+    end
+
     it "precedence" do
       path = "common/precedence.y"
       y = File.read(fixture_path(path))

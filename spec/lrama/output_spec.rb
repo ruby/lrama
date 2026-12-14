@@ -312,6 +312,51 @@ RSpec.describe Lrama::Output do
   end
 
   describe "#render" do
+    context "when file names contain quotes or backslashes" do
+      let(:text) { "%{\nint x;\n%}\n%union { int i; }\n%%\ns: 'a' { x = 1; };\n" }
+      let(:grammar_file_path) { 'src\quote"name.y' }
+      let(:output_file_path) { 'build\1"parser.c' }
+      let(:header_file_path) { 'build\parser.h' }
+
+      it "quotes the grammar and output names in #line directives" do
+        output.render
+
+        grammar_name = '"src\\\\quote\"name.y"'
+        expect(out.string.scan(/^#line \d+ (.*)$/).flatten.uniq).to contain_exactly(grammar_name, '"build\\\\1\"parser.c"')
+        expect(header_out.string.scan(/^#line \d+ (.*)$/).flatten.uniq).to contain_exactly(grammar_name, '"build\\\\parser.h"')
+      end
+    end
+
+    context "with repeated declarations" do
+      let(:grammar_file_path) { "blocks.y" }
+      let(:text) do
+        <<~GRAMMAR
+          %{ int first; %}
+          %token A
+          %require "3.8"
+          %{ int second; %}
+          %union { int i; }
+          %{ YYSTYPE value; %}
+          %union { char c; }
+          %code top { int top; }
+          %%
+          start: A;
+        GRAMMAR
+      end
+
+      it "places prologues and %code top around the header in source order" do
+        output.render
+        expect(out.string).to match(/int top;.*int first;.*int second;.*#include "y\.tab\.h".*YYSTYPE value;/m)
+        expect(out.string).to include(%(#line 4 "blocks.y"\n int second;))
+        expect(header_out.string).not_to include("int top;", "YYSTYPE value;")
+      end
+
+      it "emits every %union block with its own source line" do
+        output.render
+        expect(header_out.string).to match(/union YYSTYPE\n\{\n#line 5 "blocks.y"\n int i;.*#line 7 "blocks.y"\n char c;/m)
+      end
+    end
+
     context "header_file_path is specified" do
       before do
         output.render
