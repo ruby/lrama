@@ -1,0 +1,27 @@
+name: Lean
+
+on:
+  pull_request:
+    paths:
+      - 'spec/lean/pslr/**'
+      - '.github/workflows/lean.yaml'
+  push:
+    branches: [master]
+    paths:
+      - 'spec/lean/pslr/**'
+      - '.github/workflows/lean.yaml'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install elan
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y elan
+      - name: Check static lookahead proofs
+        run: spec/lean/pslr/check.sh
