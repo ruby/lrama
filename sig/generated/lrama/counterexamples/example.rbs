@@ -9,6 +9,8 @@ module Lrama
 
       @conflict: State::conflict
 
+      @conflict_symbols: ::Array[Grammar::Symbol]
+
       @conflict_symbol: Grammar::Symbol
 
       @counterexamples: Counterexamples
@@ -23,13 +25,15 @@ module Lrama
 
       attr_reader conflict: State::conflict
 
+      attr_reader conflict_symbols: ::Array[Grammar::Symbol]
+
       attr_reader conflict_symbol: Grammar::Symbol
 
       # path1 is shift conflict when S/R conflict
       # path2 is always reduce conflict
       #
-      # @rbs (Array[StateItem]? path1, Array[StateItem]? path2, State::conflict conflict, Grammar::Symbol conflict_symbol, Counterexamples counterexamples) -> void
-      def initialize: (Array[StateItem]? path1, Array[StateItem]? path2, State::conflict conflict, Grammar::Symbol conflict_symbol, Counterexamples counterexamples) -> void
+      # @rbs (Array[StateItem] path1, Array[StateItem] path2, State::conflict conflict, Grammar::Symbol conflict_symbol, Counterexamples counterexamples) -> void
+      def initialize: (Array[StateItem] path1, Array[StateItem] path2, State::conflict conflict, Grammar::Symbol conflict_symbol, Counterexamples counterexamples) -> void
 
       # @rbs () -> (:shift_reduce | :reduce_reduce)
       def type: () -> (:shift_reduce | :reduce_reduce)
@@ -46,6 +50,27 @@ module Lrama
       # @rbs () -> Derivation
       def derivations2: () -> Derivation
 
+      # @rbs () -> String
+      def example1: () -> String
+
+      # @rbs () -> String
+      def example2: () -> String
+
+      # @rbs () -> bool
+      def same_example?: () -> bool
+
+      # @rbs () -> String
+      def conflict_label: () -> String
+
+      # @rbs () -> String
+      def conflict_description: () -> String
+
+      # @rbs () { (String) -> void } -> void
+      def each_line: () { (String) -> void } -> void
+
+      # @rbs () -> [Array[StateItem], Array[StateItem], Grammar::Symbol?]
+      def merge_key: () -> [ Array[StateItem], Array[StateItem], Grammar::Symbol? ]
+
       private
 
       # @rbs (Array[StateItem] state_items) -> Derivation
@@ -53,6 +78,12 @@ module Lrama
 
       # @rbs (StateItem state_item, Grammar::Symbol sym) -> Derivation?
       def find_derivation_for_symbol: (StateItem state_item, Grammar::Symbol sym) -> Derivation?
+
+      # @rbs () -> [String, String]
+      def example_strings: () -> [ String, String ]
+
+      # @rbs () -> [String, String]
+      def build_example_strings: () -> [ String, String ]
     end
   end
 end

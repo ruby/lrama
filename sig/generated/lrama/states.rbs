@@ -93,6 +93,9 @@ module Lrama
     # @rbs () -> Integer
     def rr_conflicts_count: () -> Integer
 
+    # @rbs (State state) -> Array[Counterexamples::Example]
+    def counterexamples_for: (State state) -> Array[Counterexamples::Example]
+
     # @rbs (Logger logger) -> void
     def validate!: (Logger logger) -> void
 

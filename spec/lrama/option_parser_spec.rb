@@ -108,7 +108,7 @@ RSpec.describe Lrama::OptionParser do
               -v, --verbose                    same as '--report=states'
 
           Diagnostics:
-              -W, --warnings                   report the warnings
+              -W, --warnings[=CATEGORY]        report the warnings
 
           Error Recovery:
               -e                               enable error recovery
@@ -146,6 +146,12 @@ RSpec.describe Lrama::OptionParser do
           PROFILES is a list of comma-separated words that can include:
               call-stack                       use sampling call-stack profiler (stackprof gem)
               memory                           use memory profiler (memory_profiler gem)
+
+          CATEGORY can include:
+              counterexamples, cex             generate conflict counterexamples
+              all                              enable all warnings except counterexamples
+              none                             disable all warnings
+              no-counterexamples, no-cex       disable conflict counterexamples
 
         HELP
       end
@@ -426,6 +432,35 @@ RSpec.describe Lrama::OptionParser do
           options = option_parser.instance_variable_get(:@options)
           expect(options.warnings).to be true
         end
+      end
+    end
+
+    it "rejects unknown warning categories" do
+      expect { Lrama::OptionParser.parse(%w[-Winvalid - test.y]) }.to raise_error(/Invalid warning option/)
+    end
+
+    {
+      %w[-Wcounterexamples] => [false, {counterexamples: true}],
+      %w[-Wcex] => [false, {counterexamples: true}],
+      %w[-Wnone] => [false, {none: true}],
+      %w[--warnings=none] => [false, {none: true}],
+      %w[-Wall] => [true, {}],
+      %w[-Wcex -Wnone] => [false, {none: true}],
+      %w[-Wnone -Wcex] => [false, {none: true, counterexamples: true}],
+      %w[-Wnone -Wnone] => [false, {none: true}],
+      %w[-Wnone -W] => [true, {}],
+      %w[-Wall,cex] => [true, {counterexamples: true}],
+      %w[-Wcex -Wall] => [true, {counterexamples: true}],
+      %w[-Wcex -Wno-cex] => [false, {}],
+      %w[-Wall -Wno-cex] => [true, {}],
+      %w[-Wno-cex] => [false, {}],
+      %w[-Wno-counterexamples -Wcex] => [false, {counterexamples: true}],
+    }.each do |flags, (warnings, warning_opts)|
+      it "applies warning flags in order: #{flags.join(' ')}" do
+        options = Lrama::OptionParser.parse(flags + %w[- test.y])
+
+        expect(options.warnings).to eq(warnings)
+        expect(options.warning_opts).to eq(warning_opts)
       end
     end
   end

@@ -38,8 +38,8 @@ module Lrama
       # @rbs (IO io, Lrama::State state) -> void
       def report_conflict_resolutions: (IO io, Lrama::State state) -> void
 
-      # @rbs (IO io, Lrama::State state, Lrama::Counterexamples cex) -> void
-      def report_counterexamples: (IO io, Lrama::State state, Lrama::Counterexamples cex) -> void
+      # @rbs (IO io, Array[Counterexamples::Example] examples) -> void
+      def report_counterexamples: (IO io, Array[Counterexamples::Example] examples) -> void
 
       # @rbs (IO io, Lrama::State state, Lrama::States states) -> void
       def report_verbose_info: (IO io, Lrama::State state, Lrama::States states) -> void

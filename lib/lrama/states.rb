@@ -214,6 +214,13 @@ module Lrama
       @states.sum(&:rr_conflicts_count)
     end
 
+    # @rbs (State state) -> Array[Counterexamples::Example]
+    def counterexamples_for(state)
+      @counterexamples ||= Counterexamples.new(self)
+      @examples_by_state ||= {} #: Hash[State, Array[Counterexamples::Example]]
+      @examples_by_state[state] ||= @counterexamples.compute(state)
+    end
+
     # @rbs (Logger logger) -> void
     def validate!(logger)
       validate_conflicts_within_threshold!(logger)
@@ -566,6 +573,8 @@ module Lrama
 
     # @rbs () -> void
     def compute_conflicts(lr_type)
+      @counterexamples = nil
+      @examples_by_state = nil
       compute_shift_reduce_conflicts(lr_type)
       compute_reduce_reduce_conflicts
     end

@@ -15,8 +15,6 @@ module Lrama
 
       # @rbs (IO io, Lrama::States states, ielr: bool) -> void
       def report(io, states, ielr: false)
-        cex = nil #: Lrama::Counterexamples?
-
         states.compute_la_sources_for_conflicted_states
         report_split_states(io, states) if ielr
 
@@ -29,10 +27,7 @@ module Lrama
           report_reduces(io, state)
           report_nterm_transitions(io, state)
           report_conflict_resolutions(io, state) if @solved
-          if @counterexamples && state.has_conflicts?
-            cex ||= Counterexamples.new(states)
-            report_counterexamples(io, state, cex) # @type var cex: Lrama::Counterexamples
-          end
+          report_counterexamples(io, states.counterexamples_for(state)) if @counterexamples && state.has_conflicts?
           report_verbose_info(io, state, states) if @verbose
           # End of Report State
           io << "\n"
@@ -228,30 +223,21 @@ module Lrama
         io << "\n"
       end
 
-      # @rbs (IO io, Lrama::State state, Lrama::Counterexamples cex) -> void
-      def report_counterexamples(io, state, cex)
-        examples = cex.compute(state)
-
+      # @rbs (IO io, Array[Counterexamples::Example] examples) -> void
+      def report_counterexamples(io, examples)
         examples.each do |example|
           is_shift_reduce = example.type == :shift_reduce
-          label0 = is_shift_reduce ? "shift/reduce" : "reduce/reduce"
-          label1 = is_shift_reduce ? "Shift derivation" : "First Reduce derivation"
-          label2 = is_shift_reduce ? "Reduce derivation" : "Second Reduce derivation"
+          items = if is_shift_reduce
+            [example.path2_item, example.path1_item]
+          else
+            [example.path1_item, example.path2_item]
+          end.uniq
 
-          io << "    #{label0} conflict on token #{example.conflict_symbol.name}:\n"
-          io << "        #{example.path1_item}\n"
-          io << "        #{example.path2_item}\n"
-          io << "      #{label1}\n"
-
-          example.derivations1.render_strings_for_report.each do |str|
-            io << "        #{str}\n"
+          io << "    #{example.conflict_description}:\n"
+          items.each do |item|
+            io << "        #{item}\n"
           end
-
-          io << "      #{label2}\n"
-
-          example.derivations2.render_strings_for_report.each do |str|
-            io << "        #{str}\n"
-          end
+          example.each_line { |line| io << "      #{line}\n" }
         end
       end
 

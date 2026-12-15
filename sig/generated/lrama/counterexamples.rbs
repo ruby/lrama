@@ -8,6 +8,25 @@ module Lrama
 
     CumulativeTimeLimit: ::Integer
 
+    class Search < Struct[Array[[ Triple, Path ]] | Set[StateItem] | Hash[Triple, bool] | Hash[Set[StateItem], Set[Bitmap::bitmap]] | Hash[Integer, Array[StateItem]]]
+      attr_accessor queue(): Array[[ Triple, Path ]]
+
+      attr_accessor reachable(): Set[StateItem]
+
+      attr_accessor visited(): Hash[Triple, bool]
+
+      attr_accessor expanded(): Hash[Set[StateItem], Set[Bitmap::bitmap]]
+
+      attr_accessor paths(): Hash[Integer, Array[StateItem]]
+
+      def self.new: (?queue: Array[[ Triple, Path ]], ?reachable: Set[StateItem], ?visited: Hash[Triple, bool], ?expanded: Hash[Set[StateItem], Set[Bitmap::bitmap]], ?paths: Hash[Integer, Array[StateItem]]) -> instance
+                  | ({ ?queue: Array[[ Triple, Path ]], ?reachable: Set[StateItem], ?visited: Hash[Triple, bool], ?expanded: Hash[Set[StateItem], Set[Bitmap::bitmap]], ?paths: Hash[Integer, Array[StateItem]] }) -> instance
+    end
+
+    @searches: Hash[StateItem, Search]
+
+    @terminal_productions: Hash[StateItem, Hash[Grammar::Symbol, StateItem]]
+
     @states: States
 
     @iterate_count: Integer
@@ -37,6 +56,12 @@ module Lrama
     # @rbs (States states) -> void
     def initialize: (States states) -> void
 
+    # @rbs (Grammar::Symbol symbol) -> String
+    def self.symbol_name: (Grammar::Symbol symbol) -> String
+
+    # @rbs (StateItem item, Grammar::Symbol symbol) -> StateItem?
+    def terminal_production: (StateItem item, Grammar::Symbol symbol) -> StateItem?
+
     # @rbs () -> "#<Counterexamples>"
     def to_s: () -> "#<Counterexamples>"
 
@@ -46,6 +71,12 @@ module Lrama
     def compute: (State conflict_state) -> Array[Example]
 
     private
+
+    # @rbs (State conflict_state, State::conflict conflict) -> Array[Example]
+    def conflict_examples: (State conflict_state, State::conflict conflict) -> Array[Example]
+
+    # @rbs (Array[Example]) -> Array[Example]
+    def merge_examples: (Array[Example]) -> Array[Example]
 
     # @rbs (State state, State::Item item) -> StateItem
     def get_state_item: (State state, State::Item item) -> StateItem
@@ -71,11 +102,11 @@ module Lrama
     # @rbs (StateItem state_item, Bitmap::bitmap precise_lookahead_set) -> Triple
     def get_triple: (StateItem state_item, Bitmap::bitmap precise_lookahead_set) -> Triple
 
-    # @rbs (State conflict_state, State::ShiftReduceConflict conflict) -> Example?
-    def shift_reduce_example: (State conflict_state, State::ShiftReduceConflict conflict) -> Example?
+    # @rbs (State conflict_state, State::ShiftReduceConflict conflict, Grammar::Symbol conflict_symbol) -> Example?
+    def shift_reduce_example: (State conflict_state, State::ShiftReduceConflict conflict, Grammar::Symbol conflict_symbol) -> Example?
 
-    # @rbs (State conflict_state, State::ReduceReduceConflict conflict) -> Example?
-    def reduce_reduce_examples: (State conflict_state, State::ReduceReduceConflict conflict) -> Example?
+    # @rbs (State conflict_state, State::ReduceReduceConflict conflict, Grammar::Symbol conflict_symbol) -> Example?
+    def reduce_reduce_example: (State conflict_state, State::ReduceReduceConflict conflict, Grammar::Symbol conflict_symbol) -> Example?
 
     # @rbs (Array[StateItem]? reduce_state_items, State conflict_state, State::Item conflict_item) -> Array[StateItem]?
     def find_shift_conflict_shortest_path: (Array[StateItem]? reduce_state_items, State conflict_state, State::Item conflict_item) -> Array[StateItem]?
@@ -83,14 +114,23 @@ module Lrama
     # @rbs (StateItem target) -> Set[StateItem]
     def reachable_state_items: (StateItem target) -> Set[StateItem]
 
-    # @rbs (State conflict_state, State::Item conflict_reduce_item, Grammar::Symbol conflict_term) -> ::Array[StateItem]?
-    def shortest_path: (State conflict_state, State::Item conflict_reduce_item, Grammar::Symbol conflict_term) -> ::Array[StateItem]?
+    # @rbs (StateItem target) -> Search
+    def start_search: (StateItem target) -> Search
+
+    # @rbs (State conflict_state, State::Item conflict_reduce_item, Grammar::Symbol conflict_term) -> Array[StateItem]?
+    def shortest_path: (State conflict_state, State::Item conflict_reduce_item, Grammar::Symbol conflict_term) -> Array[StateItem]?
+
+    # @rbs (Search search, StateItem target, Integer token) -> Array[StateItem]?
+    def search_until: (Search search, StateItem target, Integer token) -> Array[StateItem]?
+
+    # @rbs (Search search, StateItem item, Bitmap::bitmap lookahead, Path path) -> void
+    def enqueue: (Search search, StateItem item, Bitmap::bitmap lookahead, Path path) -> void
 
     # @rbs (State::Item item, Bitmap::bitmap current_l) -> Bitmap::bitmap
     def follow_l: (State::Item item, Bitmap::bitmap current_l) -> Bitmap::bitmap
 
-    # @rbs [T] (String message) { -> T } -> T
-    def with_timeout: [T] (String message) { () -> T } -> T
+    # @rbs [T] (String name) { -> T } -> T
+    def with_timeout: [T] (String name) { () -> T } -> T
 
     # @rbs (Float|Integer duration) -> void
     def increment_total_duration: (Float | Integer duration) -> void
