@@ -13,7 +13,7 @@ module Lrama
       @options = OptionParser.parse(argv)
       @tracer = Tracer.new(STDERR, **@options.trace_opts)
       @pipeline = Pipeline.new(debug: @options.debug, locations: @options.locations, define: @options.define, tracer: @tracer)
-      @warnings = Warnings.new(@logger, @options.warnings)
+      @warnings = Warnings.new(@logger, @options.warnings, @options.warning_opts)
     rescue => e
       abort format_error_message(e.message)
     end
@@ -47,7 +47,7 @@ module Lrama
       render_reports(states) if @options.report_file
       @tracer.trace(grammar)
       render_diagram(grammar)
-      warn_unused_defines(grammar) if @options.skeleton == "bison/yacc.c"
+      warn_unused_defines(grammar) if @options.skeleton == "bison/yacc.c" && !@options.warning_opts[:none]
       @warnings.warn_inline_midrules(grammar)
       states.validate!(@logger)
       render_output(context, grammar)

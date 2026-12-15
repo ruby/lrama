@@ -134,6 +134,44 @@ RSpec.describe Lrama::Command do
       end
     end
 
+    it "suppresses unused defines and token redeclarations with -Wnone" do
+      y = "%define lr.typo ielr\n%token PLUS\n%token PLUS\n%%\nstart: PLUS;\n"
+      allow(STDIN).to receive(:read).and_return(y)
+      command = Lrama::Command.new(o_option + ["-Wnone", "-", "redeclared_token.y"])
+
+      expect { command.run }.to output("").to_stderr_from_any_process
+      expect(File.read(outfile)).to include("PLUS =")
+    end
+
+    it "reports conflicts without computing counterexamples with -Wall" do
+      y = "%token NUM\n%%\nexpr: NUM | expr '+' expr;\n"
+      allow(STDIN).to receive(:read).and_return(y)
+      command = Lrama::Command.new(o_option + ["-Wall", "-", "conflict.y"])
+
+      expect { command.run }.to output(<<~OUTPUT).to_stderr_from_any_process
+        warning: shift/reduce conflicts: 1 found
+        note: rerun with option '-Wcounterexamples' to generate conflict counterexamples
+      OUTPUT
+    end
+
+    %w[-Wcex -Wno-cex].each do |flag|
+      it "does not enable empty rule warnings with #{flag}" do
+        allow(STDIN).to receive(:read).and_return("%token NUM\n%%\ns: | NUM;\n")
+        command = Lrama::Command.new(o_option + [flag, "-", "empty.y"])
+        expect { command.run }.to output("").to_stderr_from_any_process
+      end
+    end
+
+    it "shares one counterexample search between the report and warnings" do
+      report = File.join(Dir.tmpdir, "conflict.output")
+      allow(STDIN).to receive(:read).and_return("%token NUM\n%%\nexpr: NUM | expr '+' expr;\n")
+      command = Lrama::Command.new(o_option + ["-rcex", "--report-file=#{report}", "-Wcex", "-", "conflict.y"])
+      expect(Lrama::Counterexamples).to receive(:new).once.and_call_original
+
+      expect { command.run }.to output(/Example: expr .*Shift derivation.*Reduce derivation/m).to_stderr_from_any_process
+      expect(File.read(report).lines.grep(/Example:/).size).to eq(1)
+    end
+
     context "when `--diagram` is specified" do
       it "generates links and reverse references without text diagrams" do
         diagram_file = File.join(Dir.tmpdir, "diagram.html")

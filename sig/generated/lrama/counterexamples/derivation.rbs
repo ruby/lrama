@@ -27,10 +27,19 @@ module Lrama
       # @rbs () -> String
       def render_for_report: () -> String
 
+      # @rbs () ?{ (Grammar::Symbol, Array[String]) -> void } -> Array[String]
+      def render_symbols_for_example: () ?{ (Grammar::Symbol, Array[String]) -> void } -> Array[String]
+
+      # @rbs () -> bool
+      def expands_lookahead?: () -> bool
+
       private
 
       # @rbs (Derivation derivation, Integer offset, Array[String] strings, Integer index) -> Integer
       def _render_for_report: (Derivation derivation, Integer offset, Array[String] strings, Integer index) -> Integer
+
+      # @rbs (Derivation derivation, bool mark_conflict) ?{ (Grammar::Symbol, Array[String]) -> void } -> Array[String]
+      def _render_symbols_for_example: (Derivation derivation, bool mark_conflict) ?{ (Grammar::Symbol, Array[String]) -> void } -> Array[String]
     end
   end
 end
