@@ -13,16 +13,16 @@ module Lrama
       def report(io, states)
         return unless @enabled && states.ielr_defined?
 
-        lalr_isocores = lalr_isocores_with_splits(states)
-        return if lalr_isocores.empty?
+        groups = isocore_groups(states)
+        return if groups.empty?
 
         @incoming_transitions = build_incoming_transitions(states)
         token_names = states.terms.map { |term| [term.number, term.display_name] }.to_h
 
         io << "IELR Isocores\n\n"
 
-        lalr_isocores.each do |lalr_isocore|
-          report_isocore_set(io, lalr_isocore, token_names)
+        groups.each do |isocores|
+          report_isocore_set(io, isocores, token_names, states)
         end
       ensure
         @incoming_transitions = nil
@@ -30,32 +30,37 @@ module Lrama
 
       private
 
-      # @rbs (Lrama::States states) -> Array[Lrama::State]
-      def lalr_isocores_with_splits(states)
-        states.states.select do |state|
-          !state.split_state? && state.ielr_isocores.size > 1
+      # @rbs (Lrama::States states) -> Array[Array[Lrama::State]]
+      def isocore_groups(states)
+        groups = [] #: Array[Array[Lrama::State]]
+        states.states_in_creation_order.each do |state|
+          next if state.split_state? || state.ielr_isocores.size < 2
+
+          group = state.ielr_isocores.select { |member| states.include?(member) }
+          groups << group.sort_by(&:id) if group.size > 1
         end
+        groups
       end
 
       # @rbs (Lrama::States states) -> Hash[Lrama::State, Array[Lrama::State::Action::Shift | Lrama::State::Action::Goto]]
       def build_incoming_transitions(states)
         incoming_transitions = Hash.new { |index, to_state| index[to_state] = [] } #: Hash[Lrama::State, Array[Lrama::State::Action::Shift | Lrama::State::Action::Goto]]
         states.states.each do |state|
-          state.transitions.each do |transition|
+          state.selected_transitions.each do |transition|
             incoming_transitions[transition.to_state] << transition
           end
         end
         incoming_transitions
       end
 
-      # @rbs (IO io, Lrama::State lalr_isocore, Hash[Integer, String] token_names) -> void
-      def report_isocore_set(io, lalr_isocore, token_names)
-        isocores = lalr_isocore.ielr_isocores.sort_by(&:id)
-
-        io << "    Isocore of LALR state #{lalr_isocore.id}: IELR states #{isocores.map(&:id).join(', ')}\n\n"
+      # @rbs (IO io, Array[Lrama::State] isocores, Hash[Integer, String] token_names, Lrama::States states) -> void
+      def report_isocore_set(io, isocores, token_names, states)
+        core = isocores.fetch(0).lalr_isocore
+        origin = states.include?(core) ? "LALR state #{core.id}" : "omitted LALR state"
+        io << "    Isocore of #{origin}: IELR states #{isocores.map(&:id).join(', ')}\n\n"
         report_incoming_transitions(io, isocores)
         report_item_lookahead_differences(io, isocores, token_names)
-        report_dominant_contributions(io, isocores)
+        report_dominant_contributions(io, isocores, states)
         io << "\n"
       end
 
@@ -95,12 +100,15 @@ module Lrama
         io << "\n"
       end
 
-      # @rbs (IO io, Array[Lrama::State] isocores) -> void
-      def report_dominant_contributions(io, isocores)
+      # @rbs (IO io, Array[Lrama::State] isocores, Lrama::States states) -> void
+      def report_dominant_contributions(io, isocores, states)
         lalr_isocore = isocores.first.lalr_isocore
         reported = false
 
         lalr_isocore.annotation_list.each do |annotation|
+          next unless annotation.state.equal?(lalr_isocore) || states.include?(annotation.state)
+          next if annotation.actions.any? { |action| action.is_a?(Lrama::State::Action::Shift) && !states.include?(action.to_state) }
+
           dominant_contributions = isocores.map do |isocore|
             annotation.dominant_contribution(isocore.item_lookahead_set, isocore.kernels)
           end
@@ -108,7 +116,8 @@ module Lrama
 
           io << "      Why it split\n" unless reported
           reported = true
-          io << "        token #{annotation.token.display_name} (conflict in LALR state #{annotation.state.id})\n"
+          origin = states.include?(annotation.state) ? "LALR state #{annotation.state.id}" : "omitted LALR state"
+          io << "        token #{annotation.token.display_name} (conflict in #{origin})\n"
           isocores.zip(dominant_contributions).each do |isocore, dominant_contribution|
             io << "          state #{isocore.id} #{isocore_label(isocore)}: #{format_dominant_contribution(dominant_contribution)}\n"
           end

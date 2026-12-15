@@ -62,7 +62,7 @@ module Lrama
 
     @kernel_indices: Hash[Item, Integer]?
 
-    attr_reader id: Integer
+    attr_accessor id: Integer
 
     attr_reader accessing_symbol: Grammar::Symbol
 
@@ -151,6 +151,9 @@ module Lrama
 
     # @rbs () -> void
     def update_transitions_caches: () -> void
+
+    # @rbs () -> Array[transition]
+    def selected_transitions: () -> Array[transition]
 
     # @rbs () -> Array[Action::Shift]
     def selected_term_transitions: () -> Array[Action::Shift]

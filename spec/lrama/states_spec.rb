@@ -3785,6 +3785,118 @@ RSpec.describe Lrama::States do
     end
   end
 
+  describe "%define lr.keep-unreachable-state" do
+    def compute_states(lr_type, directive = "", alternative: "", suffix: "", rules: "u: 'b' | v; v: 'b';")
+      pipeline = Lrama::Pipeline.new
+      grammar = pipeline.build_grammar(<<~GRAMMAR, "unreachable.y")
+        %define lr.type #{lr_type}
+        #{directive}
+        %expect 0
+        %left 'x'
+        %%
+        s: 'a' t 'x' | 'a' 'x' u #{suffix} #{alternative};
+        t: %empty %prec 'x';
+        #{rules}
+      GRAMMAR
+      states = pipeline.compute_states(grammar)
+      yield grammar, states if block_given?
+      states
+    end
+
+    [:lalr, :ielr].each do |lr_type|
+      it "omits unreachable states from #{lr_type} tables and diagnostics without altering their actions" do
+        states = compute_states(lr_type)
+        expect(states.rr_conflicts_count).to eq(0)
+        expect(Lrama::Context.new(states).yynstates).to eq(6)
+        expect(states.states.map(&:id)).to eq((0...6).to_a)
+        expect(states.states_in_creation_order.find(&:has_conflicts?).default_reduction_rule).to be_nil
+        report = StringIO.new
+        Lrama::Reporter.new.report(report, states)
+        expect(report.string).not_to include("conflicts:", "Conflict on")
+        expect(report.string.scan(/^State (\d+)$/).flatten.map(&:to_i)).to eq((0...6).to_a)
+      end
+
+      it "keeps unreachable states and their conflicts when enabled in #{lr_type}" do
+        states = compute_states(lr_type, "%define lr.keep-unreachable-state true")
+        expect(states.rr_conflicts_count).to eq(1)
+        expect(Lrama::Context.new(states).yynstates).to eq(10)
+      end
+
+      it "reports only retained #{lr_type} states and derives conflicts through enabled shifts" do
+        states = compute_states(lr_type, alternative: "| 'c' 'd' 'e' u 'z'", suffix: "'z'")
+        expect(states.rr_conflicts_count).to eq(1)
+        report = StringIO.new
+        Lrama::Reporter.new(verbose: true, counterexamples: true).report(report, states)
+        ids = report.string.scan(/^State (\d+)$/).flatten
+        expect(report.string.scan(/state (\d+)/i).flatten.uniq - ids).to be_empty
+        expect(report.string).to include("'z' comes from state")
+        expect(report.string.scan(/3: 'c' 'd' 'e' u/).size).to eq(2)
+      end
+    end
+
+    it "traces lookaheads through a shared suffix after IELR recomputes transitions" do
+      states = compute_states(:ielr, alternative: "| 'c' u 'z'", suffix: "'z'", rules: "u: 'b' w; w: 'k' | v; v: 'k';")
+      report = StringIO.new
+      Lrama::Reporter.new(verbose: true).report(report, states)
+      expect(report.string).to include("'z' comes from state")
+      expect(report.string.scan(/state (\d+)/i).flatten.map(&:to_i).max).to be < states.states_count
+    end
+
+    it "does not invent derivations for a conflict kept only for inspection" do
+      states = compute_states(:lalr, "%define lr.keep-unreachable-state true")
+      conflict = states.states.find(&:has_conflicts?)
+      expect(Lrama::Counterexamples.new(states).compute(conflict).size).to eq(0)
+    end
+
+    it "handles a conflict whose lookahead only comes from a disabled path" do
+      states = compute_states(:lalr, alternative: "| 'c' u 'y'", suffix: "'z'")
+      report = StringIO.new
+      Lrama::Reporter.new(counterexamples: true).report(report, states)
+      expect(report.string).to include("Conflict on")
+      expect(report.string).not_to include("'z' comes from state")
+      expect(report.string).to include("reduce/reduce conflict on token 'y'")
+    end
+
+    it "retains disabled edges and their targets in graph snapshots" do
+      compute_states(:ielr) do |grammar, states|
+        graph = Lrama::Automaton::GraphBuilder.build(states, grammar, lr_type: :ielr, grammar_file: "unreachable.y", defines: {})
+        expect(graph.states.size).to eq(10)
+        expect(Lrama::Automaton::Snapshot.load(Lrama::Automaton::Snapshot.dump(graph))).to eq(graph)
+      end
+    end
+
+    it "preserves shift and goto targets after renumbering" do
+      compute_states(:lalr) do |grammar, states|
+        interpreter = Lrama::Interpreter.new(grammar, states)
+        expect(interpreter.parse("'a' 'x'").outcome).to eq(:accept)
+        expect(interpreter.parse("'a' 'x' 'b'").outcome).to eq(:reject)
+      end
+    end
+
+    it "omits precedence resolutions in unreachable states" do
+      states = compute_states(:lalr, "%left 'b'", rules: "u: u 'b' u | 'b';")
+      report = StringIO.new
+      Lrama::Reporter.new.report(report, states)
+      expect(report.string).to include("precedence on 'x'")
+      expect(report.string).not_to include("precedence on 'b'")
+    end
+
+    it "omits unreachable states even without conflicts" do
+      states = compute_states(:lalr, rules: "u: 'b';")
+      expect(Lrama::Context.new(states).yynstates).to eq(6)
+    end
+
+    it "honors explicit false for shift/reduce conflicts" do
+      states = compute_states(:lalr, "%define lr.keep-unreachable-state false", rules: "u: u u | 'b';")
+      expect(states.sr_conflicts_count).to eq(0)
+    end
+
+    it "rejects invalid Boolean values" do
+      expect { compute_states(:lalr, "%define lr.keep-unreachable-state bad") }
+        .to raise_error(/invalid value for %define Boolean variable 'lr.keep-unreachable-state'/)
+    end
+  end
+
   describe "#validate!" do
     let(:y) do
       <<~'STR'

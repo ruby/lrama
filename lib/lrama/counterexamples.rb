@@ -109,7 +109,7 @@ module Lrama
       @states.states.each do |src_state|
         trans = {} #: Hash[Grammar::Symbol, State]
 
-        src_state.transitions.each do |transition|
+        src_state.selected_transitions.each do |transition|
           trans[transition.next_sym] = transition.to_state
         end
 
@@ -117,6 +117,7 @@ module Lrama
           next if src_item.end_of_rule?
           sym = src_item.next_sym
           dest_state = trans[sym]
+          next unless dest_state
 
           dest_state.kernels.each do |dest_item|
             next unless (src_item.rule_id == dest_item.rule_id) && (src_item.position + 1 == dest_item.position)
@@ -184,6 +185,8 @@ module Lrama
       path2 = with_timeout("#shortest_path:") do
         shortest_path(conflict_state, conflict.reduce.item, conflict_symbol)
       end
+      return unless path2
+
       path1 = with_timeout("#find_shift_conflict_shortest_path:") do
         find_shift_conflict_shortest_path(path2, conflict_state, shift_conflict_item)
       end
@@ -195,17 +198,21 @@ module Lrama
       Example.new(path1, path2, conflict, conflict_symbol, self)
     end
 
-    # @rbs (State conflict_state, State::ReduceReduceConflict conflict) -> Example
+    # @rbs (State conflict_state, State::ReduceReduceConflict conflict) -> Example?
     def reduce_reduce_examples(conflict_state, conflict)
-      conflict_symbol = conflict.symbols.first
-      path1 = with_timeout("#shortest_path:") do
-        shortest_path(conflict_state, conflict.reduce1.item, conflict_symbol)
-      end
-      path2 = with_timeout("#shortest_path:") do
-        shortest_path(conflict_state, conflict.reduce2.item, conflict_symbol)
-      end
+      # A merged state may have lookaheads contributed only by disabled shifts.
+      with_timeout("#shortest_path:") do
+        conflict.symbols.each do |symbol|
+          path1 = shortest_path(conflict_state, conflict.reduce1.item, symbol)
+          next unless path1
 
-      Example.new(path1, path2, conflict, conflict_symbol, self)
+          path2 = shortest_path(conflict_state, conflict.reduce2.item, symbol)
+          next unless path2
+
+          return Example.new(path1, path2, conflict, symbol, self)
+        end
+        nil
+      end
     end
 
     # @rbs (Array[StateItem]? reduce_state_items, State conflict_state, State::Item conflict_item) -> Array[StateItem]?
@@ -264,7 +271,7 @@ module Lrama
             else
               # @type var key: [StateItem, Grammar::Symbol]
               key = [si, si.item.previous_sym]
-              @reverse_transitions[key].each do |prev_target_state_item|
+              @reverse_transitions.fetch(key, []).each do |prev_target_state_item|
                 next if prev_target_state_item.state != prev_state_item&.state
                 a = Node.to_a(sis).reverse
                 a.shift
@@ -281,7 +288,7 @@ module Lrama
           # Find reverse transition
           # @type var key: [StateItem, Grammar::Symbol]
           key = [target_state_item, target_state_item.item.previous_sym]
-          @reverse_transitions[key].each do |prev_target_state_item|
+          @reverse_transitions.fetch(key, []).each do |prev_target_state_item|
             next if prev_target_state_item.state != prev_state_item&.state
             result << prev_target_state_item
             target_state_item = prev_target_state_item

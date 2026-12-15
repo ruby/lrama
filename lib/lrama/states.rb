@@ -25,6 +25,7 @@ module Lrama
     #   @grammar: Grammar
     #   @tracer: Tracer
     #   @states: Array[State]
+    #   @original_states: Array[State]?
     #   @nterm_transitions: Array[State::Action::Goto]?
     #   @direct_read_sets: Hash[State::Action::Goto, Bitmap::bitmap]
     #   @reads_relation: Hash[State::Action::Goto, Array[State::Action::Goto]]
@@ -115,8 +116,8 @@ module Lrama
       @bitmap_to_terms_cache = {}
     end
 
-    # @rbs () -> void
-    def compute
+    # @rbs (?ielr: bool) -> void
+    def compute(ielr: false)
       report_duration(:compute_lr0_states) { compute_lr0_states }
 
       # Look Ahead Sets
@@ -125,12 +126,17 @@ module Lrama
       # Conflicts
       report_duration(:compute_conflicts) { compute_conflicts(:lalr) }
 
-      report_duration(:compute_default_reduction) { compute_default_reduction }
+      ielr ? compute_ielr : finalize_states
     end
 
     # @rbs () -> void
     def compute_ielr
-      # Preparation
+      # IELR needs the original LR(0) graph, including shifts disabled in LALR.
+      if @original_states
+        @states = @original_states
+        @original_states = nil
+        renumber_states(@states)
+      end
       report_duration(:clear_conflicts) { clear_conflicts }
       # Phase 1
       report_duration(:compute_predecessors) { compute_predecessors }
@@ -149,7 +155,7 @@ module Lrama
       end
       # Phase 5
       report_duration(:compute_conflicts) { compute_conflicts(:ielr) }
-      report_duration(:compute_default_reduction) { compute_default_reduction }
+      finalize_states
     end
 
     # @rbs () -> Integer
@@ -185,6 +191,17 @@ module Lrama
           bitmap_to_terms(v)
         end
       end
+    end
+
+    # Snapshots use the original LR graph, before parser states are renumbered.
+    # @rbs () -> Array[State]
+    def states_in_creation_order
+      @original_states || @states
+    end
+
+    # @rbs (State state) -> bool
+    def include?(state)
+      @states[state.id].equal?(state)
     end
 
     # @rbs () -> Integer
@@ -225,6 +242,7 @@ module Lrama
           seen = {}
 
           ary.each do |goto|
+            next unless include?(goto.from_state)
             source = follow_sets[goto]
 
             next unless source
@@ -234,6 +252,7 @@ module Lrama
               next if seen[i]
               seen[i] = true
               goto2 = gotos[i]
+              next unless include?(goto2.from_state)
 
               direct_read_sets[goto2].each do |token|
                 (sources[token] ||= []) << goto2
@@ -413,7 +432,8 @@ module Lrama
 
     # @rbs () -> Array[State::Action::Goto]
     def nterm_transitions
-      @nterm_transitions ||= @states.flat_map(&:nterm_transitions)
+      # Read and includes relations are computed before precedence disables shifts.
+      @nterm_transitions ||= states_in_creation_order.flat_map(&:nterm_transitions)
     end
 
     # @rbs () -> void
@@ -548,6 +568,47 @@ module Lrama
     def compute_conflicts(lr_type)
       compute_shift_reduce_conflicts(lr_type)
       compute_reduce_reduce_conflicts
+    end
+
+    # @rbs () -> void
+    def finalize_states
+      report_duration(:compute_default_reduction) { compute_default_reduction }
+      remove_unreachable_states unless @grammar.keep_unreachable_state?
+    end
+
+    # @rbs () -> void
+    def remove_unreachable_states
+      return unless states.any? { |state| state.term_transitions.any?(&:not_selected) }
+
+      reachable = { 0 => true }
+      queue = [states.fetch(0)]
+      queue.each do |state|
+        state.selected_transitions.each do |transition|
+          target = transition.to_state
+          next if reachable[target.id]
+
+          reachable[target.id] = true
+          queue << target
+        end
+      end
+      return if reachable.size == states.size
+
+      @original_states = @states
+      @states, omitted = @states.partition { |state| reachable[state.id] }
+      # Disabled shifts still reference their targets in the full graph.
+      renumber_states(@states + omitted)
+    end
+
+    # @rbs (Array[State] ordered) -> void
+    def renumber_states(ordered)
+      ids = {} #: Hash[Integer, Integer]
+      ordered.each_with_index do |state, id|
+        ids[state.id] = id
+        state.id = id
+      end
+      @lookback_relation = @lookback_relation.transform_keys { |id| ids.fetch(id) }
+      @la = @la.transform_keys { |id| ids.fetch(id) }
+      @_la = nil
     end
 
     # @rbs () -> void

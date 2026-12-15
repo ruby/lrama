@@ -15,6 +15,44 @@ RSpec.describe Lrama::Reporter::Ielr do
   end
 
   describe "#report" do
+    it "omits a split reached only by a disabled shift" do
+      source = <<~GRAMMAR
+        %define lr.type ielr
+        %left 'x'
+        %%
+        s: 'p' t 'x' | 'p' 'x' u 'd' | 'p' 'x' v 'e' | 'q' u 'e' | 'q' v 'd';
+        t: %empty %prec 'x';
+        u: 'b';
+        v: 'b';
+      GRAMMAR
+
+      expect(report_for(source)).to be_empty
+      expect(report_for("%define lr.keep-unreachable-state true\n" + source)).to include("IELR Isocores")
+    end
+
+    it "reports surviving splits even when the original LALR state is unreachable" do
+      source = <<~GRAMMAR
+        %define lr.type ielr
+        %left 'x'
+        %%
+        s: 'p' t 'x'
+         | 'p' 'x' u 'd' | 'p' 'x' v 'e' | 'p' 'x' w 'f'
+         | 'q' 'r' 's' u 'e' | 'q' 'r' 's' v 'f' | 'q' 'r' 's' w 'd'
+         | 'r' 'r' 's' u 'f' | 'r' 'r' 's' v 'd' | 'r' 'r' 's' w 'e';
+        t: %empty %prec 'x';
+        u: 'b';
+        v: 'b';
+        w: 'b';
+      GRAMMAR
+      pipeline = Lrama::Pipeline.new
+      states = pipeline.compute_states(pipeline.build_grammar(source, "split.y"))
+      io = StringIO.new
+      Lrama::Reporter.new(ielr: true).report(io, states)
+      expect(io.string).to include("IELR states 24, 25", "Lookahead differences", "Why it split", "Split States")
+      expect(io.string).not_to include("state 27")
+      expect(report_for(source)).to include("IELR states 24, 25")
+    end
+
     it "reports LALR vs IELR split diagnostics" do
       y = <<~INPUT
         %{

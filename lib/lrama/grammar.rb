@@ -315,6 +315,7 @@ module Lrama
         raise "invalid value for %define api.prefix: #{@define["api.prefix"].inspect}"
       end
       @symbols_resolver.validate!
+      keep_unreachable_state?
       validate_no_precedence_for_nterm!
       validate_rule_lhs_is_nterm!
       validate_duplicated_precedence!
@@ -352,6 +353,11 @@ module Lrama
     # @rbs () -> bool
     def ielr_defined?
       @define.key?('lr.type') && @define['lr.type'] == 'ielr'
+    end
+
+    # @rbs () -> bool
+    def keep_unreachable_state?
+      define_boolean?('lr.keep-unreachable-state')
     end
 
     # @rbs () -> bool

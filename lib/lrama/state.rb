@@ -48,7 +48,7 @@ module Lrama
     #   @internal_dependency_symbols: Hash[Grammar::Symbol, Hash[Grammar::Symbol, bool]]?
     #   @kernel_indices: Hash[Item, Integer]?
 
-    attr_reader :id #: Integer
+    attr_accessor :id #: Integer
     attr_reader :accessing_symbol #: Grammar::Symbol
     attr_reader :kernels #: Array[Item]
     attr_reader :conflicts #: Array[conflict]
@@ -246,6 +246,11 @@ module Lrama
       @nterm_transitions = nil
       @term_transitions = nil
       @transitions_by_symbol_number = nil
+    end
+
+    # @rbs () -> Array[transition]
+    def selected_transitions
+      transitions.reject { |transition| transition.is_a?(Action::Shift) && transition.not_selected }
     end
 
     # @rbs () -> Array[Action::Shift]

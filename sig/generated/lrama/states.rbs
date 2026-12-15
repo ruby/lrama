@@ -18,6 +18,8 @@ module Lrama
 
     @states: Array[State]
 
+    @original_states: Array[State]?
+
     @nterm_transitions: Array[State::Action::Goto]?
 
     @direct_read_sets: Hash[State::Action::Goto, Bitmap::bitmap]
@@ -57,8 +59,8 @@ module Lrama
     # @rbs (Grammar grammar, Tracer tracer) -> void
     def initialize: (Grammar grammar, Tracer tracer) -> void
 
-    # @rbs () -> void
-    def compute: () -> void
+    # @rbs (?ielr: bool) -> void
+    def compute: (?ielr: bool) -> void
 
     # @rbs () -> void
     def compute_ielr: () -> void
@@ -77,6 +79,13 @@ module Lrama
 
     # @rbs () -> Hash[state_id, Hash[rule_id, Array[Grammar::Symbol]]]
     def la: () -> Hash[state_id, Hash[rule_id, Array[Grammar::Symbol]]]
+
+    # Snapshots use the original LR graph, before parser states are renumbered.
+    # @rbs () -> Array[State]
+    def states_in_creation_order: () -> Array[State]
+
+    # @rbs (State state) -> bool
+    def include?: (State state) -> bool
 
     # @rbs () -> Integer
     def sr_conflicts_count: () -> Integer
@@ -142,6 +151,15 @@ module Lrama
 
     # @rbs () -> void
     def compute_conflicts: () -> void
+
+    # @rbs () -> void
+    def finalize_states: () -> void
+
+    # @rbs () -> void
+    def remove_unreachable_states: () -> void
+
+    # @rbs (Array[State] ordered) -> void
+    def renumber_states: (Array[State] ordered) -> void
 
     # @rbs () -> void
     def compute_shift_reduce_conflicts: () -> void
