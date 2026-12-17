@@ -9,6 +9,29 @@ module Lrama
 
       def initialize: (?rule: Grammar::Rule, ?position: Integer) -> void
 
+      @uid: Integer?
+
+      @next_num: Integer?
+
+      @rest_nullable: bool?
+
+      # Sequential number of the item in the grammar. It is assigned only to
+      # the canonical items which States creates with `Item.chain`.
+      attr_reader uid: Integer?
+
+      # Creates the items of all positions of a rule at once and links them, so
+      # that `new_by_next_position` returns the same objects for every state.
+      # `uid` is the number of the item at position 0.
+      #
+      # @rbs (Grammar::Rule rule, Integer uid) -> Item
+      def self.chain: (Grammar::Rule rule, Integer uid) -> Item
+
+      # @rbs (Integer uid, Grammar::Symbol? next_sym) -> void
+      def setup_chained: (Integer uid, Grammar::Symbol? next_sym) -> void
+
+      # @rbs (Item following) -> void
+      def link: (Item following) -> void
+
       # Plain methods instead of Forwardable: def_delegators allocates an
       # argument array on every call, and these are called millions of times.
       #
@@ -34,6 +57,16 @@ module Lrama
 
       # @rbs () -> Grammar::Symbol
       def next_sym: () -> Grammar::Symbol
+
+      # Number of the symbol after the dot, or -1 at the end of the rule.
+      #
+      # @rbs () -> Integer
+      def next_num: () -> Integer
+
+      # Whether all symbols after the symbol next to the dot are nullable.
+      #
+      # @rbs () -> bool
+      def rest_nullable?: () -> bool
 
       # @rbs () -> Grammar::Symbol
       def next_next_sym: () -> Grammar::Symbol

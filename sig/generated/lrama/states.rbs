@@ -103,14 +103,56 @@ module Lrama
 
     private
 
-    # @rbs (Grammar::Symbol accessing_symbol, Array[State::Item] kernels, Hash[Array[State::Item], State] states_created) -> [State, bool]
-    def create_state: (Grammar::Symbol accessing_symbol, Array[State::Item] kernels, Hash[Array[State::Item], State] states_created) -> [ State, bool ]
+    # LR(0) states are created in breadth-first order. The transitions of a
+    # state are visited in symbol number order like Bison.
+    #
+    # An item can appear in some states, so the whole kernel is the identity
+    # of a state.
+    #
+    # For example...
+    #
+    # %%
+    # program: '+' strings_1
+    #        | '-' strings_2
+    #        ;
+    #
+    # strings_1: string_1
+    #          ;
+    #
+    # strings_2: string_1
+    #          | string_2
+    #          ;
+    #
+    # string_1: string
+    #         ;
+    #
+    # string_2: string '+'
+    #         ;
+    #
+    # string: tSTRING
+    #       ;
+    # %%
+    #
+    # For these grammar, there are 2 states
+    #
+    # State A
+    #    string_1: string •
+    #
+    # State B
+    #    string_1: string •
+    #    string_2: string • '+'
+    #
+    # Many states have the same closure, and most of their transitions come
+    # only from the closure items. Such transitions go to the same state from
+    # every state of the closure, so they are resolved once per closure
+    # (State::SharedClosure). Only the transitions which kernel items take
+    # part in are computed for each state.
+    #
+    # @rbs () -> void
+    def compute_lr0_states: () -> void
 
-    # @rbs (State state, Hash[Bitmap::bitmap, [Array[State::Item], State::item_groups]] closures) -> void
-    def setup_state: (State state, Hash[Bitmap::bitmap, [ Array[State::Item], State::item_groups ]] closures) -> void
-
-    # @rbs (Bitmap::bitmap bits) -> Array[State::Item]
-    def closure_items: (Bitmap::bitmap bits) -> Array[State::Item]
+    # @rbs (Bitmap::bitmap bits, Integer radix) -> State::SharedClosure
+    def build_shared_closure: (Bitmap::bitmap bits, Integer radix) -> State::SharedClosure
 
     # For each nterm A (by number), bitmap of rule ids in the LR(0) closure of
     # `X -> . A ...`: A's productive rules plus those of every nterm reachable
@@ -118,12 +160,6 @@ module Lrama
     #
     # @rbs () -> Array[Bitmap::bitmap]
     def nterm_closure_bits: () -> Array[Bitmap::bitmap]
-
-    # @rbs (Array[State] states, State state) -> void
-    def enqueue_state: (Array[State] states, State state) -> void
-
-    # @rbs () -> void
-    def compute_lr0_states: () -> void
 
     # @rbs () -> Array[State::Action::Goto]
     def nterm_transitions: () -> Array[State::Action::Goto]
