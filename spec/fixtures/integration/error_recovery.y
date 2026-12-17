@@ -10,9 +10,32 @@
 
 static int yyerror(YYLTYPE *loc, int *allocations, const char *str);
 
+static int normal_shift_seen;
+static int recovery_shift_seen;
+static int normal_shift_after_recovery_seen;
+static int recovery_shift_pending;
+static void before_shift(int recovery)
+{
+    recovery_shift_pending = recovery;
+    if (recovery) recovery_shift_seen = 1;
+}
+static void after_shift(int *allocations)
+{
+    (void) allocations;
+    if (recovery_shift_pending) {
+        recovery_shift_pending = 0;
+    }
+    else {
+        normal_shift_seen = 1;
+        if (recovery_shift_seen) normal_shift_after_recovery_seen = 1;
+    }
+}
+#define YY_BEFORE_SHIFT(parser, recovery) before_shift(recovery)
+
 %}
 
 %parse-param {int *allocations}
+%after-shift after_shift
 
 %union {
     int val;
@@ -32,7 +55,12 @@ static int yyerror(YYLTYPE *loc, int *allocations, const char *str);
 %%
 
 program : /* empty */
-     | expr { printf("=> %d", $1); }
+     | expr
+         {
+           printf("=> %d (normal shift: %d, recovery shift: %d, "
+                  "normal shift after recovery: %d)",
+                  $1, normal_shift_seen, recovery_shift_seen, normal_shift_after_recovery_seen);
+         }
      ;
 expr : NUM
      | expr '+' expr { $$ = $1 + $3; }

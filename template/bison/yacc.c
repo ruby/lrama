@@ -1624,6 +1624,10 @@ YYLTYPE yylloc = yyloc_default;
 
   /* The locations where the error started and ended.  */
   YYLTYPE yyerror_range[3];
+#ifdef YY_BEFORE_SHIFT
+  int yyis_recovery_token = 0;
+  YY_USE (yyis_recovery_token);
+#endif
 <%- if output.error_recovery -%>
   yy_repair_terms *rep_terms = 0;
   yy_term term_backup;
@@ -1780,6 +1784,9 @@ yybackup:
               yytoken = term.kind;
               yylval = term.value;
               yylloc = term.location;
+#ifdef YY_BEFORE_SHIFT
+              yyis_recovery_token = 1;
+#endif
               yychar = yytranslate_inverted[yytoken];
               YY_SYMBOL_PRINT ("Next error recovery token is", yytoken, &yylval, &yylloc<%= output.user_args %>);
               rep_terms_index++;
@@ -1790,6 +1797,9 @@ yybackup:
               yytoken = term_backup.kind;
               yylval = term_backup.value;
               yylloc = term_backup.location;
+#ifdef YY_BEFORE_SHIFT
+              yyis_recovery_token = 0;
+#endif
               yychar = yychar_backup;
               YY_SYMBOL_PRINT ("Next token is", yytoken, &yylval, &yylloc<%= output.user_args %>);
 
@@ -1804,6 +1814,9 @@ yybackup:
   if (yychar == YYEMPTY)
     {
       YYDPRINTF ((stderr, "Reading a token\n"));
+#ifdef YY_BEFORE_SHIFT
+      yyis_recovery_token = 0;
+#endif
       yychar = yylex <%= output.yylex_formals %>;
     }
 
@@ -1859,6 +1872,10 @@ yybackup:
   *++yyvsp = yylval;
   YY_IGNORE_MAYBE_UNINITIALIZED_END
   *++yylsp = yylloc;
+  /* Let parser-specific bookkeeping distinguish recovery tokens. */
+#ifdef YY_BEFORE_SHIFT
+  YY_BEFORE_SHIFT (<%= output.parse_param_name %>, yyis_recovery_token);
+#endif
 <%= output.after_shift_function("/* %after-shift code. */") %>
 
   /* Discard the shifted token.  */
