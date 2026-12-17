@@ -46,9 +46,12 @@ module Lrama
 
       attr_accessor error_token: ErrorToken
 
-      attr_accessor first_set: Set[Grammar::Symbol]
+      attr_writer first_set: Set[Grammar::Symbol]
 
-      attr_accessor first_set_bitmap: Bitmap::bitmap
+      attr_writer first_set_bitmap: Bitmap::bitmap
+
+      # Grammar which computes first sets when they are referred.
+      attr_writer first_set_source: Grammar?
 
       attr_reader term: bool
 
@@ -65,6 +68,12 @@ module Lrama
       # @rbs (id: Id, term: bool, ?alias_name: String?, ?number: Integer?, ?tag: Lexer::Token::Tag?,
       #      ?token_id: Integer?, ?nullable: bool?, ?precedence: Precedence?, ?printer: Printer?) -> void
       def initialize: (id: Id, term: bool, ?alias_name: String?, ?number: Integer?, ?tag: Lexer::Token::Tag?, ?token_id: Integer?, ?nullable: bool?, ?precedence: Precedence?, ?printer: Printer?) -> void
+
+      # @rbs () -> Set[Grammar::Symbol]
+      def first_set: () -> Set[Grammar::Symbol]
+
+      # @rbs () -> Bitmap::bitmap
+      def first_set_bitmap: () -> Bitmap::bitmap
 
       # @rbs (Integer) -> void
       def number=: (Integer) -> void

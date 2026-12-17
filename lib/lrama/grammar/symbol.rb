@@ -64,8 +64,10 @@ module Lrama
       attr_accessor :printer #: Printer?
       attr_accessor :destructor #: Destructor?
       attr_accessor :error_token #: ErrorToken
-      attr_accessor :first_set #: Set[Grammar::Symbol]
-      attr_accessor :first_set_bitmap #: Bitmap::bitmap
+      attr_writer :first_set #: Set[Grammar::Symbol]
+      attr_writer :first_set_bitmap #: Bitmap::bitmap
+      # Grammar which computes first sets when they are referred.
+      attr_writer :first_set_source #: Grammar?
       attr_reader :term #: bool
       attr_writer :eof_symbol #: bool
       attr_writer :error_symbol #: bool
@@ -86,6 +88,18 @@ module Lrama
         @precedence = precedence
         @printer = printer
         @destructor = destructor
+      end
+
+      # @rbs () -> Set[Grammar::Symbol]
+      def first_set
+        @first_set_source&.resolve_first_sets
+        @first_set
+      end
+
+      # @rbs () -> Bitmap::bitmap
+      def first_set_bitmap
+        @first_set_source&.resolve_first_sets
+        @first_set_bitmap
       end
 
       # @rbs (Integer) -> void

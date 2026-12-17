@@ -301,8 +301,22 @@ module Lrama
       compute_nullable
       productive_rules = compute_productive_rules
       @productive_rules_by_symbol = productive_rules.equal?(@rules) ? @sym_to_rules : productive_rules.group_by {|rule| rule.lhs.number }
-      compute_first_set(productive_rules)
+      # First sets are needed only to search counterexamples. Compute them when a symbol is asked for.
+      @productive_rules = productive_rules
+      symbols.each { |sym| sym.first_set_source = self }
       set_locations
+    end
+
+    # Computes first sets of symbols which Grammar#prepare left.
+    #
+    # @rbs () -> void
+    def resolve_first_sets
+      productive_rules = @productive_rules
+      return unless productive_rules
+
+      @productive_rules = nil
+      symbols.each { |sym| sym.first_set_source = nil }
+      compute_first_set(productive_rules)
     end
 
     # TODO: More validation methods
