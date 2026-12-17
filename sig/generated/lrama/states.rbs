@@ -61,6 +61,19 @@ module Lrama
     # @rbs () -> void
     def compute_ielr: () -> void
 
+    # Computes the tables of IELR which States#compute_ielr skipped.
+    #
+    # @rbs () -> void
+    def resolve_ielr_tables: () -> void
+
+    # @rbs () -> void
+    def compute_ielr_tables: () -> void
+
+    # Whether IELR is proved to split no state. See SplitCheck.
+    #
+    # @rbs () -> bool
+    def splitless_ielr?: () -> bool
+
     # @rbs () -> Integer
     def states_count: () -> Integer
 

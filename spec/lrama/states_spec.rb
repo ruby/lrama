@@ -151,6 +151,105 @@ RSpec.describe Lrama::States do
     end
   end
 
+  describe 'IELR without the tables of gotos' do
+    def build_states(source)
+      grammar = Lrama::Parser.new(source, "parse.y").parse
+      grammar.prepare
+      grammar.validate!
+      described_class.new(grammar, Lrama::Tracer.new(Lrama::Logger.new))
+    end
+
+    # States of LALR in the form which States#compute_ielr checks:
+    # all states are kept and no conflict is resolved yet.
+    def unresolved_lalr_states(source)
+      states = build_states(source)
+      states.send(:compute_lr0_states)
+      states.send(:compute_look_ahead_sets)
+      states.send(:compute_conflicts, :lalr)
+      states.send(:clear_conflicts)
+      states
+    end
+
+    def dump(states)
+      states.states.map do |state|
+        [state.id, state.kernels.map(&:display_name), state.transitions.map { |t| [t.next_sym.name, t.to_state.id] },
+         state.reduces.map { |r| [r.rule.id, r.look_ahead&.map(&:name)] }]
+      end
+    end
+
+    # Shifts conflict with the reduction of `e: e '+' e .` whatever precedes it.
+    let(:lalr) { "%%\ne: e '+' e | e '*' e | 'n';\n" }
+    # The conflict of `x: 'c' .` and `y: 'c' .` is in LR(1) too, which the proof does not cover.
+    let(:unproved) { "%%\ns: 'a' x 'd' | 'b' y 'd' | 'a' y 'd' | 'b' y 'e';\nx: 'c';\ny: 'c';\n" }
+    # The grammar which is LR(1) but not LALR(1): the state of `x: 'c' .` and `y: 'c' .` is split.
+    let(:lr1) { "%%\ns: 'a' x 'd' | 'b' y 'd' | 'a' y 'e' | 'b' x 'e';\nx: 'c';\ny: 'c';\n" }
+    let(:ielr) { File.read(fixture_path("integration/ielr.y")) }
+
+    it 'proves that no state is split when a conflict does not depend on the context' do
+      expect(unresolved_lalr_states(lalr).send(:splitless_ielr?)).to be true
+    end
+
+    it 'does not prove it for a grammar which needs a split' do
+      expect(unresolved_lalr_states(lr1).send(:splitless_ielr?)).to be false
+      expect(unresolved_lalr_states(ielr).send(:splitless_ielr?)).to be false
+    end
+
+    it 'leaves a conflict which it does not cover to the tables of IELR' do
+      expect(unresolved_lalr_states(unproved).send(:splitless_ielr?)).to be false
+
+      states = build_states(unproved)
+      states.compute(ielr: true)
+      lalr_states = build_states(unproved)
+      lalr_states.compute
+
+      expect(dump(states)).to eq(dump(lalr_states))
+    end
+
+    it 'computes the same states with or without the proof' do
+      [lalr, unproved, lr1, ielr].each do |source|
+        proved = build_states(source)
+        proved.compute(ielr: true)
+
+        full = build_states(source)
+        allow(full).to receive(:splitless_ielr?).and_return(false)
+        full.compute(ielr: true)
+
+        expect(dump(proved)).to eq(dump(full))
+      end
+    end
+
+    it 'does not split a state when the proof succeeds' do
+      states = build_states(lalr)
+      states.compute(ielr: true)
+      lalr_states = build_states(lalr)
+      lalr_states.compute
+
+      expect(dump(states)).to eq(dump(lalr_states))
+    end
+
+    it 'computes the tables which were skipped when they are referred' do
+      states = build_states(lalr)
+      states.compute(ielr: true)
+      state = states.states.find { |s| !s.nterm_transitions.empty? }
+      goto = state.nterm_transitions.first
+
+      expect(state.always_follows[goto]).to be_a(Integer)
+      expect(state.goto_follows[goto]).to be_a(Integer)
+      expect(state.follow_kernel_items[goto].keys).to eq(state.kernels)
+    end
+
+    it 'computes lookahead sets again after unreachable states are removed' do
+      states = build_states(ielr)
+      states.compute
+      expect(states.states_count).to be < states.send(:states_in_creation_order).size
+
+      states.send(:clear_look_ahead_sets)
+      expect { states.send(:compute_look_ahead_sets) }.not_to raise_error
+      # Transitions still refer to the removed states, which the proof does not see.
+      expect(states.send(:splitless_ielr?)).to be false
+    end
+  end
+
   describe 'IELR lookahead bitmaps' do
     it 'splits states with token numbers above the machine word size' do
       padding = 128.times.map { |i| "PADDING_#{i}" }.join(' ')

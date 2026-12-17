@@ -65,6 +65,14 @@ module Lrama
 
       @goto_nodes: Hash[Integer, Integer]
 
+      @goto_node_sources: Hash[Integer, [ State, Integer ]]
+
+      @goto_dependencies: Hash[Integer, [ Bitmap::bitmap, Bitmap::bitmap ]]
+
+      @kernel_node_count: Integer
+
+      @closures: Array[State::SharedClosure]
+
       attr_reader values: Array[Bitmap::bitmap]
 
       # States must be numbered by their position.
@@ -81,6 +89,33 @@ module Lrama
       #
       # @rbs (State state, Integer nterm) -> Integer
       def goto_node: (State state, Integer nterm) -> Integer
+
+      # What `Follow(state, nterm)` consists of:
+      #
+      # * the terms which always follow the transition (always_follows of IELR)
+      # * the kernel items whose lookahead sets follow the transition, as a
+      #   bitmap of the indexes of kernel items (follow_kernel_items of IELR)
+      #
+      # @rbs (State state, Integer nterm) -> [Bitmap::bitmap, Bitmap::bitmap]
+      def goto_dependencies: (State state, Integer nterm) -> [ Bitmap::bitmap, Bitmap::bitmap ]
+
+      # The state and the nonterminal of a node which goto_node created.
+      #
+      # @rbs (Integer node) -> [State, Integer]?
+      def goto_node_source: (Integer node) -> [ State, Integer ]?
+
+      # The shared closure and the index of its nterms of a node.
+      #
+      # @rbs (Integer node) -> [State::SharedClosure, Integer]?
+      def closure_node_source: (Integer node) -> [ State::SharedClosure, Integer ]?
+
+      # @rbs () -> Integer
+      def kernel_node_count: () -> Integer
+
+      # Edges of the nodes.
+      #
+      # @rbs () -> Array[Array[Integer]?]
+      def relation: () -> Array[Array[Integer]?]
 
       # Bitmap of the lookahead set of the node. The node is solved on demand.
       #
@@ -103,9 +138,6 @@ module Lrama
       def reach_and_reads: (State::SharedClosure sc, Integer nterm) -> [ Bitmap::bitmap, Bitmap::bitmap ]?
 
       private
-
-      # @rbs (State state, Integer nterm) -> Integer
-      def add_plain_goto_node: (State state, Integer nterm) -> Integer
 
       # @rbs () -> void
       def build: () -> void

@@ -57,6 +57,10 @@ module Lrama
       #   @relation: Array[Array[Integer]?]
       #   @values: Array[Bitmap::bitmap]
       #   @goto_nodes: Hash[Integer, Integer]
+      #   @goto_node_sources: Hash[Integer, [State, Integer]]
+      #   @goto_dependencies: Hash[Integer, [Bitmap::bitmap, Bitmap::bitmap]]
+      #   @kernel_node_count: Integer
+      #   @closures: Array[State::SharedClosure]
 
       attr_reader :values #: Array[Bitmap::bitmap]
 
@@ -69,6 +73,8 @@ module Lrama
         @nullable = nullable
         @symbol_count = nullable.size
         @goto_nodes = {}
+        @goto_node_sources = {}
+        @goto_dependencies = {}
         build
       end
 
@@ -84,41 +90,105 @@ module Lrama
       # @rbs (State state, Integer nterm) -> Integer
       def goto_node(state, nterm)
         @goto_nodes[state.id * @symbol_count + nterm] ||= begin
-          sc = state.shared_closure
-          li = sc && sc.nterm_index[nterm]
-          # Without closure items of the nonterminal, only kernel items transit by it.
-          return add_plain_goto_node(state, nterm) unless sc && li
+          value, kernel_bits = goto_dependencies(state, nterm)
+          successors = nil #: Array[Integer]?
+          if kernel_bits != 0
+            successors = [] #: Array[Integer]
+            node = @kernel_nodes[state.id]
+            while kernel_bits != 0
+              successors << node if kernel_bits & 1 == 1
+              kernel_bits >>= 1
+              node += 1
+            end
+          end
+          node = @graph.add(value, successors)
+          @goto_node_sources[node] = [state, nterm]
+          node
+        end
+      end
 
-          resolve_reach(sc) unless sc.reach
-          reach = (sc.reach || raise)[li]
-          value = (sc.reads || raise)[li]
+      # What `Follow(state, nterm)` consists of:
+      #
+      # * the terms which always follow the transition (always_follows of IELR)
+      # * the kernel items whose lookahead sets follow the transition, as a
+      #   bitmap of the indexes of kernel items (follow_kernel_items of IELR)
+      #
+      # @rbs (State state, Integer nterm) -> [Bitmap::bitmap, Bitmap::bitmap]
+      def goto_dependencies(state, nterm)
+        @goto_dependencies[state.id * @symbol_count + nterm] ||= begin
           term_count = @term_count
           reads = @reads
-
           k_syms = state.k_syms
           k_dests = state.k_dests
-          i = 0
-          size = k_syms.size
-          while i < size
-            n = k_syms[i]
-            value |= reads[k_dests[i].id] if n >= term_count && reach[n] == 1
-            i += 1
-          end
-
-          successors = nil #: Array[Integer]?
-          node = @kernel_nodes[state.id]
-          state.kernels.each do |item|
-            next_num = item.next_num
-            if next_num >= term_count && reach[next_num] == 1 && item.rest_nullable?
-              list = successors || [] #: Array[Integer]
-              list << node
-              successors = list
+          sc = state.shared_closure
+          li = sc && sc.nterm_index[nterm]
+          value = 0
+          kernel_bits = 0
+          if sc && li
+            resolve_reach(sc) unless sc.reach
+            reach = (sc.reach || raise)[li]
+            value = (sc.reads || raise)[li]
+            i = 0
+            size = k_syms.size
+            while i < size
+              n = k_syms[i]
+              value |= reads[k_dests[i].id] if n >= term_count && reach[n] == 1
+              i += 1
             end
-            node += 1
+            bit = 1
+            state.kernels.each do |item|
+              next_num = item.next_num
+              kernel_bits |= bit if next_num >= term_count && reach[next_num] == 1 && item.rest_nullable?
+              bit <<= 1
+            end
+          else
+            # Without closure items of the nonterminal, only kernel items transit by it.
+            if (i = k_syms.index(nterm))
+              value = reads[k_dests[i].id]
+            elsif sc && (ci = sc.index[nterm]) && (dest = sc.dests[ci])
+              value = reads[dest.id]
+            end
+            bit = 1
+            state.kernels.each do |item|
+              kernel_bits |= bit if item.next_num == nterm && item.rest_nullable?
+              bit <<= 1
+            end
           end
-
-          @graph.add(value, successors)
+          [value, kernel_bits]
         end
+      end
+
+      # The state and the nonterminal of a node which goto_node created.
+      #
+      # @rbs (Integer node) -> [State, Integer]?
+      def goto_node_source(node)
+        @goto_node_sources[node]
+      end
+
+      # The shared closure and the index of its nterms of a node.
+      #
+      # @rbs (Integer node) -> [State::SharedClosure, Integer]?
+      def closure_node_source(node)
+        @closure_node_sources ||= begin
+          sources = {} #: Hash[Integer, [State::SharedClosure, Integer]]
+          @closures.each do |sc|
+            sc.nterms.each_index { |li| sources[sc.node + li] = [sc, li] }
+          end
+          sources
+        end
+        @closure_node_sources[node]
+      end
+
+      # @rbs () -> Integer
+      def kernel_node_count
+        @kernel_node_count
+      end
+
+      # Edges of the nodes.
+      #
+      # @rbs () -> Array[Array[Integer]?]
+      def relation
+        @relation
       end
 
       # Bitmap of the lookahead set of the node. The node is solved on demand.
@@ -155,27 +225,6 @@ module Lrama
       end
 
       private
-
-      # @rbs (State state, Integer nterm) -> Integer
-      def add_plain_goto_node(state, nterm)
-        value = 0
-        successors = nil #: Array[Integer]?
-        if (i = state.k_syms.index(nterm))
-          value = @reads[state.k_dests[i].id]
-          node = @kernel_nodes[state.id]
-          state.kernels.each do |item|
-            if item.next_num == nterm && item.rest_nullable?
-              list = successors || [] #: Array[Integer]
-              list << node
-              successors = list
-            end
-            node += 1
-          end
-        elsif (sc = state.shared_closure) && (ci = sc.index[nterm]) && (dest = sc.dests[ci])
-          value = @reads[dest.id]
-        end
-        @goto_nodes[state.id * @symbol_count + nterm] = @graph.add(value, successors)
-      end
 
       # @rbs () -> void
       def build
@@ -258,6 +307,8 @@ module Lrama
           read_relation[id] = successors unless successors.nil? || successors.empty?
         end
         @kernel_nodes = kernel_nodes
+        @kernel_node_count = node_count
+        @closures = closures
 
         # Read sets: terms which can be shifted after the transition to a state,
         # through nullable nonterminal transitions.

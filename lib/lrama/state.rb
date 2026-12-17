@@ -60,7 +60,7 @@ module Lrama
     attr_accessor :reduces #: Array[Action::Reduce]
     attr_writer :ielr_isocores #: Array[State]
     attr_accessor :lalr_isocore #: State
-    attr_accessor :lookaheads_recomputed #: bool
+    attr_writer :lookaheads_recomputed #: bool
     attr_writer :follow_kernel_items #: Hash[Action::Goto, Hash[Item, bool]]
     attr_writer :always_follows #: Hash[Action::Goto, Bitmap::bitmap]
     attr_writer :goto_follows #: Hash[Action::Goto, Bitmap::bitmap]
@@ -146,14 +146,26 @@ module Lrama
       @items ||= @kernels + closure
     end
 
+    # States skips the tables of IELR when it proves that no state is split.
+    # They are computed when one of them is referred.
+    attr_writer :ielr_tables #: States?
+
     # @rbs () -> Array[InadequacyAnnotation]
     def annotation_list
+      @ielr_tables&.resolve_ielr_tables
       @annotation_list ||= []
     end
 
     # @rbs () -> Array[State]
     def predecessors
+      @ielr_tables&.resolve_ielr_tables
       @predecessors ||= []
+    end
+
+    # @rbs () -> bool
+    def lookaheads_recomputed
+      @ielr_tables&.resolve_ielr_tables
+      @lookaheads_recomputed
     end
 
     # @rbs () -> Hash[Array[Item], State]
@@ -183,16 +195,19 @@ module Lrama
 
     # @rbs () -> Hash[Action::Goto, Hash[Item, bool]]
     def follow_kernel_items
+      @ielr_tables&.resolve_ielr_tables
       @follow_kernel_items ||= {}.compare_by_identity
     end
 
     # @rbs () -> Hash[Action::Goto, Bitmap::bitmap]
     def always_follows
+      @ielr_tables&.resolve_ielr_tables
       @always_follows ||= {}.compare_by_identity
     end
 
     # @rbs () -> Hash[Action::Goto, Bitmap::bitmap]
     def goto_follows
+      @ielr_tables&.resolve_ielr_tables
       @goto_follows ||= {}.compare_by_identity
     end
 
@@ -213,6 +228,33 @@ module Lrama
           term_transitions.each { |shift| bits |= 1 << shift.next_sym.number }
           bits
         end
+    end
+
+    # Yields the destinations of all transitions.
+    #
+    # @rbs () { (State) -> void } -> void
+    def each_destination
+      unless @core
+        transitions.each { |transition| yield transition.to_state }
+        return
+      end
+
+      k_syms = @k_syms
+      if (sc = @shared_closure)
+        c_dests = sc.dests
+        if k_syms.empty?
+          c_dests.each { |dest| yield dest }
+        else
+          c_syms = sc.syms
+          i = 0
+          size = c_syms.size
+          while i < size
+            yield c_dests[i] unless k_syms.include?(c_syms[i])
+            i += 1
+          end
+        end
+      end
+      @k_dests.each { |dest| yield dest }
     end
 
     # Yields the destinations of the transitions except for disabled shifts.
@@ -797,6 +839,7 @@ module Lrama
     #
     # @rbs () -> lookahead_set
     def item_lookahead_set
+      @ielr_tables&.resolve_ielr_tables
       return @item_lookahead_set if @item_lookahead_set
 
       pending = [self] #: Array[State]
