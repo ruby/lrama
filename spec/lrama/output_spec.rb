@@ -89,6 +89,35 @@ RSpec.describe Lrama::Output do
     end
   end
 
+  describe "#int_array_to_string" do
+    it "writes ten integers per line whatever the size of the array is" do
+      [0, 1, 9, 10, 11, 499, 500, 501, 1000, 1234].each do |size|
+        ary = Array.new(size) { |i| (i * 37) % 1000 - 100 }
+        expected = ary.each_slice(10).map { |slice| "  " + slice.map { |n| format("%6d", n) }.join(",") }.join(",\n")
+
+        expect(output.int_array_to_string(ary)).to eq(expected)
+      end
+    end
+  end
+
+  describe "#replace_special_variables" do
+    it "replaces [@oline@] with the next line number and [@ofile@] with the quoted file name" do
+      str = "a\n#line [@oline@] [@ofile@]\nb [@o [@oline@]\n\n[@ofile@][@oline@]"
+
+      expect(output.send(:replace_special_variables, str, 'dir/y "tab".c')).to eq(
+        "a\n#line 3 \"dir/y \\\"tab\\\".c\"\nb [@o 4\n\n\"dir/y \\\"tab\\\".c\"6"
+      )
+    end
+
+    it "keeps the encoding and characters other than the markers" do
+      str = "/* \u3042 [@oline@] */\n[@ofile@]\u3044\n"
+      replaced = output.send(:replace_special_variables, str, "\u3046.c")
+
+      expect(replaced).to eq("/* \u3042 2 */\n\"\u3046.c\"\u3044\n")
+      expect(replaced.encoding).to eq(str.encoding)
+    end
+  end
+
   describe "#parse_param" do
     it "returns declaration of parse param without blanks" do
       allow(grammar).to receive(:parse_params).and_return(["struct parser_params *p"])

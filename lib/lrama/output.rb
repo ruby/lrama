@@ -367,8 +367,25 @@ module Lrama
     end
 
     INT_ARRAY_LINE_FORMATS = (0..10).map { |n| ("  " + (["%6d"] * n).join(",")).freeze }.freeze
+    # Lines of integers which are formatted at once.
+    INT_ARRAY_LINES = 50
+    INT_ARRAY_BLOCK_FORMAT = ([INT_ARRAY_LINE_FORMATS[10]] * INT_ARRAY_LINES).join(",\n").freeze
 
     def int_array_to_string(ary)
+      block_size = 10 * INT_ARRAY_LINES
+      return int_array_lines_to_string(ary) if ary.size < block_size
+
+      blocks = [] #: Array[String]
+      offset = 0
+      while offset + block_size <= ary.size
+        blocks << format(INT_ARRAY_BLOCK_FORMAT, *ary[offset, block_size])
+        offset += block_size
+      end
+      blocks << int_array_lines_to_string(ary[offset..-1]) if offset < ary.size
+      blocks.join(",\n")
+    end
+
+    def int_array_lines_to_string(ary)
       ary.each_slice(10).map do |slice|
         format(INT_ARRAY_LINE_FORMATS[slice.size], *slice)
       end.join(",\n")
@@ -463,15 +480,31 @@ module Lrama
       %("#{escaped}")
     end
 
+    # Replaces "[@oline@]" with the number of the next line of the output and
+    # "[@ofile@]" with the name of the output file.
     def replace_special_variables(str, ofile)
-      quoted_ofile = quote_filename(ofile)
-      str.each_line.with_index(1).map do |line, i|
-        if line.include?("[@o")
-          line.gsub!("[@oline@]", (i + 1).to_s)
-          line.gsub!("[@ofile@]") { quoted_ofile }
+      quoted_ofile = quote_filename(ofile).b
+      # Bytes are searched so that a search does not depend on characters before it.
+      source = str.b
+      result = String.new(capacity: source.bytesize + 4096)
+      position = 0
+      line = 1
+      while (found = source.index("[@o", position))
+        marker = source.byteslice(found, 9)
+        if marker == "[@oline@]" || marker == "[@ofile@]"
+          text = source.byteslice(position, found - position) #: String
+          line += text.count("\n")
+          result << text << (marker == "[@oline@]" ? (line + 1).to_s : quoted_ofile)
+          position = found + 9
+        else
+          text = source.byteslice(position, found + 3 - position) #: String
+          line += text.count("\n")
+          result << text
+          position = found + 3
         end
-        line
-      end.join
+      end
+      result << source.byteslice(position, source.bytesize - position)
+      result.force_encoding(str.encoding)
     end
   end
 end
