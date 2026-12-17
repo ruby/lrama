@@ -220,6 +220,11 @@ module Lrama
     # @rbs () -> void
     def prepare: () -> void
 
+    # Computes first sets of symbols which Grammar#prepare left.
+    #
+    # @rbs () -> void
+    def resolve_first_sets: () -> void
+
     # TODO: More validation methods
     #
     # * Validation for no_declared_type_reference
