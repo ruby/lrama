@@ -126,6 +126,9 @@ module Lrama
     # @rbs () -> Array[ResolvedConflict]
     def resolved_conflicts: () -> Array[ResolvedConflict]
 
+    # @rbs () -> bool
+    def resolved_conflicts?: () -> bool
+
     # @rbs () -> Array[Item]
     def closure: () -> Array[Item]
 
