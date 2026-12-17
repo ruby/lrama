@@ -62,46 +62,108 @@ module Lrama
 
     @kernel_indices: Hash[Item, Integer]?
 
+    EMPTY: Array[untyped]
+
     attr_accessor id: Integer
 
     attr_reader accessing_symbol: Grammar::Symbol
 
     attr_reader kernels: Array[Item]
 
-    attr_reader conflicts: Array[conflict]
-
-    attr_reader resolved_conflicts: Array[ResolvedConflict]
-
     attr_reader default_reduction_rule: Grammar::Rule?
 
-    attr_reader closure: Array[Item]
-
-    attr_reader items: Array[Item]
-
-    attr_reader annotation_list: Array[InadequacyAnnotation]
-
-    attr_reader predecessors: Array[State]
-
-    attr_reader items_to_state: Hash[Array[Item], State]
-
-    attr_accessor _transitions: Array[[ Grammar::Symbol, Array[Item] ]]
+    attr_writer _transitions: Array[[ Grammar::Symbol, Array[Item] ]]
 
     attr_accessor reduces: Array[Action::Reduce]
 
-    attr_accessor ielr_isocores: Array[State]
+    attr_writer ielr_isocores: Array[State]
 
     attr_accessor lalr_isocore: State
 
     attr_accessor lookaheads_recomputed: bool
 
-    attr_accessor follow_kernel_items: Hash[Action::Goto, Hash[Item, bool]]
+    attr_writer follow_kernel_items: Hash[Action::Goto, Hash[Item, bool]]
 
-    attr_accessor always_follows: Hash[Action::Goto, Bitmap::bitmap]
+    attr_writer always_follows: Hash[Action::Goto, Bitmap::bitmap]
 
-    attr_accessor goto_follows: Hash[Action::Goto, Bitmap::bitmap]
+    attr_writer goto_follows: Hash[Action::Goto, Bitmap::bitmap]
+
+    # The transitions of a state which States creates are kept in a compact
+    # form ("core"): the transitions coming only from closure items are shared
+    # with all states of the same closure (SharedClosure), and only the
+    # transitions which kernel items take part in are stored in the state.
+    # Transition objects and the other views are built from it on demand.
+    attr_reader shared_closure: SharedClosure?
+
+    attr_reader k_syms: Array[Integer]
+
+    attr_reader k_items: Array[Array[Item]]
+
+    attr_reader k_dests: Array[State]
+
+    # Bitmap of the terms whose shift is disabled by the conflict resolution.
+    attr_accessor not_selected_shifts: Bitmap::bitmap
 
     # @rbs (Integer id, Grammar::Symbol accessing_symbol, Array[Item] kernels) -> void
     def initialize: (Integer id, Grammar::Symbol accessing_symbol, Array[Item] kernels) -> void
+
+    # @rbs (SharedClosure? shared_closure, Array[Integer] k_syms, Array[Array[Item]] k_items, Array[State] k_dests, Array[Action::Reduce] reduces) -> void
+    def setup_core: (SharedClosure? shared_closure, Array[Integer] k_syms, Array[Array[Item]] k_items, Array[State] k_dests, Array[Action::Reduce] reduces) -> void
+
+    # @rbs () -> bool
+    def core?: () -> bool
+
+    # A state with the same core as this state (an IELR isocore).
+    #
+    # @rbs (Integer id) -> State
+    def core_copy: (Integer id) -> State
+
+    # @rbs () -> Array[conflict]
+    def conflicts: () -> Array[conflict]
+
+    # @rbs () -> Array[ResolvedConflict]
+    def resolved_conflicts: () -> Array[ResolvedConflict]
+
+    # @rbs () -> Array[Item]
+    def closure: () -> Array[Item]
+
+    # @rbs () -> Array[Item]
+    def items: () -> Array[Item]
+
+    # @rbs () -> Array[InadequacyAnnotation]
+    def annotation_list: () -> Array[InadequacyAnnotation]
+
+    # @rbs () -> Array[State]
+    def predecessors: () -> Array[State]
+
+    # @rbs () -> Hash[Array[Item], State]
+    def items_to_state: () -> Hash[Array[Item], State]
+
+    # @rbs () -> Array[[Grammar::Symbol, Array[Item]]]
+    def _transitions: () -> Array[[ Grammar::Symbol, Array[Item] ]]
+
+    # @rbs () -> Array[State]
+    def ielr_isocores: () -> Array[State]
+
+    # @rbs () -> Hash[Action::Goto, Hash[Item, bool]]
+    def follow_kernel_items: () -> Hash[Action::Goto, Hash[Item, bool]]
+
+    # @rbs () -> Hash[Action::Goto, Bitmap::bitmap]
+    def always_follows: () -> Hash[Action::Goto, Bitmap::bitmap]
+
+    # @rbs () -> Hash[Action::Goto, Bitmap::bitmap]
+    def goto_follows: () -> Hash[Action::Goto, Bitmap::bitmap]
+
+    # Kernel items and destinations of all transitions in symbol number order.
+    #
+    # @rbs () -> [Array[Array[Item]], Array[State]]
+    def core_transitions: () -> [ Array[Array[Item]], Array[State] ]
+
+    # Changes the destination of the transition by the symbol. `to_items` is
+    # used when the transition was shared with the other states of the closure.
+    #
+    # @rbs (Integer sym_number, Array[Item] to_items, State next_state) -> void
+    def core_redirect: (Integer sym_number, Array[Item] to_items, State next_state) -> void
 
     # @rbs (State other) -> bool
     def ==: (State other) -> bool

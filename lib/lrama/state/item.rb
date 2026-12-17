@@ -11,6 +11,50 @@ module Lrama
       #   attr_accessor position: Integer
       #
       #   def initialize: (?rule: Grammar::Rule, ?position: Integer) -> void
+      #
+      #   @uid: Integer?
+      #   @next_num: Integer?
+      #   @rest_nullable: bool?
+
+      # Sequential number of the item in the grammar. It is assigned only to
+      # the canonical items which States creates with `Item.chain`.
+      attr_reader :uid #: Integer?
+
+      # Creates the items of all positions of a rule at once and links them, so
+      # that `new_by_next_position` returns the same objects for every state.
+      # `uid` is the number of the item at position 0.
+      #
+      # @rbs (Grammar::Rule rule, Integer uid) -> Item
+      def self.chain(rule, uid)
+        rhs = rule.rhs
+        first = item = allocate
+        item.rule = rule
+        item.position = 0
+        item.setup_chained(uid, rhs[0])
+        position = 1
+        size = rhs.size
+        while position <= size
+          following = allocate
+          following.rule = rule
+          following.position = position
+          following.setup_chained(uid + position, rhs[position])
+          item.link(following)
+          item = following
+          position += 1
+        end
+        first
+      end
+
+      # @rbs (Integer uid, Grammar::Symbol? next_sym) -> void
+      def setup_chained(uid, next_sym)
+        @uid = uid
+        @next_num = next_sym ? next_sym.number : -1
+      end
+
+      # @rbs (Item following) -> void
+      def link(following)
+        @next_item = following
+      end
 
       # Plain methods instead of Forwardable: def_delegators allocates an
       # argument array on every call, and these are called millions of times.
@@ -50,6 +94,31 @@ module Lrama
       # @rbs () -> Grammar::Symbol
       def next_sym
         rhs[position]
+      end
+
+      # Number of the symbol after the dot, or -1 at the end of the rule.
+      #
+      # @rbs () -> Integer
+      def next_num
+        @next_num ||= begin
+          sym = rule.rhs[position]
+          sym ? sym.number : -1
+        end
+      end
+
+      # Whether all symbols after the symbol next to the dot are nullable.
+      #
+      # @rbs () -> bool
+      def rest_nullable?
+        value = @rest_nullable
+        if value.nil?
+          rhs = rule.rhs
+          i = position + 1
+          size = rhs.size
+          i += 1 while i < size && rhs[i].nullable
+          value = @rest_nullable = i >= size
+        end
+        value
       end
 
       # @rbs () -> Grammar::Symbol

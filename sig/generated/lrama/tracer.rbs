@@ -8,6 +8,11 @@ module Lrama
     # @rbs (Lrama::Grammar grammar) -> void
     def trace: (Lrama::Grammar grammar) -> void
 
+    # Whether trace_closure, trace_state or trace_state_list_append prints anything.
+    #
+    # @rbs () -> bool
+    def trace_states?: () -> bool
+
     # @rbs (Lrama::State state) -> void
     def trace_closure: (Lrama::State state) -> void
 
