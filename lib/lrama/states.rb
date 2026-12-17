@@ -5,6 +5,7 @@ require "forwardable"
 require "set"
 require_relative "tracer/duration"
 require_relative "state/item"
+require_relative "states/lookaheads"
 
 module Lrama
   # States is passed to a template file
@@ -38,6 +39,7 @@ module Lrama
     #   @initial_items: Hash[Grammar::Rule, State::Item]
     #   @initial_items_by_id: Array[State::Item]
     #   @nterm_closure_bits: Array[Bitmap::bitmap]
+    #   @look_ahead_relation_states: Array[State]?
 
     extend Forwardable
     include Lrama::Tracer::Duration
@@ -47,9 +49,6 @@ module Lrama
       :eliminate_unit_rules?
 
     attr_reader :states #: Array[State]
-    attr_reader :reads_relation #: Hash[State::Action::Goto, Array[State::Action::Goto]]
-    attr_reader :includes_relation #: Hash[State::Action::Goto, Array[State::Action::Goto]]
-    attr_reader :lookback_relation #: Hash[state_id, Hash[rule_id, Array[State::Action::Goto]]]
 
     # @rbs (Grammar grammar, Tracer tracer) -> void
     def initialize(grammar, tracer)
@@ -163,8 +162,31 @@ module Lrama
       @states.count
     end
 
+    # The relations and sets of "Efficient Computation of LALR(1) Look-Ahead
+    # Sets" are not needed to generate a parser. They are computed when
+    # they are referred, mainly by reports.
+
+    # @rbs () -> Hash[State::Action::Goto, Array[State::Action::Goto]]
+    def reads_relation
+      ensure_look_ahead_relations
+      @reads_relation
+    end
+
+    # @rbs () -> Hash[State::Action::Goto, Array[State::Action::Goto]]
+    def includes_relation
+      ensure_look_ahead_relations
+      @includes_relation
+    end
+
+    # @rbs () -> Hash[state_id, Hash[rule_id, Array[State::Action::Goto]]]
+    def lookback_relation
+      ensure_look_ahead_relations
+      @lookback_relation
+    end
+
     # @rbs () -> Hash[State::Action::Goto, Array[Grammar::Symbol]]
     def direct_read_sets
+      ensure_look_ahead_relations
       @_direct_read_sets ||= @direct_read_sets.transform_values do |v|
         bitmap_to_terms(v)
       end
@@ -172,6 +194,7 @@ module Lrama
 
     # @rbs () -> Hash[State::Action::Goto, Array[Grammar::Symbol]]
     def read_sets
+      ensure_look_ahead_relations
       @_read_sets ||= @read_sets.transform_values do |v|
         bitmap_to_terms(v)
       end
@@ -179,6 +202,7 @@ module Lrama
 
     # @rbs () -> Hash[State::Action::Goto, Array[Grammar::Symbol]]
     def follow_sets
+      ensure_look_ahead_relations
       @_follow_sets ||= @follow_sets.transform_values do |v|
         bitmap_to_terms(v)
       end
@@ -186,11 +210,19 @@ module Lrama
 
     # @rbs () -> Hash[state_id, Hash[rule_id, Array[Grammar::Symbol]]]
     def la
+      ensure_look_ahead_relations
       @_la ||= @la.transform_values do |second_hash|
         second_hash.transform_values do |v|
           bitmap_to_terms(v)
         end
       end
+    end
+
+    # Used by State::Action::Reduce to convert lookahead sets on demand.
+    #
+    # @rbs (Bitmap::bitmap bit) -> Array[Grammar::Symbol]
+    def terms_of_bitmap(bit)
+      bitmap_to_terms(bit)
     end
 
     # Snapshots use the original LR graph, before parser states are renumbered.
@@ -230,6 +262,7 @@ module Lrama
       conflicted_states = @states.select(&:has_conflicts?)
       return if conflicted_states.empty?
 
+      ensure_look_ahead_relations
       # Propagate integer indexes in discovery order to preserve report ordering.
       gotos = nterm_transitions
       reflexive = {}.compare_by_identity
@@ -530,19 +563,117 @@ module Lrama
 
     # @rbs () -> void
     def compute_look_ahead_sets
+      @look_ahead_relations_computed = false
+      @lookaheads = nil
+      if compact_states?
+        report_duration(:compute_item_lookaheads) { compute_item_lookaheads }
+      else
+        @look_ahead_relations_computed = true
+        compute_look_ahead_relations(true)
+      end
+    end
+
+    # Whether all states are numbered by their position and have the compact
+    # form of transitions which States::Lookaheads uses.
+    #
+    # @rbs () -> bool
+    def compact_states?
+      # Transitions still refer to the states which were removed as unreachable.
+      return false if @original_states
+
+      states = @states
+      i = 0
+      size = states.size
+      while i < size
+        state = states[i]
+        return false unless state.id == i && state.core?
+        i += 1
+      end
+      true
+    end
+
+    # @rbs () -> void
+    def compute_item_lookaheads
+      nullable = symbols.map { |sym| sym.nullable ? true : false }
+      lookaheads = Lookaheads.new(@states, terms.size, nullable)
+      @lookaheads = lookaheads
+
+      reduces = [] #: Array[State::Action::Reduce]
+      nodes = [] #: Array[Integer]
+      @states.each do |state|
+        list = state.reduces
+        next if list.empty?
+        # No risk of conflict when
+        # * the state only has single reduce
+        # * the state only has nterm_transitions (GOTO)
+        next if list.size == 1 && state.term_bits == 0
+
+        # Reductions of kernel items come first in the same order as the kernel.
+        i = 0
+        node = lookaheads.kernel_node(state, 0)
+        state.kernels.each do |item|
+          if item.next_num < 0
+            reduces << list[i]
+            nodes << node
+            i += 1
+          end
+          node += 1
+        end
+        # The rest are reductions of empty rules.
+        size = list.size
+        while i < size
+          reduce = list[i]
+          reduces << reduce
+          nodes << lookaheads.goto_node(state, reduce.item.lhs_num)
+          i += 1
+        end
+      end
+
+      lookaheads.solve(nodes)
+      values = lookaheads.values
+      i = 0
+      reduces.each do |reduce|
+        bits = values[nodes[i]]
+        reduce.set_look_ahead_bits(bits, self) unless bits == 0
+        i += 1
+      end
+    end
+
+    # @rbs () -> void
+    def ensure_look_ahead_relations
+      return if @look_ahead_relations_computed
+
+      @look_ahead_relations_computed = true
+      compute_look_ahead_relations(false)
+    end
+
+    # @rbs (bool assign) -> void
+    def compute_look_ahead_relations(assign)
+      # Relations which are computed on demand are the ones of all states,
+      # as they were when lookahead sets were computed.
+      @look_ahead_relation_states = assign ? @states : states_in_creation_order
       report_duration(:compute_direct_read_sets) { compute_direct_read_sets }
       report_duration(:compute_reads_relation) { compute_reads_relation }
       report_duration(:compute_read_sets) { compute_read_sets }
       report_duration(:compute_includes_and_lookback_relations) { compute_includes_and_lookback_relations }
       report_duration(:compute_follow_sets) { compute_follow_sets }
-      report_duration(:compute_la) { compute_la }
+      report_duration(:compute_la) { compute_la(assign) }
+    ensure
+      @look_ahead_relation_states = nil
+    end
+
+    # States whose relations compute_look_ahead_relations computes.
+    #
+    # @rbs () -> Array[State]
+    def look_ahead_relation_states
+      @look_ahead_relation_states || states_in_creation_order
     end
 
     # @rbs () -> void
     def compute_direct_read_sets
       # DR(p, A) depends only on the destination state, which many gotos share.
       by_to_state = {} #: Hash[Integer, Bitmap::bitmap]
-      @states.each do |state|
+      look_ahead_relation_states.each do |state|
         state.nterm_transitions.each do |goto|
           to_state = goto.to_state
           @direct_read_sets[goto] = (by_to_state[to_state.id] ||= begin
@@ -556,7 +687,7 @@ module Lrama
 
     # @rbs () -> void
     def compute_reads_relation
-      @states.each do |state|
+      look_ahead_relation_states.each do |state|
         state.nterm_transitions.each do |goto|
           goto.to_state.nterm_transitions.each do |goto2|
             nterm2 = goto2.next_sym
@@ -577,7 +708,7 @@ module Lrama
     # @rbs () -> void
     def compute_includes_and_lookback_relations
       includes = [] #: Array[State::Action::Goto]
-      @states.each do |state|
+      look_ahead_relation_states.each do |state|
         state.nterm_transitions.each do |goto|
           @grammar.find_productive_rules_by_symbol(goto.next_sym).each do |rule|
             includes.clear
@@ -608,14 +739,14 @@ module Lrama
       @follow_sets = Digraph.new(nterm_transitions, @includes_relation, @read_sets).compute
     end
 
-    # @rbs () -> void
-    def compute_la
+    # @rbs (?bool assign) -> void
+    def compute_la(assign = true)
       rules_by_id = {}
       rules.each do |rule|
         rules_by_id[rule.id] = rule
       end
 
-      @states.each do |state|
+      look_ahead_relation_states.each do |state|
         lookback_relation_on_state = @lookback_relation[state.id]
         next unless lookback_relation_on_state
 
@@ -642,7 +773,7 @@ module Lrama
           # No risk of conflict when
           # * the state only has single reduce
           # * the state only has nterm_transitions (GOTO)
-          next unless needs_look_ahead
+          next unless needs_look_ahead && assign
 
           state.set_look_ahead(rules_by_id[rule_id], bitmap_to_terms(@la[state.id][rule_id]))
         end
@@ -677,8 +808,7 @@ module Lrama
       reachable = { 0 => true }
       queue = [states.fetch(0)]
       queue.each do |state|
-        state.selected_transitions.each do |transition|
-          target = transition.to_state
+        state.each_selected_destination do |target|
           next if reachable[target.id]
 
           reachable[target.id] = true
@@ -703,20 +833,41 @@ module Lrama
       @lookback_relation = @lookback_relation.transform_keys { |id| ids.fetch(id) }
       @la = @la.transform_keys { |id| ids.fetch(id) }
       @_la = nil
+      # Nodes of lookaheads are located by state IDs.
+      @lookaheads = nil
     end
 
     # @rbs () -> void
     def compute_shift_reduce_conflicts(lr_type)
+      syms = symbols
       states.each do |state|
-        reduces = state.reduces.sort_by { |reduce| reduce.rule.id }
-        state.term_transitions.each do |shift|
+        reduces = state.reduces
+        next if reduces.empty?
+        term_bits = state.term_bits
+        next if term_bits == 0
+
+        # Terms which are in a lookahead set and can be shifted.
+        conflict_bits = 0
+        reduces.each do |reduce|
+          bits = reduce.look_ahead_bits
+          conflict_bits |= bits & term_bits if bits
+        end
+        next if conflict_bits == 0
+
+        reduces = reduces.sort_by { |reduce| reduce.rule.id } if reduces.size > 1
+        # Visit shifts in symbol number order.
+        while conflict_bits != 0
+          bit = conflict_bits & -conflict_bits
+          conflict_bits ^= bit
+          number = bit.bit_length - 1
+          sym = syms[number]
+
           reduces.each do |reduce|
-            break if shift.not_selected
+            break if state.not_selected_shifts & bit != 0
 
-            sym = shift.next_sym
-
-            next unless reduce.look_ahead
-            next unless reduce.look_ahead.include?(sym)
+            look_ahead_bits = reduce.look_ahead_bits
+            next unless look_ahead_bits
+            next if look_ahead_bits & bit == 0
 
             # Shift/Reduce conflict
             shift_prec = sym.precedence
@@ -724,7 +875,7 @@ module Lrama
 
             # Can resolve only when both have prec
             unless shift_prec && reduce_prec
-              state.conflicts << State::ShiftReduceConflict.new(symbols: [sym], shift: shift, reduce: reduce)
+              state.conflicts << State::ShiftReduceConflict.new(symbols: [sym], shift: state.transitions_by_symbol_number.fetch(number), reduce: reduce)
               next
             end
 
@@ -733,7 +884,7 @@ module Lrama
               # Reduce is selected
               resolved_conflict = State::ResolvedConflict.new(state: state, symbol: sym, reduce: reduce, which: :reduce, resolved_by_precedence: false)
               state.resolved_conflicts << resolved_conflict
-              shift.not_selected = true
+              state.not_selected_shifts |= bit
               mark_precedences_used(lr_type, shift_prec, reduce_prec, resolved_conflict)
               next
             when shift_prec > reduce_prec
@@ -752,7 +903,7 @@ module Lrama
               #
               # %precedence only specifies precedence and not specify associativity
               # then a conflict is unresolved if precedence is same.
-              state.conflicts << State::ShiftReduceConflict.new(symbols: [sym], shift: shift, reduce: reduce)
+              state.conflicts << State::ShiftReduceConflict.new(symbols: [sym], shift: state.transitions_by_symbol_number.fetch(number), reduce: reduce)
               next
             when :right
               # Shift is selected
@@ -765,7 +916,7 @@ module Lrama
               # Reduce is selected
               resolved_conflict = State::ResolvedConflict.new(state: state, symbol: sym, reduce: reduce, which: :reduce, resolved_by_precedence: true)
               state.resolved_conflicts << resolved_conflict
-              shift.not_selected = true
+              state.not_selected_shifts |= bit
               mark_precedences_used(lr_type, shift_prec, reduce_prec, resolved_conflict)
               next
             when :nonassoc
@@ -779,7 +930,7 @@ module Lrama
               # https://www.gnu.org/software/bison/manual/html_node/Using-Precedence.html
               resolved_conflict = State::ResolvedConflict.new(state: state, symbol: sym, reduce: reduce, which: :error, resolved_by_precedence: false)
               state.resolved_conflicts << resolved_conflict
-              shift.not_selected = true
+              state.not_selected_shifts |= bit
               reduce.add_not_selected_symbol(sym)
               mark_precedences_used(lr_type, shift_prec, reduce_prec, resolved_conflict)
             else
@@ -787,6 +938,8 @@ module Lrama
             end
           end
         end
+
+        next unless state.has_conflicts?
 
         state.conflicts.reject! do |conflict|
           conflict.is_a?(State::ShiftReduceConflict) && conflict.shift.not_selected
@@ -809,8 +962,13 @@ module Lrama
     # @rbs () -> void
     def compute_reduce_reduce_conflicts
       states.each do |state|
+        next if state.reduces.size < 2
+
         state.reduces.combination(2) do |reduce1, reduce2|
-          next if reduce1.look_ahead.nil? || reduce2.look_ahead.nil?
+          bits1 = reduce1.look_ahead_bits
+          bits2 = reduce2.look_ahead_bits
+          next if bits1.nil? || bits2.nil?
+          next if (bits1 & ~reduce1.not_selected_bits) & (bits2 & ~reduce2.not_selected_bits) == 0
 
           intersection = reduce1.selected_look_ahead & reduce2.selected_look_ahead
 
@@ -823,25 +981,49 @@ module Lrama
 
     # @rbs () -> void
     def compute_default_reduction
+      error_bit = 1 << @grammar.error_symbol.number
       states.each do |state|
-        next if state.reduces.empty?
+        reduces = state.reduces
+        next if reduces.empty?
         # Do not set, if conflict exist
-        next unless state.conflicts.empty?
+        next if state.has_conflicts?
         # Do not set, if shift with `error` exists.
-        next if state.term_transitions.map {|shift| shift.next_sym }.include?(@grammar.error_symbol)
+        term_bits = state.term_bits
+        next if term_bits & error_bit != 0
 
         # compute_la skips lookaheads in consistent states.
-        if state.reduces.one? && state.term_transitions.empty?
-          state.default_reduction_rule = state.reduces.first.rule
+        if reduces.size == 1 && term_bits == 0
+          state.default_reduction_rule = reduces.first.rule
           next
         end
 
-        errors = state.nonassoc_error_symbols
-        count, rule = state.reduces.map do |reduce|
-          [(reduce.selected_look_ahead - errors).size, reduce.rule]
-        end.min_by { |size, candidate| [-size, candidate.id] }
+        errors = 0
+        state.resolved_conflicts.each do |conflict|
+          errors |= 1 << conflict.symbol.number if conflict.which == :error
+        end
+        errors = ~errors
 
-        state.default_reduction_rule = rule if count > 0
+        if reduces.size == 1
+          reduce = reduces.first
+          state.default_reduction_rule = reduce.rule if reduce.selected_look_ahead_bits & errors != 0
+          next
+        end
+
+        # The rule with the largest lookahead set. The rule defined first wins a tie.
+        max = 0
+        rule = nil
+        reduces.each do |reduce|
+          bits = reduce.selected_look_ahead_bits & errors
+          next if bits == 0
+          count = bits.to_s(2).count("1")
+          candidate = reduce.rule
+          if count > max || (count == max && candidate.id < rule.id)
+            max = count
+            rule = candidate
+          end
+        end
+
+        state.default_reduction_rule = rule if rule
       end
     end
 
@@ -902,6 +1084,7 @@ module Lrama
     #
     # @rbs () -> Hash[State::Action::Goto, Bitmap::bitmap]
     def compute_always_follows
+      ensure_look_ahead_relations
       set = nterm_transitions
       relation = compute_goto_successor_or_internal_relation
       # Before splitting, the outgoing terminals of each destination are its direct read set.
@@ -1096,6 +1279,8 @@ module Lrama
       @_read_sets = nil
       @_follow_sets = nil
       @_la = nil
+      @look_ahead_relations_computed = false
+      @lookaheads = nil
     end
   end
 end

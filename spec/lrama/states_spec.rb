@@ -989,8 +989,10 @@ RSpec.describe Lrama::States do
 
       states.send(:compute_look_ahead_sets)
 
-      expect(lookups).to eq(40)
+      # The relations are computed when they are referred.
+      expect(lookups).to eq(0)
       expect(states.includes_relation.size).to eq(20)
+      expect(lookups).to eq(40)
     end
   end
 

@@ -37,8 +37,52 @@ module Lrama
       # The number of terminal symbols in syms. They are placed first.
       attr_reader term_count: Integer
 
+      # Nonterminals which have a node: left-hand sides of closure items in
+      # the order of items, then the other nonterminals after the dot.
+      attr_reader nterms: Array[Integer]
+
+      # Nonterminal number to the index of nterms.
+      attr_reader nterm_index: Hash[Integer, Integer]
+
+      # Pairs of indexes of nterms `[A, B, ...]` for each closure item
+      # `B: • A γ` where γ is nullable: what follows B also follows A.
+      attr_reader internal: Array[Integer]
+
+      # Indexes of syms which are nullable nonterminals.
+      attr_reader nullable_indexes: Array[Integer]
+
+      attr_reader owner: Object?
+
+      # States which have this closure.
+      attr_reader states: Array[State]
+
+      # Whether a kernel item of some state transits by the symbol of syms.
+      attr_reader impure: Array[bool]
+
+      # The first node of nterms.
+      attr_accessor node: Integer
+
+      # For each of nterms, the bitmap of symbol numbers of nterms which it reaches by `internal`.
+      attr_accessor reach: Array[Bitmap::bitmap]?
+
+      # For each of nterms, the union of the read sets of dests of the reachable nterms.
+      attr_accessor reads: Array[Bitmap::bitmap]?
+
       # @rbs (Array[Item] items, Array[Item] empty_items, Array[Integer] syms, Array[Array[Item]] to_items, Array[Integer] keys, Integer term_count) -> void
       def initialize: (Array[Item] items, Array[Item] empty_items, Array[Integer] syms, Array[Array[Item]] to_items, Array[Integer] keys, Integer term_count) -> void
+
+      # @rbs (Object owner, Integer term_count, Array[bool] nullable) -> void
+      def prepare_look_ahead: (Object owner, Integer term_count, Array[bool] nullable) -> void
+
+      # IDs of the destinations of nullable nonterminals. All of them must be resolved.
+      #
+      # @rbs () -> Array[Integer]
+      def nullable_dests: () -> Array[Integer]
+
+      # Bitmap of the terminal symbols which closure items shift.
+      #
+      # @rbs () -> Bitmap::bitmap
+      def term_bits: () -> Bitmap::bitmap
     end
   end
 end

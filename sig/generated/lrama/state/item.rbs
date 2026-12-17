@@ -29,6 +29,9 @@ module Lrama
       # @rbs (Integer uid, Grammar::Symbol? next_sym) -> void
       def setup_chained: (Integer uid, Grammar::Symbol? next_sym) -> void
 
+      # @rbs () -> Integer
+      def lhs_num: () -> Integer
+
       # @rbs (Item following) -> void
       def link: (Item following) -> void
 

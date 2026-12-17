@@ -104,6 +104,8 @@ module Lrama
     # Bitmap of the terms whose shift is disabled by the conflict resolution.
     attr_accessor not_selected_shifts: Bitmap::bitmap
 
+    attr_writer term_bits: Bitmap::bitmap
+
     # @rbs (Integer id, Grammar::Symbol accessing_symbol, Array[Item] kernels) -> void
     def initialize: (Integer id, Grammar::Symbol accessing_symbol, Array[Item] kernels) -> void
 
@@ -123,6 +125,9 @@ module Lrama
 
     # @rbs () -> Array[ResolvedConflict]
     def resolved_conflicts: () -> Array[ResolvedConflict]
+
+    # @rbs () -> bool
+    def resolved_conflicts?: () -> bool
 
     # @rbs () -> Array[Item]
     def closure: () -> Array[Item]
@@ -153,6 +158,16 @@ module Lrama
 
     # @rbs () -> Hash[Action::Goto, Bitmap::bitmap]
     def goto_follows: () -> Hash[Action::Goto, Bitmap::bitmap]
+
+    # Bitmap of the terms which the state shifts, including disabled ones.
+    #
+    # @rbs () -> Bitmap::bitmap
+    def term_bits: () -> Bitmap::bitmap
+
+    # Yields the destinations of the transitions except for disabled shifts.
+    #
+    # @rbs () { (State) -> void } -> void
+    def each_selected_destination: () { (State) -> void } -> void
 
     # Kernel items and destinations of all transitions in symbol number order.
     #
