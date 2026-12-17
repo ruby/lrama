@@ -1,0 +1,59 @@
+# Generated from lib/lrama/iseq_cache.rb with RBS::Inline
+
+module Lrama
+  # Keeps compiled code of Ruby files in a file so that the next run of lrama
+  # does not compile them again. Most of the time to load lrama and libraries
+  # it requires is spent in compiling them.
+  #
+  # This is used only when the environment variable LRAMA_ISEQ_CACHE names a
+  # directory, and only on CRuby. The cache is loaded as code, so a directory
+  # which belongs to another user or which everyone can write to is not used.
+  #
+  # An entry of the cache is used as long as size and modification time of
+  # the file are the same. The cache is rewritten when a file is compiled.
+  module ISeqCache
+    # Bump this when the format of the cache file changes.
+    FORMAT: Integer
+
+    type entry = [ Integer, Integer, String ]
+
+    self.@path: String?
+
+    self.@entries: Hash[String, entry]
+
+    self.@dirty: bool
+
+    # Starts to use the cache in the directory for files which are required from now on.
+    #
+    # @rbs (String dir) -> bool
+    def self.enable: (String dir) -> bool
+
+    # Returns the compiled code of the file. `require` compiles the file when nil is returned.
+    #
+    # @rbs (String path) -> RubyVM::InstructionSequence?
+    def self.load: (String path) -> RubyVM::InstructionSequence?
+
+    # Writes the cache if a file was compiled.
+    #
+    # @rbs () -> void
+    def self.save: () -> void
+
+    # @rbs () -> bool
+    private def self.available?: () -> bool
+
+    # The cache is loaded as code, and written to a file whose name can be
+    # guessed, so the directory must not be writable by anyone else. A
+    # directory which does not exist is created when the cache is written.
+    #
+    # @rbs (String dir) -> bool
+    private def self.trusted_directory?: (String dir) -> bool
+
+    # Compiled code depends on the interpreter.
+    #
+    # @rbs () -> String
+    private def self.signature: () -> String
+
+    # @rbs () -> Hash[String, entry]
+    private def self.read: () -> Hash[String, entry]
+  end
+end

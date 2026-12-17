@@ -11,6 +11,15 @@ reduction reads the length of its rule and its gotos from tables indexed by
 the state (`yydlen`, `yydbase`, `yydgoto`) along with the rule number.
 The parser does the same shifts and reductions and prints the same trace.
 
+### Keep compiled code of the `lrama` command with `LRAMA_ISEQ_CACHE`
+
+When the environment variable `LRAMA_ISEQ_CACHE` names a directory, the
+`lrama` command keeps compiled code of itself and of the libraries it requires
+in a file there and loads it in the next run (CRuby only). Most of the time to
+start the command is spent in compiling them. The file is loaded as code, so a
+directory which belongs to another user or which everyone can write to is not
+used.
+
 ### Generate random sentences with `lrama random-sentence`
 
 `lrama random-sentence grammar.y` prints token sequences derived from the
