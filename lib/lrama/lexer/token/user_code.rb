@@ -34,50 +34,64 @@ module Lrama
 
         private
 
+        # References, comments and literals begin with these characters.
+        REFERENCE_START = /[$@\/"']/ #: Regexp
+
+        # Characters which need a look by #_references. Subclasses recognizing more
+        # references need to extend this.
+        #
+        # @rbs () -> Regexp
+        def reference_start
+          REFERENCE_START
+        end
+
         # @rbs () -> Array[Lrama::Grammar::Reference]
         def _references
-          scanner = StringScanner.new(s_value)
+          code = s_value
+          scanner = StringScanner.new(code)
+          start_pattern = reference_start
           references = [] #: Array[Grammar::Reference]
 
+          # Whether the code has anything other than whitespace, comments and references.
           has_code = false
-          until scanner.eos? do
-            case
-            when scanner.skip(/\s+/)
-            # GeneratedCode also recognizes stack references starting with "(".
-            when scanner.skip(/[^\s$@\/"'(]+/)
+          while true
+            unless has_code
+              scanner.skip(/\s+/)
+              break if scanner.eos?
+              has_code = true unless scanner.match?(start_pattern)
+            end
+
+            break unless scanner.skip_until(start_pattern)
+
+            scanner.pos -= 1
+            case code.getbyte(scanner.pos)
+            when 47 # /
+              if scanner.skip(/\/\*/)
+                scanner.skip_until(/\*\//) || scanner.terminate
+              elsif !scanner.skip(%r{//(?:\\\r?\n|[^\n])*})
+                scanner.pos += 1
+                has_code = true
+              end
+            when 34 # "
+              scanner.pos += 1
+              scanner.skip(/(?:\\.|[^"\\])*+"?/m)
               has_code = true
-            when reference = scan_reference(scanner)
-              references << reference
-            when scanner.scan(/\/\*/)
-              scanner.scan_until(/\*\//) || scanner.terminate
-            when scanner.scan(%r{//(?:\\\r?\n|[^\n])*})
-            when quote = scanner.scan(/["']/)
-              skip_quoted_literal(scanner, quote)
+            when 39 # '
+              scanner.pos += 1
+              scanner.skip(/(?:\\.|[^'\\])*+'?/m)
               has_code = true
             else
-              scanner.getch
-              has_code = true
+              if (reference = scan_reference(scanner))
+                references << reference
+              else
+                scanner.pos += 1
+                has_code = true
+              end
             end
           end
 
           @empty = !has_code && references.empty?
           references
-        end
-
-        # @rbs (StringScanner scanner, String quote) -> void
-        def skip_quoted_literal(scanner, quote)
-          escaped = false
-
-          until scanner.eos?
-            char = scanner.getch
-            if escaped
-              escaped = false
-            elsif char == "\\"
-              escaped = true
-            elsif char == quote
-              break
-            end
-          end
         end
 
         # @rbs (StringScanner scanner) -> Lrama::Grammar::Reference?
