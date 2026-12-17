@@ -590,11 +590,13 @@ static const <%= output.int_type_for(output.context.yystos) %> yystos[] =
 <%= output.int_array_to_string(output.context.yystos) %>
 };
 
+#if <%= upper %>DEBUG
 /* YYR1[RULE-NUM] -- Symbol kind of the left-hand side of rule RULE-NUM.  */
 static const <%= output.int_type_for(output.context.yyr1) %> yyr1[] =
 {
 <%= output.int_array_to_string(output.context.yyr1) %>
 };
+#endif
 
 /* YYR2[RULE-NUM] -- Number of symbols on the right-hand side of rule RULE-NUM.  */
 static const <%= output.int_type_for(output.context.yyr2) %> yyr2[] =
