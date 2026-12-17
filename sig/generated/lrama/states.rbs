@@ -69,6 +69,14 @@ module Lrama
     # @rbs () -> void
     def compute_ielr_tables: () -> void
 
+    # Fills follow_kernel_items, always_follows and goto_follows of gotos from
+    # what Lookaheads knows about the gotos. They are the same as the results
+    # of compute_follow_kernel_items, compute_always_follows and
+    # compute_goto_follows, which solve digraphs over all gotos.
+    #
+    # @rbs (Lookaheads lookaheads) -> void
+    def compute_goto_tables: (Lookaheads lookaheads) -> void
+
     # Whether IELR is proved to split no state. See SplitCheck.
     #
     # @rbs () -> bool

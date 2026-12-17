@@ -169,9 +169,14 @@ module Lrama
     def compute_ielr_tables
       # Phase 1
       report_duration(:compute_predecessors) { compute_predecessors }
-      report_duration(:compute_follow_kernel_items) { compute_follow_kernel_items }
-      always_follows = report_duration(:compute_always_follows) { compute_always_follows }
-      report_duration(:compute_goto_follows) { compute_goto_follows(always_follows) }
+      lookaheads = @lookaheads
+      if lookaheads && compact_states?
+        report_duration(:compute_goto_tables) { compute_goto_tables(lookaheads) }
+      else
+        report_duration(:compute_follow_kernel_items) { compute_follow_kernel_items }
+        always_follows = report_duration(:compute_always_follows) { compute_always_follows }
+        report_duration(:compute_goto_follows) { compute_goto_follows(always_follows) }
+      end
       # Phase 2
       report_duration(:compute_inadequacy_annotations) { compute_inadequacy_annotations }
       # Phase 3
@@ -182,6 +187,35 @@ module Lrama
       if states.count != states_count_before_split
         report_duration(:clear_look_ahead_sets) { clear_look_ahead_sets }
         report_duration(:compute_look_ahead_sets) { compute_look_ahead_sets }
+      end
+    end
+
+    # Fills follow_kernel_items, always_follows and goto_follows of gotos from
+    # what Lookaheads knows about the gotos. They are the same as the results
+    # of compute_follow_kernel_items, compute_always_follows and
+    # compute_goto_follows, which solve digraphs over all gotos.
+    #
+    # @rbs (Lookaheads lookaheads) -> void
+    def compute_goto_tables(lookaheads)
+      gotos = [] #: Array[State::Action::Goto]
+      nodes = [] #: Array[Integer]
+      states_in_creation_order.each do |state|
+        kernels = state.kernels
+        kernel_count = kernels.count
+        state.nterm_transitions.each do |goto|
+          nterm = goto.next_sym.number
+          always_follows, kernel_bits = lookaheads.goto_dependencies(state, nterm)
+          state.always_follows[goto] = always_follows
+          bools = Bitmap.to_bool_array(kernel_bits, kernel_count)
+          state.follow_kernel_items[goto] = kernels.zip(bools).to_h.compare_by_identity
+          gotos << goto
+          nodes << lookaheads.goto_node(state, nterm)
+        end
+      end
+
+      lookaheads.solve(nodes)
+      gotos.each_with_index do |goto, i|
+        goto.from_state.goto_follows[goto] = lookaheads.value(nodes[i])
       end
     end
 

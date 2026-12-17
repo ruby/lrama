@@ -248,6 +248,32 @@ RSpec.describe Lrama::States do
       # Transitions still refer to the removed states, which the proof does not see.
       expect(states.send(:splitless_ielr?)).to be false
     end
+
+    it 'fills the tables of gotos with what the digraphs over gotos compute' do
+      [lalr, unproved, lr1, ielr].each do |source|
+        tables = [false, true].map do |legacy|
+          states = unresolved_lalr_states(source)
+          lookaheads = states.instance_variable_get(:@lookaheads)
+          expect(lookaheads).not_to be_nil
+          states.send(:compute_predecessors)
+          if legacy
+            states.send(:compute_follow_kernel_items)
+            states.send(:compute_goto_follows, states.send(:compute_always_follows))
+          else
+            states.send(:compute_goto_tables, lookaheads)
+          end
+          states.states.flat_map do |state|
+            state.nterm_transitions.map do |goto|
+              [state.id, goto.next_sym.name, state.always_follows[goto], state.goto_follows[goto],
+               state.follow_kernel_items[goto].map { |item, follows| [item.display_name, follows] }]
+            end
+          end
+        end
+
+        expect(tables[0]).not_to be_empty
+        expect(tables[0]).to eq(tables[1])
+      end
+    end
   end
 
   describe 'IELR lookahead bitmaps' do
