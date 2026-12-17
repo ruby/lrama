@@ -131,6 +131,11 @@ module Lrama
       @resolved_conflicts ||= []
     end
 
+    # @rbs () -> bool
+    def resolved_conflicts?
+      !(@resolved_conflicts.nil? || @resolved_conflicts.empty?)
+    end
+
     # @rbs () -> Array[Item]
     def closure
       @closure || (@core ? (@closure = @shared_closure ? @shared_closure.items : EMPTY) : nil)

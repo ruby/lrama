@@ -41,9 +41,10 @@ module Lrama
 
     # State number of final (accepted) state
     def yyfinal
+      # The item of the accept rule at the end is always a kernel item.
       @states.states.find do |state|
-        state.items.find do |item|
-          item.lhs.accept_symbol? && item.end_of_rule?
+        state.kernels.find do |item|
+          item.end_of_rule? && item.lhs.accept_symbol?
         end
       end.id
     end
@@ -253,67 +254,218 @@ module Lrama
       @terms_count ||= @states.terms.count
     end
 
+    # Entry of @_actions is an array of
+    #
+    # * Vector number: state id, or the number of nterm as a vector
+    # * Flat array of pairs `from, to, from, to, ...` in ascending order of from.
+    #   For a state, from is term number and to is action.
+    #   For a nterm, from is state number and to is state number.
+    # * The number of pairs used by sort_actions
+    # * "width" used by sort_actions
+    def add_action_vector(vector, row)
+      @_actions << [vector, row, row.size / 2, row[-2] - row[0] + 1]
+    end
+
     def compute_yydefact
       # Default action (shift/reduce/error) for each state.
       # Index is state id, value is `rule id + 1` of a default reduction.
       @yydefact = Array.new(@states.states.count, 0)
+      term_count = terms_count
+      # Rows of the states which only shift by the transitions shared in a closure.
+      shared_rows = {}.compare_by_identity
+      # Mapping from nterm sequence number to transitions [from_state ids, to_state ids]
+      @goto_froms = Array.new(@states.nterms.count)
+      @goto_tos = Array.new(@states.nterms.count)
 
       @states.states.each do |state|
+        default_rule = state.default_reduction_rule
+        @yydefact[state.id] = default_rule ? default_rule.id + 1 : 0
+
         # Action number means
         #
         # * number = 0, default action
         # * number = -Float::INFINITY, error by %nonassoc
         # * number > 0, shift then move to state "number"
         # * number < 0, reduce by "-number" rule. Rule "number" is already added by 1.
-        actions = Array.new(terms_count, 0)
-
-        selected = state.reduces.map { |reduce| [reduce, reduce.selected_look_ahead] }
-        if selected.any? {|_, la| !la.empty? }
-          # Visit later rules first so earlier rules win reduce/reduce conflicts.
-          selected.sort_by {|reduce, _| reduce.rule.id }.reverse_each do |reduce, la|
-            n = rule_id_to_action_number(reduce.rule.id)
-            la.each do |term|
-              actions[term.number] = n
-            end
-          end
-        end
-
-        # Shift is selected when S/R conflict exists.
-        state.selected_term_transitions.each do |shift|
-          actions[shift.next_sym.number] = follow_eliminated_unit_rules(state, shift.to_state).id
-        end
-
-        state.resolved_conflicts.select do |conflict|
-          conflict.which == :error
-        end.each do |conflict|
-          actions[conflict.symbol.number] = ErrorActionNumber
-        end
-
+        #
         # If default_reduction_rule, entries equal to it are dropped (default action).
         # If no default_reduction_rule, default behavior is an error, so
         # ErrorActionNumber entries are dropped instead.
-        drop = state.default_reduction_rule ? rule_id_to_action_number(state.default_reduction_rule.id) : ErrorActionNumber
-        s = []
+        entries = reduce_and_error_entries(state, default_rule)
+
+        if state.core? && !@eliminate_unit_rules
+          sc = state.shared_closure
+          k_syms = state.k_syms
+          collect_core_gotos(state, sc, k_syms, term_count)
+          if sc && entries.nil? && state.not_selected_shifts == 0 && (k_syms.empty? || k_syms[0] >= term_count)
+            row = (shared_rows[sc] ||= core_shift_row(state, sc, k_syms, term_count))
+          else
+            row = core_shift_row(state, sc, k_syms, term_count)
+          end
+        else
+          row = [] #: Array[Integer]
+          # Shift is selected when S/R conflict exists.
+          state.selected_term_transitions.each do |shift|
+            row << shift.next_sym.number << follow_eliminated_unit_rules(state, shift.to_state).id
+          end
+          state.nterm_transitions.each do |goto|
+            k = nterm_number_to_sequence_number(goto.next_sym.number)
+            (@goto_froms[k] ||= []) << state.id
+            (@goto_tos[k] ||= []) << follow_eliminated_unit_rules(state, goto.to_state).id
+          end
+        end
+
+        row = merge_entries(row, entries) if entries
+        add_action_vector(state.id, row) unless row.empty?
+      end
+    end
+
+    # Reductions by the rules other than the default reduction and errors by
+    # %nonassoc, as pairs of term number and action in ascending order of
+    # term numbers. Shift is selected when S/R conflict exists, and the rule
+    # defined first is selected when R/R conflict exists.
+    def reduce_and_error_entries(state, default_rule)
+      reduces = state.reduces
+      return nil if reduces.empty?
+
+      errors = 0
+      if state.resolved_conflicts?
+        state.resolved_conflicts.each do |conflict|
+          errors |= 1 << conflict.symbol.number if conflict.which == :error
+        end
+      end
+      claimed = (state.term_bits & ~state.not_selected_shifts) | errors
+      reduces = reduces.sort_by { |reduce| reduce.rule.id } if reduces.size > 1
+      default_id = default_rule&.id
+      entries = nil
+      reduces.each do |reduce|
+        bits = reduce.selected_look_ahead_bits & ~claimed
+        next if bits == 0
+        claimed |= bits
+        id = reduce.rule.id
+        next if id == default_id
+        action = rule_id_to_action_number(id)
+        entries ||= []
+        while bits != 0
+          bit = bits & -bits
+          bits ^= bit
+          entries << [bit.bit_length - 1, action]
+        end
+      end
+      if errors != 0 && default_rule
+        entries ||= []
+        while errors != 0
+          bit = errors & -errors
+          errors ^= bit
+          entries << [bit.bit_length - 1, ErrorActionNumber]
+        end
+      end
+      entries&.sort_by!(&:first)
+      entries
+    end
+
+    # Selected shifts of the state as a flat array of term number and state id.
+    def core_shift_row(state, sc, k_syms, term_count)
+      row = [] #: Array[Integer]
+      disabled = state.not_selected_shifts
+      k_dests = state.k_dests
+      j = 0
+      k_size = k_syms.size
+      if sc
+        c_syms = sc.syms
+        c_dests = sc.dests
         i = 0
-        size = actions.size
+        size = sc.term_count
         while i < size
-          n = actions[i]
-          s << [i, n] unless n == 0 || n == drop
+          n = c_syms[i]
+          while j < k_size && (k = k_syms[j]) < n
+            row << k << k_dests[j].id unless disabled[k] == 1
+            j += 1
+          end
+          if j < k_size && k_syms[j] == n
+            row << n << k_dests[j].id unless disabled[n] == 1
+            j += 1
+          else
+            row << n << c_dests[i].id unless disabled[n] == 1
+          end
           i += 1
         end
-
-        if s.count != 0
-          # Entry of @_actions is an array of
-          #
-          # * State id
-          # * Array of tuple, [from, to] where from is term number and to is action.
-          # * The number of "Array of tuple" used by sort_actions
-          # * "width" used by sort_actions
-          @_actions << [state.id, s, s.count, s.last[0] - s.first[0] + 1]
-        end
-
-        @yydefact[state.id] = state.default_reduction_rule ? state.default_reduction_rule.id + 1 : 0
       end
+      while j < k_size && (k = k_syms[j]) < term_count
+        row << k << k_dests[j].id unless disabled[k] == 1
+        j += 1
+      end
+      row
+    end
+
+    def collect_core_gotos(state, sc, k_syms, term_count)
+      goto_froms = @goto_froms
+      tos = @goto_tos
+      id = state.id
+      k_dests = state.k_dests
+      k_size = k_syms.size
+      # Skip terms. They are placed first.
+      j = 0
+      j += 1 while j < k_size && k_syms[j] < term_count
+      if sc
+        c_syms = sc.syms
+        c_dests = sc.dests
+        i = sc.term_count
+        size = c_syms.size
+        if j == k_size
+          while i < size
+            k = c_syms[i] - term_count
+            (goto_froms[k] ||= []) << id
+            (tos[k] ||= []) << c_dests[i].id
+            i += 1
+          end
+          return
+        end
+        while i < size
+          n = c_syms[i]
+          while j < k_size && (k = k_syms[j]) < n
+            (goto_froms[k - term_count] ||= []) << id
+            (tos[k - term_count] ||= []) << k_dests[j].id
+            j += 1
+          end
+          k = n - term_count
+          (goto_froms[k] ||= []) << id
+          if j < k_size && k_syms[j] == n
+            (tos[k] ||= []) << k_dests[j].id
+            j += 1
+          else
+            (tos[k] ||= []) << c_dests[i].id
+          end
+          i += 1
+        end
+      end
+      while j < k_size
+        k = k_syms[j] - term_count
+        (goto_froms[k] ||= []) << id
+        (tos[k] ||= []) << k_dests[j].id
+        j += 1
+      end
+    end
+
+    # Merges pairs of term number and action into the flat array of shifts.
+    def merge_entries(row, entries)
+      return entries.flatten(1) if row.empty?
+
+      merged = [] #: Array[Integer]
+      i = 0
+      size = row.size
+      entries.each do |term, action|
+        while i < size && row[i] < term
+          merged << row[i] << row[i + 1]
+          i += 2
+        end
+        merged << term << action
+      end
+      while i < size
+        merged << row[i] << row[i + 1]
+        i += 2
+      end
+      merged
     end
 
     def compute_yydefgoto
@@ -321,52 +473,45 @@ module Lrama
       # Index is sequence number of nterm, value is state id
       # of a default nterm transition destination.
       @yydefgoto = Array.new(@states.nterms.count, 0)
-      # Mapping from nterm to next_states
-      nterm_to_to_states = {}.compare_by_identity
-
-      @states.states.each do |state|
-        state.nterm_transitions.each do |goto|
-          key = goto.next_sym
-          nterm_to_to_states[key] ||= []
-          nterm_to_to_states[key] << [state, follow_eliminated_unit_rules(state, goto.to_state)] # [from_state, to_state]
-        end
-      end
 
       @states.nterms.each do |nterm|
-        if (states = nterm_to_to_states[nterm])
-          default_state = states.map(&:last).group_by {|s| s }.max_by {|_, v| v.count }.first
-          default_goto = default_state.id
-          not_default_gotos = []
-          states.each do |from_state, to_state|
-            next if to_state.id == default_goto
-            not_default_gotos << [from_state.id, to_state.id]
-          end
-        else
-          default_goto = 0
-          not_default_gotos = []
-        end
-
         k = nterm_number_to_sequence_number(nterm.number)
+        goto_froms = @goto_froms[k]
+        next unless goto_froms
+
+        tos = @goto_tos[k]
+        # The most frequent destination is the default. The first one wins a tie.
+        counts = {} #: Hash[Integer, Integer]
+        tos.each { |to| counts[to] = (counts[to] || 0) + 1 }
+        default_goto = 0
+        max = 0
+        counts.each do |to, count|
+          if count > max
+            max = count
+            default_goto = to
+          end
+        end
         @yydefgoto[k] = default_goto
 
-        if not_default_gotos.count != 0
-          v = nterm_number_to_vector_number(nterm.number)
-
-          # Entry of @_actions is an array of
-          #
-          # * Nterm number as vector number
-          # * Array of tuple, [from, to] where from is state number and to is state number.
-          # * The number of "Array of tuple" used by sort_actions
-          # * "width" used by sort_actions
-          @_actions << [v, not_default_gotos, not_default_gotos.count, not_default_gotos.last[0] - not_default_gotos.first[0] + 1]
+        row = [] #: Array[Integer]
+        i = 0
+        size = goto_froms.size
+        while i < size
+          to = tos[i]
+          row << goto_froms[i] << to unless to == default_goto
+          i += 1
         end
+        add_action_vector(nterm_number_to_vector_number(nterm.number), row) unless row.empty?
       end
     end
 
     def sort_actions
+      # Wider vectors first, then vectors of more entries.
       # Preserve insertion order when width and count tie, since it affects table placement.
+      size = @_actions.size
+      max_count = @_actions.map { |action| action[2] }.max.to_i + 1
       @sorted_actions = @_actions.each_with_index.sort_by do |(_, _, count, width), index|
-        [-width, -count, index]
+        index - (width * max_count + count) * size
       end.map(&:first)
     end
 
@@ -402,17 +547,20 @@ module Lrama
 
     # Bit p is a candidate if all slots at p + (from - from0) are free.
     # Start with a small window so each shift only copies the bits we need.
-    def find_table_offset(occupied, used_res, offset, froms_and_tos)
-      from0 = froms_and_tos.first[0]
-      span = froms_and_tos.last[0] - from0
+    def find_table_offset(occupied, used_res, offset, row)
+      from0 = row[0]
+      span = row[-2] - from0
       window = 1024
+      size = row.size
 
       loop do
         free = ~(occupied >> offset) & ((1 << (window + span)) - 1)
         candidates = free & ((1 << window) - 1)
-        froms_and_tos.each do |from, _|
-          candidates &= free >> (from - from0)
+        i = 2
+        while i < size
+          candidates &= free >> (row[i] - from0)
           break if candidates == 0
+          i += 2
         end
         while candidates != 0
           lowest = candidates & -candidates
@@ -440,28 +588,28 @@ module Lrama
       # Occupied slots of @table as a bitset. ~occupied has infinite ones past the end.
       occupied = 0
 
-      @sorted_actions.each do |state_id, froms_and_tos, _, _|
-        if (res = pushed[froms_and_tos])
+      @sorted_actions.each do |state_id, row, _, _|
+        if (res = pushed[row])
           @base[state_id] = res
           next
         end
 
-        res = find_table_offset(occupied, used_res, lowzero, froms_and_tos)
-        from0 = froms_and_tos.first[0]
+        res = find_table_offset(occupied, used_res, lowzero, row)
+        from0 = row[0]
         pattern = 0
-        froms_and_tos.each do |from, _|
-          pattern |= 1 << (from - from0)
-        end
-        occupied |= pattern << (res + from0)
-
         loc = 0
-
-        froms_and_tos.each do |from, to|
+        i = 0
+        size = row.size
+        while i < size
+          from = row[i]
+          pattern |= 1 << (from - from0)
           loc = res + from
 
-          @table[loc] = to
+          @table[loc] = row[i + 1]
           @check[loc] = from
+          i += 2
         end
+        occupied |= pattern << (res + from0)
 
         while (@table[lowzero]) do
           lowzero += 1
@@ -470,7 +618,7 @@ module Lrama
         high = loc if high < loc
 
         @base[state_id] = res
-        pushed[froms_and_tos] = res
+        pushed[row] = res
         used_res[res] = true
       end
 
