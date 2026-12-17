@@ -16,6 +16,14 @@ module Lrama
       # @rbs (grammar_file: GrammarFile, first_line: Integer, first_column: Integer, last_line: Integer, last_column: Integer) -> void
       def initialize: (grammar_file: GrammarFile, first_line: Integer, first_column: Integer, last_line: Integer, last_column: Integer) -> void
 
+      # The same as `new` without keyword arguments. Lexer creates a location for every token.
+      #
+      # @rbs (GrammarFile grammar_file, Integer first_line, Integer first_column, Integer last_line, Integer last_column) -> Location
+      def self.at: (GrammarFile grammar_file, Integer first_line, Integer first_column, Integer last_line, Integer last_column) -> Location
+
+      # @rbs (GrammarFile grammar_file, Integer first_line, Integer first_column, Integer last_line, Integer last_column) -> void
+      def set: (GrammarFile grammar_file, Integer first_line, Integer first_column, Integer last_line, Integer last_column) -> void
+
       # @rbs (Location other) -> bool
       def ==: (Location other) -> bool
 

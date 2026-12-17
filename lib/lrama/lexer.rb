@@ -67,6 +67,42 @@ module Lrama
     SYMBOL_PATTERN = Regexp.new(SYMBOLS.join('|')) #: Regexp
     PERCENT_TOKEN_PATTERN = Regexp.new("(?:#{PERCENT_TOKENS.join('|')})(?![-a-zA-Z0-9_.])") #: Regexp
     TAG_PATTERN = /<[a-zA-Z_][a-zA-Z0-9_]*(?:(?:\.|->)[a-zA-Z_][a-zA-Z0-9_]*)*>/.freeze #: Regexp
+    CHARACTER_PATTERN = /'(?:[^'\\\n]|\\(?:['"?\\abfnrtv]|[0-7]{1,3}|x[0-9a-fA-F]+|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}))'/.freeze #: Regexp
+    STRING_PATTERN = /"(?:\\.|[^"\\\n])*"/.freeze #: Regexp
+
+    # Whitespace and comments between an identifier and what follows it.
+    TRIVIA = '(?>(?:\s+|/\*[\s\S]*?\*/|//.*(?:\n|$))*)' #: String
+    # What follows an identifier which is the left-hand side of a rule: `id:` or `id[alias]:`.
+    IDENT_COLON_PATTERN = /#{TRIVIA}(?:\[#{TRIVIA}(?>#{IDENTIFIER_PATTERN.source})#{TRIVIA}\])?#{TRIVIA}:/.freeze #: Regexp
+
+    # The following patterns match a run of C code at once: ordinary text, comments
+    # and literals. They stop where lex_c_code_slow needs to decide
+    # something: braces in an action, the end symbol of the code, or the
+    # beginning of a comment or a literal which is not terminated.
+    # Every alternative is the same as what lex_c_code_slow consumes there.
+    C_COMMENTS_AND_RAW_STRING = /\/\*.*?\*\/|\/\/(?:\\\r?\n|[^\n])*+|\/(?![\/*])|R"([^\s()\\]{0,16})\(.*?\)\1"|R/.source #: String
+    C_STRING = /"(?:\\(?:\r\n|.)|[^"\\\r\n])*+"/.source #: String
+    C_CHARACTER = /'(?:\\.|[^'\\])*+'|'/.source #: String
+    # In an action: up to a brace. A double quote must begin a string literal.
+    C_ACTION_CHUNK = /(?:[^{}"'\/R]++|#{C_COMMENTS_AND_RAW_STRING}|#{C_STRING}|#{C_CHARACTER})*+/m.freeze #: Regexp
+    # In a prologue: up to "%}". Braces and unterminated strings are ordinary text.
+    C_PROLOGUE_CHUNK = /(?:[^"'\/R%]++|#{C_COMMENTS_AND_RAW_STRING}|#{C_STRING}|"|#{C_CHARACTER}|%(?!\}))*+/m.freeze #: Regexp
+    # In an epilogue: up to the end of the input, or the newline at the end
+    # of the input unless it is a part of a comment.
+    C_EPILOGUE_CHUNK = /(?:[^"'\/R\n]++|\n(?!\z)|#{C_COMMENTS_AND_RAW_STRING}|#{C_STRING}|"|#{C_CHARACTER})*+/m.freeze #: Regexp
+
+    # Kinds of tokens by the first byte.
+    TOKEN_KINDS = Array.new(256, 0) #: Array[Integer]
+    "{}[](),:|;".each_byte { |byte| TOKEN_KINDS[byte] = 1 }
+    TOKEN_KINDS["%".ord] = 2
+    "?+*".each_byte { |byte| TOKEN_KINDS[byte] = 3 }
+    TOKEN_KINDS["<".ord] = 4
+    TOKEN_KINDS["'".ord] = 5
+    TOKEN_KINDS['"'.ord] = 6
+    "0123456789".each_byte { |byte| TOKEN_KINDS[byte] = 7 }
+    (("a".."z").to_a + ("A".."Z").to_a + ["_", "."]).each { |char| TOKEN_KINDS[char.ord] = 8 }
+    TOKEN_KINDS.freeze
+    SINGLE_CHARACTER_TOKENS = Array.new(256) { |byte| byte < 128 ? byte.chr.freeze : nil }.freeze #: Array[String?]
 
     # @rbs (GrammarFile grammar_file) -> void
     def initialize(grammar_file)
@@ -76,6 +112,8 @@ module Lrama
       @head_line = @line = 1
       @status = :initial
       @end_symbol = nil
+      # A column is a character offset. It is the same as a byte offset for ASCII text.
+      @single_byte = grammar_file.text.ascii_only?
     end
 
     # @rbs () -> token?
@@ -90,29 +128,52 @@ module Lrama
 
     # @rbs () -> Integer
     def column
-      @scanner.string.byteslice(@head...@scanner.pos).length
+      if @single_byte
+        @scanner.pos - @head
+      else
+        @scanner.string.byteslice(@head...@scanner.pos).length
+      end
     end
 
     # @rbs () -> Location
     def location
-      Location.new(
-        grammar_file: @grammar_file,
-        first_line: @head_line, first_column: @head_column,
-        last_line: line, last_column: column
-      )
+      Location.at(@grammar_file, @head_line, @head_column, @line, column)
     end
 
     # @rbs () -> lexer_token?
     def lex_token
-      until @scanner.eos? do
-        case
-        when @scanner.scan(/\n/)
-          newline
-        when @scanner.scan(/[^\S\n]+/)
-        when @scanner.scan(/\/\*/)
-          lex_comment
-        when @scanner.scan(/\/\/.*(?<newline>\n)?/)
-          newline if @scanner[:newline]
+      scanner = @scanner
+      string = scanner.string
+
+      # Skip whitespace and comments.
+      while true
+        start = scanner.pos
+        if (length = scanner.skip(/\s+/))
+          # A single space or tab is the most common separator.
+          unless length == 1 && string.getbyte(start) != 10
+            blank = string.byteslice(start, length)
+            count = blank.count("\n")
+            if count > 0
+              @line += count
+              @head = start + blank.rindex("\n") + 1
+            end
+          end
+        end
+
+        break unless string.getbyte(scanner.pos) == 47 # "/"
+
+        if scanner.skip(/\/\*/)
+          start = scanner.pos
+          length = scanner.skip(/[\s\S]*?\*\//)
+          raise ParseError, location.generate_error_message("Unterminated comment") unless length
+
+          count = string.byteslice(start, length).count("\n")
+          if count > 0
+            @line += count
+            @head = scanner.pos
+          end
+        elsif scanner.skip(/\/\/.*/)
+          newline if scanner.skip(/\n/)
         else
           break
         end
@@ -120,39 +181,112 @@ module Lrama
 
       reset_first_position
 
-      case
-      when @scanner.eos?
-        return
-      when @scanner.scan(SYMBOL_PATTERN)
-        return [@scanner.matched, Lrama::Lexer::Token::Token.new(s_value: @scanner.matched, location: location)]
-      when @scanner.scan(PERCENT_TOKEN_PATTERN)
-        return [@scanner.matched, Lrama::Lexer::Token::Token.new(s_value: @scanner.matched, location: location)]
-      when @scanner.scan(/[\?\+\*]/)
-        return [@scanner.matched, Lrama::Lexer::Token::Token.new(s_value: @scanner.matched, location: location)]
-      when @scanner.scan(TAG_PATTERN)
-        return [:TAG, Lrama::Lexer::Token::Tag.new(s_value: @scanner.matched, location: location)]
-      when @scanner.scan(/'(?:[^'\\\n]|\\(?:['"?\\abfnrtv]|[0-7]{1,3}|x[0-9a-fA-F]+|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}))'/)
-        return [:CHARACTER, Lrama::Lexer::Token::Char.new(s_value: @scanner.matched, location: location)]
-      when @scanner.scan(/"(?:\\.|[^"\\\n])*"/)
-        return [:STRING, Lrama::Lexer::Token::Str.new(s_value: %Q(#{@scanner.matched}), location: location)]
-      when @scanner.scan(/\d+/)
-        return [:INTEGER, Lrama::Lexer::Token::Int.new(s_value: Integer(@scanner.matched), location: location)]
-      when @scanner.scan(IDENTIFIER_PATTERN)
-        token = Lrama::Lexer::Token::Ident.new(s_value: @scanner.matched, location: location)
+      byte = string.getbyte(scanner.pos)
+      return unless byte
+
+      case TOKEN_KINDS[byte]
+      when 1
+        scanner.pos += 1
+        s_value = SINGLE_CHARACTER_TOKENS[byte] #: String
+        return [s_value, Lrama::Lexer::Token::Token.new(s_value: s_value, location: location)]
+      when 2
+        if (s_value = scanner.scan(SYMBOL_PATTERN) || scanner.scan(PERCENT_TOKEN_PATTERN))
+          return [s_value, Lrama::Lexer::Token::Token.new(s_value: s_value, location: location)]
+        end
+      when 3
+        scanner.pos += 1
+        s_value = SINGLE_CHARACTER_TOKENS[byte] #: String
+        return [s_value, Lrama::Lexer::Token::Token.new(s_value: s_value, location: location)]
+      when 4
+        if (s_value = scanner.scan(TAG_PATTERN))
+          return [:TAG, Lrama::Lexer::Token::Tag.new(s_value: s_value, location: location)]
+        end
+      when 5
+        if (s_value = scanner.scan(CHARACTER_PATTERN))
+          return [:CHARACTER, Lrama::Lexer::Token::Char.new(s_value: s_value, location: location)]
+        end
+      when 6
+        if (s_value = scanner.scan(STRING_PATTERN))
+          return [:STRING, Lrama::Lexer::Token::Str.new(s_value: s_value, location: location)]
+        end
+      when 7
+        s_value = scanner.scan(/\d+/) #: String
+        return [:INTEGER, Lrama::Lexer::Token::Int.new(s_value: Integer(s_value), location: location)]
+      when 8
+        s_value = scanner.scan(IDENTIFIER_PATTERN) #: String
+        token = Lrama::Lexer::Token::Ident.new(s_value: s_value, location: location)
         type =
-          if identifier_colon?
+          if scanner.match?(IDENT_COLON_PATTERN)
             :IDENT_COLON
           else
             :IDENTIFIER
           end
         return [type, token]
-      else
-        raise ParseError, location.generate_error_message("Unexpected token")
       end
+
+      raise ParseError, location.generate_error_message("Unexpected token")
     end
 
     # @rbs () -> c_token
     def lex_c_code
+      end_symbol = @end_symbol
+      raise "end_symbol is not set" unless end_symbol
+
+      reset_first_position
+      scanner = @scanner
+      start = scanner.pos
+
+      # Scan runs of C code at once. Leave anything unusual to lex_c_code_slow.
+      case end_symbol
+      when '}'
+        string = scanner.string
+        nested = 0
+        while true
+          scanner.skip(C_ACTION_CHUNK)
+          case string.getbyte(scanner.pos)
+          when 123 # "{"
+            nested += 1
+            scanner.pos += 1
+          when 125 # "}"
+            break if nested == 0
+            nested -= 1
+            scanner.pos += 1
+          else
+            scanner.pos = start
+            return lex_c_code_slow
+          end
+        end
+      when '%}'
+        scanner.skip(C_PROLOGUE_CHUNK)
+        unless scanner.match?(/%\}/)
+          scanner.pos = start
+          return lex_c_code_slow
+        end
+      when '\Z'
+        scanner.skip(C_EPILOGUE_CHUNK)
+        # "\Z" also matches before the newline at the end of the input.
+        unless scanner.eos? || scanner.match?(/\n\z/)
+          scanner.pos = start
+          return lex_c_code_slow
+        end
+      else
+        return lex_c_code_slow
+      end
+
+      code = scanner.string.byteslice(start, scanner.pos - start) #: String
+      count = code.count("\n")
+      if count > 0
+        @line += count
+        @head = start + (code.b.rindex("\n") || 0) + 1
+      end
+      [:C_DECLARATION, Lrama::Lexer::Token::UserCode.new(s_value: code, location: location)]
+    end
+
+    # Scans C code piece by piece. This is the definition of what C code is,
+    # and reports errors.
+    #
+    # @rbs () -> c_token
+    def lex_c_code_slow
       nested = 0
       code = +''
       end_symbol = @end_symbol
@@ -225,45 +359,6 @@ module Lrama
     end
 
     private
-
-    # @rbs () -> bool
-    def identifier_colon?
-      scanner = @scanner.dup
-      skip_trivia(scanner)
-
-      if scanner.scan(/\[/)
-        skip_trivia(scanner)
-        return false unless scanner.scan(IDENTIFIER_PATTERN)
-
-        skip_trivia(scanner)
-        return false unless scanner.scan(/\]/)
-      end
-
-      skip_trivia(scanner)
-      !scanner.scan(/:/).nil?
-    end
-
-    # @rbs (StringScanner scanner) -> void
-    def skip_trivia(scanner)
-      loop do
-        case
-        when scanner.scan(/\s+/)
-        when scanner.scan(/\/\*[\s\S]*?\*\//)
-        when scanner.scan(%r{//.*(?:\n|$)})
-        else
-          return
-        end
-      end
-    end
-
-    # @rbs () -> void
-    def lex_comment
-      unless @scanner.scan_until(/[\s\S]*?\*\//)
-        raise ParseError, location.generate_error_message("Unterminated comment")
-      end
-
-      @scanner.matched.count("\n").times { newline }
-    end
 
     # @rbs () -> void
     def reset_first_position
