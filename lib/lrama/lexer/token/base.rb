@@ -8,14 +8,17 @@ module Lrama
         attr_reader :s_value #: String
         attr_reader :location #: Location
         attr_accessor :referred #: bool
-        attr_reader :errors #: Array[String]
 
         # @rbs (s_value: String, ?location: Location) -> void
         def initialize(s_value:, location: nil)
           s_value.freeze
           @s_value = s_value
           @location = location
-          @errors = []
+        end
+
+        # @rbs () -> Array[String]
+        def errors
+          @errors ||= []
         end
 
         alias :loc :location

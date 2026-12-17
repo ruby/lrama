@@ -10,10 +10,11 @@ module Lrama
 
         attr_accessor referred: bool
 
-        attr_reader errors: Array[String]
-
         # @rbs (s_value: String, ?location: Location) -> void
         def initialize: (s_value: String, ?location: Location) -> void
+
+        # @rbs () -> Array[String]
+        def errors: () -> Array[String]
 
         alias loc location
 

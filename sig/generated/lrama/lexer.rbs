@@ -30,6 +30,42 @@ module Lrama
 
     TAG_PATTERN: Regexp
 
+    CHARACTER_PATTERN: Regexp
+
+    STRING_PATTERN: Regexp
+
+    # Whitespace and comments between an identifier and what follows it.
+    TRIVIA: String
+
+    # What follows an identifier which is the left-hand side of a rule: `id:` or `id[alias]:`.
+    IDENT_COLON_PATTERN: Regexp
+
+    # The following patterns match a run of C code at once: ordinary text, comments
+    # and literals. They stop where lex_c_code_slow needs to decide
+    # something: braces in an action, the end symbol of the code, or the
+    # beginning of a comment or a literal which is not terminated.
+    # Every alternative is the same as what lex_c_code_slow consumes there.
+    C_COMMENTS_AND_RAW_STRING: String
+
+    C_STRING: String
+
+    C_CHARACTER: String
+
+    # In an action: up to a brace. A double quote must begin a string literal.
+    C_ACTION_CHUNK: Regexp
+
+    # In a prologue: up to "%}". Braces and unterminated strings are ordinary text.
+    C_PROLOGUE_CHUNK: Regexp
+
+    # In an epilogue: up to the end of the input, or the newline at the end
+    # of the input unless it is a part of a comment.
+    C_EPILOGUE_CHUNK: Regexp
+
+    # Kinds of tokens by the first byte.
+    TOKEN_KINDS: Array[Integer]
+
+    SINGLE_CHARACTER_TOKENS: Array[String?]
+
     # @rbs (GrammarFile grammar_file) -> void
     def initialize: (GrammarFile grammar_file) -> void
 
@@ -48,16 +84,13 @@ module Lrama
     # @rbs () -> c_token
     def lex_c_code: () -> c_token
 
+    # Scans C code piece by piece. This is the definition of what C code is,
+    # and reports errors.
+    #
+    # @rbs () -> c_token
+    def lex_c_code_slow: () -> c_token
+
     private
-
-    # @rbs () -> bool
-    def identifier_colon?: () -> bool
-
-    # @rbs (StringScanner scanner) -> void
-    def skip_trivia: (StringScanner scanner) -> void
-
-    # @rbs () -> void
-    def lex_comment: () -> void
 
     # @rbs () -> void
     def reset_first_position: () -> void
