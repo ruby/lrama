@@ -545,22 +545,41 @@ module Lrama
       print sprintf("]\n\n")
     end
 
-    # Bit p is a candidate if all slots at p + (from - from0) are free.
-    # Start with a small window so each shift only copies the bits we need.
+    # Slots of the table examined at once to place a row.
+    PACK_WINDOW = 4096
+    # Bits of an Integer which is not a bignum on any platform.
+    PACK_WORD = 30
+
+    # Returns the first offset where all entries of the row are placed on free slots.
+    # The offset is the smallest one which is not less than `offset - row[0]` and is
+    # not used by other rows, like the first fit of Bison.
+    #
+    # Bit p of `candidates` is set if all slots at p + (from - from0) are free.
+    # Consecutive entries are checked at once with a bitset of free runs: bit p
+    # of it is set if slots p...(p + length) are all free.
     def find_table_offset(occupied, used_res, offset, row)
       from0 = row[0]
-      span = row[-2] - from0
-      window = 1024
-      size = row.size
 
-      loop do
-        free = ~(occupied >> offset) & ((1 << (window + span)) - 1)
-        candidates = free & ((1 << window) - 1)
-        i = 2
-        while i < size
-          candidates &= free >> (row[i] - from0)
+      if row.size == 2
+        position = offset
+        position += 1 while occupied[position] == 1 || used_res[position - from0]
+        return position - from0
+      end
+
+      span = row[-2] - from0
+      runs = entry_runs(row)
+      rest = occupied >> offset
+      window_mask = (1 << PACK_WINDOW) - 1
+      free_mask = (1 << (PACK_WINDOW + span)) - 1
+
+      while true
+        free = ~rest & free_mask
+        free_runs = nil
+        candidates = window_mask
+        runs.each do |distance, length|
+          run = length == 1 ? free : ((free_runs ||= {})[length] ||= free_runs_of(free, length, free_runs))
+          candidates &= distance == 0 ? run : run >> distance
           break if candidates == 0
-          i += 2
         end
         while candidates != 0
           lowest = candidates & -candidates
@@ -568,9 +587,67 @@ module Lrama
           return res unless used_res[res]
           candidates ^= lowest
         end
-        offset += window
-        window *= 2
+        offset += PACK_WINDOW
+        rest >>= PACK_WINDOW
       end
+    end
+
+    # Runs of consecutive entries of a row as [distance from the first entry, length].
+    # Longer runs come first because they leave fewer candidates.
+    def entry_runs(row)
+      from0 = row[0]
+      size = row.size
+      runs = []
+      start = 0
+      length = 1
+      i = 2
+      while i < size
+        if row[i] == row[i - 2] + 1
+          length += 1
+        else
+          runs << [row[start] - from0, length]
+          start = i
+          length = 1
+        end
+        i += 2
+      end
+      runs << [row[start] - from0, length]
+      runs.sort_by! { |_, l| -l } if runs.size > 1
+      runs
+    end
+
+    # Bit p of the result is set if bits p...(p + length) of `free` are all set.
+    # Results for powers of two are shared through `cache`.
+    def free_runs_of(free, length, cache)
+      power = 1
+      run = free
+      while power * 2 <= length
+        run = (cache[power * 2] ||= run & (run >> power))
+        power *= 2
+      end
+      power == length ? run : run & (run >> (length - power))
+    end
+
+    # Bitset of the entries of a row. Bit 0 is the first entry.
+    def entry_pattern(row)
+      from0 = row[0]
+      size = row.size
+      pattern = 0
+      current = 0
+      word = 0
+      i = 0
+      while i < size
+        distance = row[i] - from0
+        w = distance / PACK_WORD
+        if w != word
+          pattern |= current << (word * PACK_WORD) if current != 0
+          current = 0
+          word = w
+        end
+        current |= 1 << (distance - w * PACK_WORD)
+        i += 2
+      end
+      pattern | (current << (word * PACK_WORD))
     end
 
     def compute_packed_table
@@ -595,21 +672,18 @@ module Lrama
         end
 
         res = find_table_offset(occupied, used_res, lowzero, row)
-        from0 = row[0]
-        pattern = 0
         loc = 0
         i = 0
         size = row.size
         while i < size
           from = row[i]
-          pattern |= 1 << (from - from0)
           loc = res + from
 
           @table[loc] = row[i + 1]
           @check[loc] = from
           i += 2
         end
-        occupied |= pattern << (res + from0)
+        occupied |= entry_pattern(row) << (res + row[0])
 
         while (@table[lowzero]) do
           lowzero += 1
