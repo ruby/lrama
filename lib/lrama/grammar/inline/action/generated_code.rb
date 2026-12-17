@@ -7,7 +7,15 @@ module Lrama
       class Action
         # Keep a whole YYSTYPE copy together when a later expansion replaces its source.
         class GeneratedCode < Lexer::Token::UserCode
+          # Stack references start with "(".
+          STACK_REFERENCE_START = /[$@\/"'(]/ #: Regexp
+
           private
+
+          # @rbs () -> Regexp
+          def reference_start
+            STACK_REFERENCE_START
+          end
 
           # @rbs (StringScanner scanner) -> Reference?
           def scan_reference(scanner)
