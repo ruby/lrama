@@ -42,6 +42,45 @@ module Lrama
 
     @result: Hash[X, Y]
 
+    # The same algorithm for graphs whose nodes are numbered from 0 and whose
+    # attributes are bitmaps. See Bitmaps.
+    #
+    # @rbs relation: Array[Array[Integer]?] -- Edges of each node
+    # @rbs values: Array[Integer] -- Attributes of nodes. They are overwritten by the results.
+    # @rbs roots: Array[Integer] | Range[Integer] -- Nodes to start traversals from
+    # @rbs return: Array[Integer]
+    def self.compute_bitmaps: (Array[Array[Integer]?] relation, Array[Integer] values, Array[Integer] | Range[Integer] roots) -> Array[Integer]
+
+    # Digraph for nodes which are numbered from 0. Edges and attributes are
+    # held in arrays indexed by the node number, and the attribute of a node
+    # is an Integer used as a bitmap.
+    #
+    # The graph can be solved incrementally. `solve` computes only the nodes
+    # which are reachable from the given nodes and not solved yet, so nodes
+    # can be added after other nodes are solved as long as no solved node
+    # gets a new edge.
+    class Bitmaps
+      INFINITY: Integer
+
+      attr_reader relation: Array[Array[Integer]?]
+
+      attr_reader values: Array[Integer]
+
+      # @rbs relation: Array[Array[Integer]?] -- R in the paper. Edges of each node.
+      # @rbs values: Array[Integer] -- F' in the paper. Overwritten by F of solved nodes.
+      # @rbs return: void
+      def initialize: (?Array[Array[Integer]?] relation, ?Array[Integer] values) -> void
+
+      # @rbs (Integer value, Array[Integer]? successors) -> Integer
+      def add: (Integer value, Array[Integer]? successors) -> Integer
+
+      # @rbs (Integer node) -> bool
+      def solved?: (Integer node) -> bool
+
+      # @rbs (Array[Integer] | Range[Integer] roots) -> void
+      def solve: (Array[Integer] | Range[Integer] roots) -> void
+    end
+
     # @rbs sets: Array[X] -- Nodes of graph
     # @rbs relation: Hash[X, Array[X]] -- Edges of graph
     # @rbs base_function: Hash[X, Y] -- Attributes of nodes

@@ -52,6 +52,8 @@ module Lrama
 
       # @rbs (Rule other) -> bool
       def ==(other)
+        return true if equal?(other)
+
         self.class == other.class &&
         self.lhs == other.lhs &&
         self.lhs_tag == other.lhs_tag &&

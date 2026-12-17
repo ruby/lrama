@@ -1,0 +1,120 @@
+# Generated from lib/lrama/states/lookaheads.rb with RBS::Inline
+
+module Lrama
+  class States
+    # Computes LALR(1) lookahead sets as lookahead sets of kernel items.
+    #
+    # Let `L(q, k)` be the lookahead set of a kernel item `k` of a state `q`,
+    # and `Follow(p, A)` be the follow set of a nonterminal transition
+    # (goto) by `A` from a state `p` of "Efficient Computation of LALR(1)
+    # Look-Ahead Sets". Where `pred(q)` are the predecessors of `q`,
+    #
+    #   L(q, B: X • β)     = ∪ { Follow(p, B)     | p ∈ pred(q) }
+    #   L(q, B: α X • β)   = ∪ { L(p, B: α • X β) | p ∈ pred(q) }   (α ≠ ε)
+    #
+    # and the lookahead set of a reduction is `L(q, B: ω •)`, or `Follow(q, B)`
+    # for an empty rule `B: ε`.
+    #
+    # The includes relation of the paper is divided into the edges inside a
+    # state `(p, A) includes (p, B)`, which come from closure items
+    # `B: • A γ` with nullable γ, and the edges to other states, which come
+    # from kernel items `B: α • A γ` and are the lookahead set of the kernel
+    # item. Where `reach(A)` is `A` and the nonterminals which `A` reaches
+    # by the edges inside the state, and `Read(r)` is the read set of a
+    # transition to a state `r` (it depends only on the destination),
+    #
+    #   Follow(p, A) = ∪ { Read(goto(p, N)) | N ∈ reach(A) }
+    #                ∪ ∪ { L(p, k) | k = B: α • N γ, N ∈ reach(A), γ is nullable }
+    #
+    # The first part is "always_follows", the second part is the lookahead
+    # sets of "follow_kernel_items", and `L` is "item_lookahead_set" of IELR.
+    #
+    # States of the same closure (State::SharedClosure) have the same edges
+    # inside a state, and transitions which kernel items do not take part
+    # in go to the same state from all of them. So when all states of a
+    # closure transit to the same state by `X`, the kernel item `B: X • β`
+    # of the destination needs only the union of `Follow(p, B)` of these
+    # states. The union is a node of each nonterminal of the closure,
+    # connected by the edges inside a state. `Follow(p, B)` of a single state
+    # is computed only when the destinations differ, or for reductions of
+    # empty rules.
+    #
+    # All sets are solved at once as a Digraph of these nodes:
+    #
+    # * the kernel items of every state
+    # * the nonterminals of every shared closure
+    # * `Follow(p, B)` of a state, created on demand
+    class Lookaheads
+      @states: Array[State]
+
+      @term_count: Integer
+
+      @symbol_count: Integer
+
+      @nullable: Array[bool]
+
+      @kernel_nodes: Array[Integer]
+
+      @reads: Array[Bitmap::bitmap]
+
+      @graph: Digraph::Bitmaps
+
+      @relation: Array[Array[Integer]?]
+
+      @values: Array[Bitmap::bitmap]
+
+      @goto_nodes: Hash[Integer, Integer]
+
+      attr_reader values: Array[Bitmap::bitmap]
+
+      # States must be numbered by their position.
+      #
+      # @rbs (Array[State] states, Integer term_count, Array[bool] nullable) -> void
+      def initialize: (Array[State] states, Integer term_count, Array[bool] nullable) -> void
+
+      # Node of the kernel item of the state.
+      #
+      # @rbs (State state, Integer index) -> Integer
+      def kernel_node: (State state, Integer index) -> Integer
+
+      # Node of `Follow(state, nterm)`.
+      #
+      # @rbs (State state, Integer nterm) -> Integer
+      def goto_node: (State state, Integer nterm) -> Integer
+
+      # Bitmap of the lookahead set of the node. The node is solved on demand.
+      #
+      # @rbs (Integer node) -> Bitmap::bitmap
+      def value: (Integer node) -> Bitmap::bitmap
+
+      # @rbs (Array[Integer] nodes) -> void
+      def solve: (Array[Integer] nodes) -> void
+
+      # Read set of the transitions to the state.
+      #
+      # @rbs (State state) -> Bitmap::bitmap
+      def read_set: (State state) -> Bitmap::bitmap
+
+      # Nonterminals which the nonterminal transition reaches by the edges
+      # inside the state, as a bitmap of symbol numbers, and the union of
+      # the read sets of the transitions which only closure items take.
+      #
+      # @rbs (State::SharedClosure sc, Integer nterm) -> [Bitmap::bitmap, Bitmap::bitmap]?
+      def reach_and_reads: (State::SharedClosure sc, Integer nterm) -> [ Bitmap::bitmap, Bitmap::bitmap ]?
+
+      private
+
+      # @rbs (State state, Integer nterm) -> Integer
+      def add_plain_goto_node: (State state, Integer nterm) -> Integer
+
+      # @rbs () -> void
+      def build: () -> void
+
+      # @rbs (State::SharedClosure sc) -> void
+      def build_closure_nodes: (State::SharedClosure sc) -> void
+
+      # @rbs (State::SharedClosure sc) -> void
+      def resolve_reach: (State::SharedClosure sc) -> void
+    end
+  end
+end

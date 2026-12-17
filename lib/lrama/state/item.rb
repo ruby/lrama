@@ -51,6 +51,11 @@ module Lrama
         @next_num = next_sym ? next_sym.number : -1
       end
 
+      # @rbs () -> Integer
+      def lhs_num
+        @lhs_num ||= rule.lhs.number
+      end
+
       # @rbs (Item following) -> void
       def link(following)
         @next_item = following

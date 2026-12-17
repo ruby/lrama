@@ -76,6 +76,7 @@ module Lrama
     attr_reader :k_dests #: Array[State]
     # Bitmap of the terms whose shift is disabled by the conflict resolution.
     attr_accessor :not_selected_shifts #: Bitmap::bitmap
+    attr_writer :term_bits #: Bitmap::bitmap
 
     # @rbs (Integer id, Grammar::Symbol accessing_symbol, Array[Item] kernels) -> void
     def initialize(id, accessing_symbol, kernels)
@@ -188,6 +189,59 @@ module Lrama
     # @rbs () -> Hash[Action::Goto, Bitmap::bitmap]
     def goto_follows
       @goto_follows ||= {}.compare_by_identity
+    end
+
+    # Bitmap of the terms which the state shifts, including disabled ones.
+    #
+    # @rbs () -> Bitmap::bitmap
+    def term_bits
+      @term_bits ||=
+        if @core
+          bits = @shared_closure ? @shared_closure.term_bits : 0
+          @k_dests.each do |dest|
+            sym = dest.accessing_symbol
+            bits |= 1 << sym.number if sym.term
+          end
+          bits
+        else
+          bits = 0
+          term_transitions.each { |shift| bits |= 1 << shift.next_sym.number }
+          bits
+        end
+    end
+
+    # Yields the destinations of the transitions except for disabled shifts.
+    #
+    # @rbs () { (State) -> void } -> void
+    def each_selected_destination
+      unless @core
+        selected_transitions.each { |transition| yield transition.to_state }
+        return
+      end
+
+      disabled = @not_selected_shifts
+      k_syms = @k_syms
+      if (sc = @shared_closure)
+        c_dests = sc.dests
+        if disabled == 0 && k_syms.empty?
+          c_dests.each { |dest| yield dest }
+        else
+          c_syms = sc.syms
+          i = 0
+          size = c_syms.size
+          while i < size
+            n = c_syms[i]
+            yield c_dests[i] unless disabled[n] == 1 || k_syms.include?(n)
+            i += 1
+          end
+        end
+      end
+      i = 0
+      size = k_syms.size
+      while i < size
+        yield @k_dests[i] unless disabled[k_syms[i]] == 1
+        i += 1
+      end
     end
 
     # Kernel items and destinations of all transitions in symbol number order.
