@@ -80,7 +80,7 @@ module Lrama
 
     attr_accessor lalr_isocore: State
 
-    attr_accessor lookaheads_recomputed: bool
+    attr_writer lookaheads_recomputed: bool
 
     attr_writer follow_kernel_items: Hash[Action::Goto, Hash[Item, bool]]
 
@@ -135,11 +135,18 @@ module Lrama
     # @rbs () -> Array[Item]
     def items: () -> Array[Item]
 
+    # States skips the tables of IELR when it proves that no state is split.
+    # They are computed when one of them is referred.
+    attr_writer ielr_tables: States?
+
     # @rbs () -> Array[InadequacyAnnotation]
     def annotation_list: () -> Array[InadequacyAnnotation]
 
     # @rbs () -> Array[State]
     def predecessors: () -> Array[State]
+
+    # @rbs () -> bool
+    def lookaheads_recomputed: () -> bool
 
     # @rbs () -> Hash[Array[Item], State]
     def items_to_state: () -> Hash[Array[Item], State]
@@ -163,6 +170,11 @@ module Lrama
     #
     # @rbs () -> Bitmap::bitmap
     def term_bits: () -> Bitmap::bitmap
+
+    # Yields the destinations of all transitions.
+    #
+    # @rbs () { (State) -> void } -> void
+    def each_destination: () { (State) -> void } -> void
 
     # Yields the destinations of the transitions except for disabled shifts.
     #

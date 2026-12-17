@@ -1,0 +1,113 @@
+# Generated from lib/lrama/states/split_check.rb with RBS::Inline
+
+module Lrama
+  class States
+    # Proves that IELR does not split any LALR state, without annotating
+    # every state with every inadequacy.
+    #
+    # IELR splits a state only when two lookahead contexts of the state lead
+    # an inadequacy (a conflict of a state) to different dominant actions.
+    # The dominant action of an inadequacy depends only on which of its
+    # actions are possible in the context. A shift is always possible, and
+    # a reduction is possible when the conflicted token is in a lookahead
+    # set of the kernel items which contribute to the reduction.
+    #
+    # This check handles the inadequacies which have exactly one action
+    # depending on the context, like usual shift/reduce conflicts. For them
+    # an annotation keeps its shape on every state it is propagated to, and
+    # whether the action is possible in a context from a predecessor is
+    # determined by the same annotation on the predecessor. So no state is
+    # split if, on every state an annotation reaches, the action is possible
+    # either from all predecessors or from none of them.
+    #
+    # Most conflicts are of the former kind: the token is in the lookahead
+    # set whatever the context is. Such tokens are found for each kernel
+    # item as "always" sets at once, where `always_follows(p, A)` is the
+    # one of the IELR paper:
+    #
+    #   always(q, B: X • β)   = ∩ { always_follows(p, B)   | p ∈ pred(q) }
+    #   always(q, B: α X • β) = ∩ { always(p, B: α • X β) | p ∈ pred(q) }   (α ≠ ε)
+    #
+    # A token of always(q, k) is in the lookahead set of the kernel item k
+    # in every context, because it does not come from the lookahead sets of
+    # the kernel items of the states where the rule started.
+    #
+    # The remaining annotations are followed through the predecessors one by one.
+    #
+    # When an inadequacy of another shape is not stable, or the check can not
+    # prove the consistency, the answer is "unknown" and the caller runs the
+    # full IELR algorithm.
+    class SplitCheck
+      # The number of annotation instances to follow before giving up.
+      NODE_LIMIT: Integer
+
+      @states: Array[State]
+
+      @lookaheads: Lookaheads
+
+      @symbols: Array[Grammar::Symbol]
+
+      @term_count: Integer
+
+      @all_terms: Bitmap::bitmap
+
+      @always: Array[Bitmap::bitmap?]
+
+      @stable: Hash[Integer, bool]
+
+      @precedence_classes: Array[Integer]
+
+      @precedence_class_count: Integer
+
+      @predecessors: Array[Array[State]]?
+
+      @node_count: Integer
+
+      # States must be numbered by their position, and lookaheads must be the ones of the states.
+      #
+      # @rbs (Array[State] states, Lookaheads lookaheads, Array[Grammar::Symbol] symbols, Integer term_count) -> void
+      def initialize: (Array[State] states, Lookaheads lookaheads, Array[Grammar::Symbol] symbols, Integer term_count) -> void
+
+      # Returns true if no state is split. false means unknown.
+      #
+      # @rbs () -> bool
+      def splitless?: () -> bool
+
+      private
+
+      # Collects the annotations of the inadequacies of the state which
+      # depend on the context. Returns false if the state has an inadequacy
+      # this check can not handle.
+      #
+      # @rbs (State state, Array[[State, Integer, Bitmap::bitmap]] remaining) -> bool
+      def collect_remaining: (State state, Array[[ State, Integer, Bitmap::bitmap ]] remaining) -> bool
+
+      # Definition 3.35 (Split-Stable Dominant Contribution), evaluated by InadequacyAnnotation.
+      #
+      # @rbs (State state, Integer token, bool shift, Integer signature, Array[Bitmap::bitmap?] values) -> bool
+      def split_stable?: (State state, Integer token, bool shift, Integer signature, Array[Bitmap::bitmap?] values) -> bool
+
+      # Terms which are in the lookahead set of the kernel item whatever the context is.
+      #
+      # @rbs (Integer node) -> Bitmap::bitmap
+      def always_lookahead: (Integer node) -> Bitmap::bitmap
+
+      # Terms which always follow the nonterminal transition of the node:
+      # of a state, or of all states of a closure.
+      #
+      # @rbs (Integer node) -> Bitmap::bitmap
+      def always_follow: (Integer node) -> Bitmap::bitmap
+
+      # Follows the annotation of the token through predecessors like
+      # Definition 3.32 (annotate_predecessor), and checks that the action
+      # is possible either from all predecessors or from none of them on
+      # every state the annotation reaches.
+      #
+      # @rbs (State origin, Integer token, Bitmap::bitmap contributions) -> bool
+      def consistent?: (State origin, Integer token, Bitmap::bitmap contributions) -> bool
+
+      # @rbs () -> Array[Array[State]]
+      def compute_predecessors: () -> Array[Array[State]]
+    end
+  end
+end

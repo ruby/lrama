@@ -6,6 +6,7 @@ require "set"
 require_relative "tracer/duration"
 require_relative "state/item"
 require_relative "states/lookaheads"
+require_relative "states/split_check"
 
 module Lrama
   # States is passed to a template file
@@ -137,6 +138,35 @@ module Lrama
         renumber_states(@states)
       end
       report_duration(:clear_conflicts) { clear_conflicts }
+      if report_duration(:check_ielr_split) { splitless_ielr? }
+        # No state is split, so IELR is the same as LALR.
+        # The tables of IELR are computed when they are referred.
+        @ielr_tables_deferred = true
+        @states.each { |state| state.ielr_tables = self }
+      else
+        compute_ielr_tables
+      end
+      # Phase 5
+      report_duration(:compute_conflicts) { compute_conflicts(:ielr) }
+      finalize_states
+    end
+
+    # Computes the tables of IELR which States#compute_ielr skipped.
+    #
+    # @rbs () -> void
+    def resolve_ielr_tables
+      return unless @ielr_tables_deferred
+
+      @ielr_tables_deferred = false
+      states = states_in_creation_order
+      states.each { |state| state.ielr_tables = nil }
+      counts = [states.size, @states.size]
+      compute_ielr_tables
+      raise "[BUG] IELR split a state unexpectedly" unless counts == [states.size, @states.size]
+    end
+
+    # @rbs () -> void
+    def compute_ielr_tables
       # Phase 1
       report_duration(:compute_predecessors) { compute_predecessors }
       report_duration(:compute_follow_kernel_items) { compute_follow_kernel_items }
@@ -145,16 +175,25 @@ module Lrama
       # Phase 2
       report_duration(:compute_inadequacy_annotations) { compute_inadequacy_annotations }
       # Phase 3
-      states_count_before_split = @states.count
+      states = states_in_creation_order
+      states_count_before_split = states.count
       report_duration(:split_states) { split_states }
       # Phase 4
-      if @states.count != states_count_before_split
+      if states.count != states_count_before_split
         report_duration(:clear_look_ahead_sets) { clear_look_ahead_sets }
         report_duration(:compute_look_ahead_sets) { compute_look_ahead_sets }
       end
-      # Phase 5
-      report_duration(:compute_conflicts) { compute_conflicts(:ielr) }
-      finalize_states
+    end
+
+    # Whether IELR is proved to split no state. See SplitCheck.
+    #
+    # @rbs () -> bool
+    def splitless_ielr?
+      return false unless compact_states?
+
+      # Lookahead sets of LALR are also the base of IELR.
+      lookaheads = (@lookaheads ||= Lookaheads.new(@states, terms.size, symbols.map { |sym| sym.nullable ? true : false }))
+      SplitCheck.new(@states, lookaheads, symbols, terms.size).splitless?
     end
 
     # @rbs () -> Integer
@@ -1036,7 +1075,7 @@ module Lrama
     #
     # @rbs () -> void
     def compute_predecessors
-      @states.each do |state|
+      states_in_creation_order.each do |state|
         state.transitions.each do |transition|
           transition.to_state.append_predecessor(state)
         end
@@ -1061,7 +1100,7 @@ module Lrama
     def compute_goto_internal_relation
       relations = {}.compare_by_identity
 
-      @states.each do |state|
+      states_in_creation_order.each do |state|
         state.nterm_transitions.each do |goto|
           relations[goto] = state.internal_dependencies(goto)
         end
@@ -1097,7 +1136,7 @@ module Lrama
     def compute_goto_successor_or_internal_relation
       relations = {}.compare_by_identity
 
-      @states.each do |state|
+      states_in_creation_order.each do |state|
         state.nterm_transitions.each do |goto|
           relations[goto] = state.successor_dependencies(goto) + state.internal_dependencies(goto)
         end
@@ -1123,7 +1162,7 @@ module Lrama
       # Scope origins to this construction, before state splitting changes predecessors.
       cache = {} #: State::item_origins_cache
 
-      @states.each do |state|
+      states_in_creation_order.each do |state|
         state.nterm_transitions.each do |goto|
           relations[goto] = state.internal_dependencies(goto) + state.predecessor_dependencies(goto, cache)
         end
@@ -1134,7 +1173,7 @@ module Lrama
 
     # @rbs () -> void
     def split_states
-      @states.each do |state|
+      states_in_creation_order.each do |state|
         state.transitions.each do |transition|
           compute_state(state, transition, transition.to_state)
         end
@@ -1144,11 +1183,12 @@ module Lrama
 
     # @rbs () -> void
     def compute_inadequacy_annotations
-      @states.each do |state|
+      states = states_in_creation_order
+      states.each do |state|
         state.annotate_manifestation
       end
 
-      queue = @states.reject {|state| state.annotation_list.empty? }
+      queue = states.reject {|state| state.annotation_list.empty? }
       queued = Set.new(queue.map(&:id))
       propagated = {} #: Hash[State::InadequacyAnnotation, Hash[State::InadequacyAnnotation::action, Bitmap::bitmap?]]
       # Scope insertion indexes to this pass, while contribution matrices are fixed.
