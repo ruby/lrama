@@ -218,8 +218,18 @@ module Lrama
 
         # @rbs (Array[Grammar::Type] types) -> void
         def fill_nterm_type(types)
+          return if types.empty?
+
+          # The first nterm of each ID, like find_nterm_by_id!.
+          index = {} #: Hash[::Symbol, Hash[String, Grammar::Symbol]]
+          @nterms.each do |nterm|
+            id = nterm.id
+            names = (index[id.kind] ||= {})
+            names[id.name] ||= nterm
+          end
           types.each do |type|
-            nterm = find_nterm_by_id!(type.id)
+            id = type.id
+            nterm = index[id.kind]&.[](id.name) || find_nterm_by_id!(id)
             nterm.tag = type.tag
           end
         end
