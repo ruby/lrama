@@ -211,6 +211,15 @@ RSpec.describe Lrama::Context do
          0,     2,     1,     2,     2,     3,     0,     5,     1,     1,
          1,     1,     2,     1
       ])
+
+      # The tables for the goto of a reduction repeat the tables above
+      # by rule and by the default reduction rule of a state.
+      lhs = context.yyr1.drop(1).map { |number| number - context.yyntokens }
+      expect(context.yyrbase).to eq([0] + lhs.map { |index| context.yypgoto[index] })
+      expect(context.yyrgoto).to eq([0] + lhs.map { |index| context.yydefgoto[index] })
+      expect(context.yydlen).to eq(context.yydefact.map { |rule| context.yyr2[rule] })
+      expect(context.yydbase).to eq(context.yydefact.map { |rule| context.yyrbase[rule] })
+      expect(context.yydgoto).to eq(context.yydefact.map { |rule| context.yyrgoto[rule] })
     end
   end
 

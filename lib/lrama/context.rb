@@ -165,6 +165,44 @@ module Lrama
       return a
     end
 
+    # Mapping from rule number to YYPGOTO of LHS, the base of the gotos
+    # after a reduction by the rule.
+    # Dummy rule is appended as the first element.
+    def yyrbase
+      @yyrbase ||= begin
+        pgoto = yypgoto
+        [0] + @states.rules.map { |rule| pgoto[nterm_number_to_sequence_number(rule.lhs.number)] }
+      end
+    end
+
+    # Mapping from rule number to YYDEFGOTO of LHS.
+    # Dummy rule is appended as the first element.
+    def yyrgoto
+      @yyrgoto ||= [0] + @states.rules.map { |rule| yydefgoto[nterm_number_to_sequence_number(rule.lhs.number)] }
+    end
+
+    # Mapping from state number to YYR2 of its default reduction rule.
+    #
+    # The default reduction is the most frequent action of a parser. With
+    # this, YYDBASE and YYDGOTO, the parser does not need to wait for the rule
+    # number to know what the reduction pops and where it goes to.
+    def yydlen
+      @yydlen ||= begin
+        lengths = yyr2
+        yydefact.map { |rule_number| lengths[rule_number] }
+      end
+    end
+
+    # Mapping from state number to YYRBASE of its default reduction rule.
+    def yydbase
+      @yydbase ||= yydefact.map { |rule_number| yyrbase[rule_number] }
+    end
+
+    # Mapping from state number to YYRGOTO of its default reduction rule.
+    def yydgoto
+      @yydgoto ||= yydefact.map { |rule_number| yyrgoto[rule_number] }
+    end
+
     # Mapping from rule number to whether the rule is a unit rule without
     # semantic action.
     def yyunit

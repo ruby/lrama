@@ -570,18 +570,6 @@ static const <%= output.int_type_for(output.context.yydefact) %> yydefact[] =
 <%= output.int_array_to_string(output.context.yydefact) %>
 };
 
-/* YYPGOTO[NTERM-NUM].  */
-static const <%= output.int_type_for(output.context.yypgoto) %> yypgoto[] =
-{
-<%= output.int_array_to_string(output.context.yypgoto) %>
-};
-
-/* YYDEFGOTO[NTERM-NUM].  */
-static const <%= output.int_type_for(output.context.yydefgoto) %> yydefgoto[] =
-{
-<%= output.int_array_to_string(output.context.yydefgoto) %>
-};
-
 /* YYTABLE[YYPACT[STATE-NUM]] -- What to do in state STATE-NUM.  If
    positive, shift that token.  If negative, reduce the rule whose
    number is the opposite.  If YYTABLE_NINF, syntax error.  */
@@ -612,6 +600,48 @@ static const <%= output.int_type_for(output.context.yyr1) %> yyr1[] =
 static const <%= output.int_type_for(output.context.yyr2) %> yyr2[] =
 {
 <%= output.int_array_to_string(output.context.yyr2) %>
+};
+
+/* The state to go to after a reduction is looked up by the rule, not by
+   its left-hand side symbol, which would need to be looked up first.
+   YYRBASE and YYRGOTO are what Bison calls YYPGOTO and YYDEFGOTO, repeated
+   for each rule of a symbol.  */
+
+/* YYRBASE[RULE-NUM] -- Index in YYTABLE of the portion for the gotos on
+   the left-hand side symbol of rule RULE-NUM.  */
+static const <%= output.int_type_for(output.context.yyrbase) %> yyrbase[] =
+{
+<%= output.int_array_to_string(output.context.yyrbase) %>
+};
+
+/* YYRGOTO[RULE-NUM] -- Default goto on the left-hand side symbol of rule
+   RULE-NUM, taken when YYTABLE does not specify something else.  */
+static const <%= output.int_type_for(output.context.yyrgoto) %> yyrgoto[] =
+{
+<%= output.int_array_to_string(output.context.yyrgoto) %>
+};
+
+/* YYDLEN[STATE-NUM] -- YYR2 of the default reduction rule of state
+   STATE-NUM.  A default reduction reads this, YYDBASE and YYDGOTO along
+   with YYDEFACT, so that it does not wait for the rule number to know
+   what to pop and where to go.  */
+static const <%= output.int_type_for(output.context.yydlen) %> yydlen[] =
+{
+<%= output.int_array_to_string(output.context.yydlen) %>
+};
+
+/* YYDBASE[STATE-NUM] -- YYRBASE of the default reduction rule of state
+   STATE-NUM.  */
+static const <%= output.int_type_for(output.context.yydbase) %> yydbase[] =
+{
+<%= output.int_array_to_string(output.context.yydbase) %>
+};
+
+/* YYDGOTO[STATE-NUM] -- YYRGOTO of the default reduction rule of state
+   STATE-NUM.  */
+static const <%= output.int_type_for(output.context.yydgoto) %> yydgoto[] =
+{
+<%= output.int_array_to_string(output.context.yydgoto) %>
 };
 <%- if output.eliminate_unit_rules? -%>
 
@@ -1404,11 +1434,10 @@ yyrecover_reduce:
   yylen = 0;
 
   {
-    const int yylhs = yyr1[yyn] - YYNTOKENS;
-    const int yyi = yypgoto[yylhs] + *reps->state;
+    const int yyi = yyrbase[yyn] + *reps->state;
     yystate = (0 <= yyi && yyi <= YYLAST && yycheck[yyi] == *reps->state
                ? yytable[yyi]
-               : yydefgoto[yylhs]);
+               : yyrgoto[yyn]);
   }
 
   goto yyrecover_newstate;
@@ -1610,6 +1639,9 @@ YYLTYPE yylloc = yyloc_default;
   /* The number of symbols on the RHS of the reduced rule.
      Keep to zero when no symbol should be popped.  */
   int yylen = 0;
+  /* YYRBASE and YYRGOTO of the reduced rule.  */
+  int yygotobase = 0;
+  int yygotodefault = 0;
 
   YYDPRINTF ((stderr, "Starting parse\n"));
 
@@ -1807,6 +1839,9 @@ yybackup:
       if (yytable_value_is_error (yyn))
         goto yyerrlab;
       yyn = -yyn;
+      yylen = yyr2[yyn];
+      yygotobase = yyrbase[yyn];
+      yygotodefault = yyrgoto[yyn];
       goto yyreduce;
     }
 
@@ -1836,22 +1871,28 @@ yydefault:
   yyn = yydefact[yystate];
   if (yyn == 0)
     goto yyerrlab;
+  yylen = yydlen[yystate];
+  yygotobase = yydbase[yystate];
+  yygotodefault = yydgoto[yystate];
   goto yyreduce;
 
 
-/*-----------------------------.
-| yyreduce -- do a reduction.  |
-`-----------------------------*/
+/*------------------------------------------------------------------.
+| yyreduce -- do a reduction by rule YYN.  YYLEN is the number of   |
+| symbols on its right-hand side, YYGOTOBASE and YYGOTODEFAULT are  |
+| YYRBASE and YYRGOTO of the rule.                                  |
+`------------------------------------------------------------------*/
 yyreduce:
 <%- if output.eliminate_unit_rules? -%>
   /* A unit rule without semantic action only replaces the state on the top.  */
   if (yyunit[yyn])
     {
-      const int yylhs = yyr1[yyn] - YYNTOKENS;
-      const int yyi = yypgoto[yylhs] + yyssp[-1];
+      const int yyi = yygotobase + yyssp[-1];
       yystate = (0 <= yyi && yyi <= YYLAST && yycheck[yyi] == yyssp[-1]
                  ? yytable[yyi]
-                 : yydefgoto[yylhs]);
+                 : yygotodefault);
+      /* Nothing is popped.  */
+      yylen = 0;
       yyerror_range[1] = *yylsp;
 #if <%= upper %>DEBUG
       if (YY_UNLIKELY (yydebug))
@@ -1869,9 +1910,6 @@ yyreduce:
     }
 
 <%- end -%>
-  /* yyn is the number of a rule to reduce with.  */
-  yylen = yyr2[yyn];
-
   /* If YYLEN is nonzero, implement the default value of the action:
      '$$ = $1'.
 
@@ -1917,11 +1955,10 @@ yyreduce:
      that goes to, based on the state we popped back to and the rule
      number reduced by.  */
   {
-    const int yylhs = yyr1[yyn] - YYNTOKENS;
-    const int yyi = yypgoto[yylhs] + *yyssp;
+    const int yyi = yygotobase + *yyssp;
     yystate = (0 <= yyi && yyi <= YYLAST && yycheck[yyi] == *yyssp
                ? yytable[yyi]
-               : yydefgoto[yylhs]);
+               : yygotodefault);
   }
 
   goto yynewstate;
