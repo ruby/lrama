@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Faster reductions in generated parsers
+
+The generated parser finds the state to go to after a reduction with fewer
+table lookups that wait for each other. The goto tables are indexed by the
+rule (`yyrbase` and `yyrgoto` replace `yypgoto` and `yydefgoto`), and a default
+reduction reads the length of its rule and its gotos from tables indexed by
+the state (`yydlen`, `yydbase`, `yydgoto`) along with the rule number.
+The parser does the same shifts and reductions and prints the same trace.
+
 ### Generate random sentences with `lrama random-sentence`
 
 `lrama random-sentence grammar.y` prints token sequences derived from the
