@@ -224,6 +224,17 @@ RSpec.describe Lrama::States do
     let(:unproved) { "%%\ns: 'a' x 'd' | 'b' y 'd' | 'a' y 'd' | 'b' y 'e';\nx: 'c';\ny: 'c';\n" }
     # The grammar which is LR(1) but not LALR(1): the state of `x: 'c' .` and `y: 'c' .` is split.
     let(:lr1) { "%%\ns: 'a' x 'd' | 'b' y 'd' | 'a' y 'e' | 'b' x 'e';\nx: 'c';\ny: 'c';\n" }
+    # On 'd', reduce opt after 'a' 'c' but shift after 'b' 'c'.
+    let(:empty_rule) do
+      <<~GRAMMAR
+        %precedence 'd'
+        %precedence HIGH
+        %%
+        s: 'a' x 'd' | 'b' x 'e';
+        x: 'c' opt | 'c' 'd';
+        opt: %empty %prec HIGH;
+      GRAMMAR
+    end
     let(:ielr) { File.read(fixture_path("integration/ielr.y")) }
 
     it 'proves that no state is split when a conflict does not depend on the context' do
@@ -232,6 +243,7 @@ RSpec.describe Lrama::States do
 
     it 'does not prove it for a grammar which needs a split' do
       expect(unresolved_lalr_states(lr1).send(:splitless_ielr?)).to be false
+      expect(unresolved_lalr_states(empty_rule).send(:splitless_ielr?)).to be false
       expect(unresolved_lalr_states(ielr).send(:splitless_ielr?)).to be false
     end
 
@@ -247,7 +259,7 @@ RSpec.describe Lrama::States do
     end
 
     it 'computes the same states with or without the proof' do
-      [lalr, unproved, lr1, ielr].each do |source|
+      [lalr, unproved, lr1, empty_rule, ielr].each do |source|
         proved = build_states(source)
         proved.compute(ielr: true)
 

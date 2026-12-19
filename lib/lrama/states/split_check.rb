@@ -49,7 +49,6 @@ module Lrama
       #   @term_count: Integer
       #   @all_terms: Bitmap::bitmap
       #   @always: Array[Bitmap::bitmap?]
-      #   @stable: Hash[Integer, bool]
       #   @precedence_classes: Array[Integer]
       #   @precedence_class_count: Integer
       #   @predecessors: Array[Array[State]]?
@@ -65,7 +64,6 @@ module Lrama
         @term_count = term_count
         @all_terms = (1 << term_count) - 1
         @always = []
-        @stable = {}
         @node_count = 0
 
         # Tokens of the same precedence and associativity resolve conflicts in the same way.
@@ -107,117 +105,108 @@ module Lrama
         return true if reduces.empty?
 
         term_bits = state.term_bits
-        # Tokens which two or more actions are possible on.
-        seen = term_bits
-        conflicted = 0
-        look_aheads = reduces.map do |reduce|
-          bits = reduce.look_ahead_bits
-          if bits
-            conflicted |= seen & bits
-            seen |= bits
-          end
-          bits
-        end
+        conflicted = conflicted_tokens(term_bits, reduces)
         return true if conflicted == 0
 
-        lookaheads = @lookaheads
-        kernels = state.kernels
+        stable = {} #: Hash[Integer, bool]
         own = [] #: Array[Bitmap::bitmap?]
-        dependencies = [] #: Array[[Bitmap::bitmap, Bitmap::bitmap]?]
-        reduce_count = reduces.size
-
+        values = [] #: Array[Bitmap::bitmap?]
         while conflicted != 0
           bit = conflicted & -conflicted
           conflicted ^= bit
           token = bit.bit_length - 1
 
-          # Kernel items which each action depends on. nil if the action is always possible.
-          shift = term_bits & bit != 0
-          signature = shift ? 1 : 0
+          # The signature identifies the shift and reductions on this token.
+          signature = term_bits[token]
           pattern = 0
           conditional = nil #: Bitmap::bitmap?
           conditional_count = 0
-          values = [] #: Array[Bitmap::bitmap?]
-          i = 0
-          while i < reduce_count
-            bits = look_aheads[i]
-            if bits && bits & bit != 0
-              signature |= 2 << i
-              item = reduces[i].item
+          values.clear
+          reduces.each_index do |i|
+            reduce = reduces[i]
+            bits = reduce.look_ahead_bits
+            next unless bits && bits[token] == 1
+
+            signature |= 2 << i
+            item = reduce.item
+            value =
               if item.position == 0
-                # An empty rule is reduced when the token follows the nonterminal.
-                always_follows, kernel_bits = (dependencies[i] ||= lookaheads.goto_dependencies(state, item.lhs_num))
-                if always_follows & bit != 0
-                  value = nil
-                else
-                  value = 0
-                  index = 0
-                  while kernel_bits != 0
-                    if kernel_bits & 1 == 1 && lookaheads.value(lookaheads.kernel_node(state, index)) & bit != 0
-                      value |= 1 << index
-                    end
-                    kernel_bits >>= 1
-                    index += 1
-                  end
-                end
+                goto_contributions(state, item.lhs_num, token)
               else
-                value = (own[i] ||= begin
-                  rule = item.rule
-                  v = 0
-                  kernels.each_with_index do |kernel, index|
-                    v |= 1 << index if kernel.rule == rule && kernel.end_of_rule?
-                  end
-                  v
-                end)
+                own[i] ||= completed_kernels(state, item.rule)
               end
-              values << value
-              pattern *= 3
-              if value.nil?
-                pattern += 1
-              elsif value != 0
-                pattern += 2
-                conditional = value
-                conditional_count += 1
-              end
+            values << value
+            # Each reduction is impossible (0), unconditional (1) or conditional (2).
+            pattern *= 3
+            if value.nil?
+              pattern += 1
+            elsif value != 0
+              pattern += 2
+              conditional = value
+              conditional_count += 1
             end
-            i += 1
           end
 
-          # The annotation is discarded when the dominant action does not depend on the context.
-          key = ((pattern << (reduce_count + 1) | signature) * @precedence_class_count + @precedence_classes[token]) * @states.size + state.id
-          stable = @stable[key]
-          if stable.nil?
-            stable = @stable[key] = split_stable?(state, token, shift, signature, values)
-          end
-          next if stable
-
+          key = (pattern << (reduces.size + 1)) | signature
+          key = key * @precedence_class_count + @precedence_classes[token]
+          next if stable.fetch(key) { stable[key] = split_stable?(state, token, signature, values) }
           return false unless conditional_count == 1 && conditional
 
-          # The token is always in the lookahead set of a contributing kernel item.
-          always = false
-          index = 0
-          contributions = conditional
-          while contributions != 0
-            if contributions & 1 == 1 && always_lookahead(lookaheads.kernel_node(state, index)) & bit != 0
-              always = true
-              break
-            end
-            contributions >>= 1
-            index += 1
-          end
-          remaining << [state, token, conditional] unless always
+          next if Bitmap.any?(conditional) { |i| always_lookahead(@lookaheads.kernel_node(state, i))[token] == 1 }
+          remaining << [state, token, conditional]
         end
         true
       end
 
+      # Tokens on which two or more actions are possible.
+      # @rbs (Bitmap::bitmap seen, Array[State::Action::Reduce] reduces) -> Bitmap::bitmap
+      def conflicted_tokens(seen, reduces)
+        return seen & (reduces.first.look_ahead_bits || 0) if reduces.size == 1
+
+        conflicted = 0
+        reduces.each do |reduce|
+          bits = reduce.look_ahead_bits
+          next unless bits
+          conflicted |= seen & bits
+          seen |= bits
+        end
+        conflicted
+      end
+
+      # @rbs (State state, Grammar::Rule rule) -> Bitmap::bitmap
+      def completed_kernels(state, rule)
+        bits = 0
+        state.kernels.each_with_index do |kernel, index|
+          bits |= 1 << index if kernel.rule == rule && kernel.end_of_rule?
+        end
+        bits
+      end
+
+      # nil means the token always follows the nonterminal. Otherwise return
+      # the kernel items whose lookahead sets contribute the token.
+      # @rbs (State state, Integer nterm, Integer token) -> Bitmap::bitmap?
+      def goto_contributions(state, nterm, token)
+        always, kernels = @lookaheads.goto_dependencies(state, nterm)
+        return nil if always[token] == 1
+
+        contributions = 0
+        while kernels != 0
+          bit = kernels & -kernels
+          kernels ^= bit
+          node = @lookaheads.kernel_node(state, bit.bit_length - 1)
+          contributions |= bit if @lookaheads.value(node)[token] == 1
+        end
+        contributions
+      end
+
       # Definition 3.35 (Split-Stable Dominant Contribution), evaluated by InadequacyAnnotation.
       #
-      # @rbs (State state, Integer token, bool shift, Integer signature, Array[Bitmap::bitmap?] values) -> bool
-      def split_stable?(state, token, shift, signature, values)
+      # @rbs (State state, Integer token, Integer signature, Array[Bitmap::bitmap?] values) -> bool
+      def split_stable?(state, token, signature, values)
         sym = @symbols[token]
         actions = [] #: Array[State::InadequacyAnnotation::action]
         matrix = {} #: Hash[State::InadequacyAnnotation::action, Bitmap::bitmap?]
-        if shift
+        if signature.odd?
           action = State::Action::Shift.new(state, sym, State::EMPTY, state)
           actions << action
           matrix[action] = nil
@@ -291,6 +280,28 @@ module Lrama
         @always[node] = value
       end
 
+      # @rbs (State pred, Array[State::Item] kernels, Bitmap::bitmap contributions, Integer token) -> Bitmap::bitmap?
+      def predecessor_contributions(pred, kernels, contributions, token)
+        result = 0
+        while contributions != 0
+          bit = contributions & -contributions
+          contributions ^= bit
+          kernel = kernels[bit.bit_length - 1]
+          if kernel.position == 1
+            bits = goto_contributions(pred, kernel.lhs_num, token)
+            return nil if bits.nil?
+            result |= bits
+          else
+            uid = (kernel.uid || raise) - 1
+            index = pred.kernels.index { |item| item.uid == uid }
+            if index && @lookaheads.value(@lookaheads.kernel_node(pred, index))[token] == 1
+              result |= 1 << index
+            end
+          end
+        end
+        result
+      end
+
       # Follows the annotation of the token through predecessors like
       # Definition 3.32 (annotate_predecessor), and checks that the action
       # is possible either from all predecessors or from none of them on
@@ -298,12 +309,12 @@ module Lrama
       #
       # @rbs (State origin, Integer token, Bitmap::bitmap contributions) -> bool
       def consistent?(origin, token, contributions)
-        bit = 1 << token
-        lookaheads = @lookaheads
         predecessors = (@predecessors ||= compute_predecessors)
 
         # Instances of the annotation: state and kernel items which contribute to the action.
-        ids = { [origin.id, contributions] => 0 } #: Hash[[Integer, Bitmap::bitmap], Integer]
+        # State ids are in 0...state_count, so the pair has a unique integer key.
+        state_count = @states.size
+        ids = { contributions * state_count + origin.id => 0 } #: Hash[Integer, Integer]
         nodes = [[origin, contributions]] #: Array[[State, Bitmap::bitmap]]
         # For each instance, what each predecessor gives: true, false or the instance on the predecessor.
         edges = [] #: Array[Array[bool | Integer]]
@@ -313,45 +324,13 @@ module Lrama
           kernels = state.kernels
           list = [] #: Array[bool | Integer]
           predecessors[state.id].each do |pred|
-            always = false
-            pred_cs = 0
-            index = 0
-            rest = cs
-            while rest != 0
-              if rest & 1 == 1
-                kernel = kernels[index]
-                if kernel.position == 1
-                  always_follows, kernel_bits = lookaheads.goto_dependencies(pred, kernel.lhs_num)
-                  if always_follows & bit != 0
-                    always = true
-                    break
-                  end
-                  pred_index = 0
-                  while kernel_bits != 0
-                    if kernel_bits & 1 == 1 && lookaheads.value(lookaheads.kernel_node(pred, pred_index)) & bit != 0
-                      pred_cs |= 1 << pred_index
-                    end
-                    kernel_bits >>= 1
-                    pred_index += 1
-                  end
-                else
-                  uid = (kernel.uid || raise) - 1
-                  pred_index = pred.kernels.index { |item| item.uid == uid }
-                  if pred_index && lookaheads.value(lookaheads.kernel_node(pred, pred_index)) & bit != 0
-                    pred_cs |= 1 << pred_index
-                  end
-                end
-              end
-              rest >>= 1
-              index += 1
-            end
-
-            if always
+            pred_cs = predecessor_contributions(pred, kernels, cs, token)
+            if pred_cs.nil?
               list << true
             elsif pred_cs == 0
               list << false
             else
-              key = [pred.id, pred_cs] #: [Integer, Bitmap::bitmap]
+              key = pred_cs * state_count + pred.id
               unless (id = ids[key])
                 id = ids[key] = nodes.size
                 nodes << [pred, pred_cs]
