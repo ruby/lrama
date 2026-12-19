@@ -41,11 +41,7 @@ module Lrama
         registers = [Array.new(2 * count, -1)]
         row = 0
         (stack.size - 1).downto(0) do |i|
-          default, exceptions = @rows.fetch(row)
-          state = stack.fetch(i)
-          range = exceptions.bsearch { |_, last, _| last >= state }
-          edge = range && range.first <= state ? range.last : default
-          row, moves = @transitions.fetch(edge)
+          row, moves = edge(row, stack.fetch(i))
           return nil if row == -1
           registers = moves.map do |source, writes|
             values = registers.fetch(source).dup
@@ -57,7 +53,21 @@ module Lrama
         nil
       end
 
+      # @rbs (Integer row, Integer state) -> [Integer, bool]
+      def advance(row, state)
+        destination, = edge(row, state)
+        [destination, destination == -2]
+      end
+
       private
+
+      # @rbs (Integer row, Integer state) -> transition
+      def edge(row, state)
+        default, exceptions = @rows.fetch(row)
+        range = exceptions.bsearch { |_, last, _| last >= state }
+        id = range && range.first <= state ? range.last : default
+        @transitions.fetch(id)
+      end
 
       # @rbs (Array[Integer] threads, Integer state) -> Integer
       def transition(threads, state)

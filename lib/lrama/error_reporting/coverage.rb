@@ -1,10 +1,17 @@
 # rbs_inline: enabled
 # frozen_string_literal: true
 
+require_relative "reachability"
+require_relative "coverage/gap"
+require_relative "coverage/redundancy"
+require_relative "coverage/report"
+
 module Lrama
   module ErrorReporting
-    # A bit for a stack-top state means the pattern accepts whatever is below it.
     class Coverage
+      # @rbs!
+      #   type gap_key = [String?, Integer, Integer, bool]
+
       # @rbs (GrammarView view) -> void
       def initialize(view)
         @view = view
@@ -40,7 +47,79 @@ module Lrama
         end
       end
 
+      # @rbs (?Syntax::Spec? spec, ?Machine? machine, ?timeout: Numeric) -> Report
+      def analyze(spec = nil, machine = nil, timeout: 30)
+        gaps = {} #: Hash[gap_key, Gap]
+        redundant = [] #: Array[Redundancy]
+        begin
+          search = Reachability.new(@view, timeout)
+          search.build
+          if spec && machine
+            spec.rules.each_with_index do |rule, r|
+              redundant.concat(analyze_rule(search, rule, machine.patterns.fetch(r), gaps))
+            end
+          else
+            analyze_rule(search, nil, [], gaps)
+          end
+        rescue Reachability::Incomplete
+          return Report.new(false, gaps.values, [])
+        end
+        Report.new(true, gaps.values, redundant)
+      end
+
       private
+
+      # @rbs (Reachability search, Syntax::Rule? rule, Array[Array[Machine::Pattern]] patterns, Hash[gap_key, Gap] gaps) -> Array[Redundancy]
+      def analyze_rule(search, rule, patterns, gaps)
+        reachable = {} #: Hash[Integer, bool]
+        shadowed = Hash.new { |h, k| h[k] = [] } #: Hash[Integer, Array[Integer]]
+        clauses = {} #: Hash[Integer, Integer]
+        patterns.each_with_index { |group, c| group.each { |p| clauses[p.id] = c } }
+        last_prefix = nil #: Reachability::Word?
+        stack = [] #: Array[Integer]
+        words = [] #: Array[String]
+        pattern = ""
+        search.errors(patterns.flatten(1)) do |top, token, matches, prefix|
+          total = nil #: Integer?
+          matches.map { |id| clauses.fetch(id) }.uniq.each do |c|
+            if total
+              shadowed[c] << total + 1 unless shadowed[c].include?(total + 1)
+            else
+              reachable[c] = true
+              total = c unless rule && rule.clauses.fetch(c).partial
+            end
+          end
+          next if total
+          conditional = !matches.empty?
+          key = [rule && rule.name, top, token, conditional] #: gap_key
+          previous = gaps[key]
+          length = prefix.length + (token == Simulator::EMPTY ? 0 : 1)
+          next if previous && previous.sentence.length <= length
+          # Consecutive lookaheads share the stack at the last shift.
+          unless prefix.equal?(last_prefix)
+            stack, words, pattern = describe_prefix(search, prefix, token)
+            last_prefix = prefix
+          end
+          lookahead = @view.symbol_name(token)
+          sentence = token == Simulator::EMPTY ? words : words + [lookahead]
+          suggestion = token == Simulator::EMPTY ? pattern : "#{pattern} @ #{lookahead}".lstrip
+          gaps[key] = Gap.new(rule && rule.name, top, stack, lookahead, sentence, suggestion, conditional)
+        end
+        return [] unless rule
+        rule.clauses.each_with_index.map do |clause, c|
+          Redundancy.new(rule.name, c + 1, clause.line, shadowed[c].sort) unless reachable[c]
+        end.compact
+      end
+
+      # @rbs (Reachability search, Reachability::Word prefix, Integer token) -> [Array[Integer], Array[String], String]
+      def describe_prefix(search, prefix, token)
+        tokens = prefix.tokens { search.check_time }
+        input = token == Simulator::EMPTY ? tokens : tokens + [token]
+        stack = @view.simulator.parse(input) { search.check_time }.stack
+        words = tokens.map { |t| @view.symbol_name(t) }
+        symbols = stack.drop(1).map { |state| @view.stack_symbol(state) }
+        [stack, words, symbols.join("; ")]
+      end
 
       # @rbs (Dfa dfa) -> Integer
       def covered_tops(dfa)

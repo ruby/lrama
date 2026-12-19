@@ -15,11 +15,12 @@ module Lrama
         @parser = Interpreter::Machine.new(context, grammar)
       end
 
-      # @rbs (Array[Integer] tokens) -> Result
+      # @rbs (Array[Integer] tokens) ?{ () -> void } -> Result
       def parse(tokens)
         reductions = [] #: Array[Array[Integer]]
         last_shift = 0
         result = @parser.run(tokens) do |event|
+          yield if block_given?
           case event
           when Interpreter::Event::Shift
             last_shift = event.position - 1

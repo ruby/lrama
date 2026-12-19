@@ -45,13 +45,51 @@ The generated parser enters error recovery directly.
 writing a parser. Pass the same `-Dlr.type=ielr` or `--locations` options used
 for generation.
 
-Both commands and parser generation warn when a rule may leave errors uncovered.
-The check combines total clauses for each lookahead and stack-top state. It can
-prove coverage from a match that inspects the top frame, including a wildcard
-paired with a filter that covers the initial state. Deeper stack patterns and
-partial actions can handle cases the check reports, and the reported state and
-lookahead may be unreachable together. A separate warning identifies any item
-filter that matches no parser state.
+## Find missing diagnostics
+
+Enumerate the gaps in each rule to see which syntax errors have no matching
+total clause. Omitting `-s` lists syntax errors for a grammar before you write
+any diagnostics.
+
+```sh
+ruby exe/lrama list-errors --sentences -s sample/calc.errors sample/calc.y
+ruby exe/lrama list-errors --format=json --sentences sample/calc.y
+```
+
+The report groups errors by rule, stack-top state at the last shift, unexpected
+token and whether a partial action matches. Each group has a suggested pattern
+for one representative stack. Run the analysis again after adding a clause,
+since other stacks in that group may need a different pattern.
+With `--sentences`, a completed analysis gives a shortest token sequence for
+each group. You can paste the sequence into `interpret-error`. A partial action can decline a match, so the
+report marks cases that depend on its C code. The analysis follows parser
+tables up to the first syntax error and assumes the scanner can supply any
+declared terminal. Grammar actions and scanner conventions can further
+restrict which errors occur in an application.
+
+`check-errors` and `list-errors` also report clauses that can never handle an error.
+When earlier clauses cover every match, the report gives their clause numbers.
+The search defaults to 30 seconds. Set `--timeout=SECONDS` to change the
+limit or `--timeout=unlimited` to run without a time limit. A zero timeout
+stops the search immediately. These options also apply during parser generation
+with `--error-messages-report` or `--error-messages-strict`. An interrupted search sets `complete` to `false` in JSON. Its examples
+can be replayed, but additional gaps and shorter examples may exist.
+
+```sh
+ruby exe/lrama check-errors --strict --timeout=60 -s sample/calc.errors sample/calc.y
+ruby exe/lrama --error-messages=sample/calc.errors --error-messages-report=coverage.md -o calc.c sample/calc.y
+```
+
+`--strict` makes either analysis command fail on gaps, redundant clauses or
+a timeout. During parser generation, `--error-messages-report=FILE` writes the
+Markdown report with token sequences. Add `--error-messages-strict` to require a
+clean report before writing the parser. The calculator passes the strict check. Its final
+clause matches all remaining errors and calls the verbose reporter.
+
+Ordinary generation and `interpret-error` use a faster check that only inspects
+stack-top states and lookaheads. A warning from this check can describe an
+unreachable combination. An item filter that matches no state has its own
+warning.
 
 ## Write a rule
 

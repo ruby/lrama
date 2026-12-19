@@ -1,0 +1,93 @@
+# Generated from lib/lrama/error_reporting/reachability.rb with RBS::Inline
+
+module Lrama
+  module ErrorReporting
+    # Paths back to START represent reachable LR stacks. Goto nodes keep their
+    # pending lookaheads together until the parser chooses different actions.
+    # A link carries the shortest terminal sequence deriving its stack frame.
+    class Reachability
+      type node = [ Integer, Integer ]
+
+      type cursor = [ Integer, Integer, Integer ]
+
+      type outcome = Integer | cursor
+
+      type search_state = [ node, outcome, Array[Integer] ]
+
+      type parents = Hash[search_state, Array[[ search_state, Word, Integer ]]]
+
+      type witness = [ search_state, Integer, Array[Integer], Word, Integer ]
+
+      EMPTY_WORD: Word
+
+      FRESH: ::Integer
+
+      NO_ERROR: ::Integer
+
+      # A read lookahead is represented by the token mask on the edge.
+      READ: ::Integer
+
+      START: node
+
+      BEFORE_READ: cursor
+
+      # @rbs (GrammarView view, Numeric timeout) -> void
+      def initialize: (GrammarView view, Numeric timeout) -> void
+
+      # @rbs () -> void
+      def check_time: () -> void
+
+      # Saturate the graph with the parser's resolved shifts and reductions.
+      # A reduction replaces exactly its RHS links while retaining their yield.
+      # @rbs () -> void
+      def build: () -> void
+
+      # @rbs (Array[Machine::Pattern] patterns) { (Integer, Integer, Array[Integer], Word) -> void } -> void
+      def errors: (Array[Machine::Pattern] patterns) { (Integer, Integer, Array[Integer], Word) -> void } -> void
+
+      private
+
+      # @rbs (Integer state) -> Hash[Integer, Integer]
+      def actions: (Integer state) -> Hash[Integer, Integer]
+
+      # @rbs (node top) -> void
+      def expand: (node top) -> void
+
+      # @rbs (node top, node base, Word word) -> void
+      def link: (node top, node base, Word word) -> void
+
+      # Only propagate tokens for which this path improves the shortest word.
+      # @rbs (Hash[Integer, Integer] lengths, Integer size, Integer tokens) -> Integer
+      def improved_tokens: (Hash[Integer, Integer] lengths, Integer size, Integer tokens) -> Integer
+
+      # Save unfinished reductions so that each new link can resume them.
+      # @rbs (node top, cursor reduction, Word suffix) -> void
+      def pop: (node top, cursor reduction, Word suffix) -> void
+
+      # Once both the parser and all matchers have stopped, the remaining
+      # frames cannot affect the diagnosis. Reuse their shortest derivation.
+      # @rbs () -> Hash[node, Word]
+      def shortest_prefixes: () -> Hash[node, Word]
+
+      # Read original stack frames top first. The product tracks the rule patterns and
+      # reductions on the actual lookahead, which can expose a different error state.
+      # @rbs (Array[node] tops, Array[Machine::Pattern] patterns) { (Integer, Integer, Array[Integer], Word) -> void } -> void
+      def walk: (Array[node] tops, Array[Machine::Pattern] patterns) { (Integer, Integer, Array[Integer], Word) -> void } -> void
+
+      # Work back from each error to the last shifts that can reach it.
+      # Each edge restricts which lookaheads can follow the path.
+      # @rbs (parents parents, Array[witness] results, Array[Machine::Pattern] patterns) { (Integer, Integer, Array[Integer], Word) -> void } -> void
+      def propagate: (parents parents, Array[witness] results, Array[Machine::Pattern] patterns) { (Integer, Integer, Array[Integer], Word) -> void } -> void
+
+      # Probe one token and retain all others taking the same parser actions,
+      # including any nullable reductions within this frame.
+      # @rbs (Integer state, cursor initial) -> Hash[outcome, Integer]
+      def steps: (Integer state, cursor initial) -> Hash[outcome, Integer]
+
+      # Summarize the reduction-only parser on one original frame. An integer is a
+      # shift/error outcome; a cursor says how many more frames a reduction must pop.
+      # @rbs (Integer state, Integer token, cursor initial) -> outcome
+      def step: (Integer state, Integer token, cursor initial) -> outcome
+    end
+  end
+end
