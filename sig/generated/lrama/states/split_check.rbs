@@ -53,8 +53,6 @@ module Lrama
 
       @always: Array[Bitmap::bitmap?]
 
-      @stable: Hash[Integer, bool]
-
       @precedence_classes: Array[Integer]
 
       @precedence_class_count: Integer
@@ -82,10 +80,22 @@ module Lrama
       # @rbs (State state, Array[[State, Integer, Bitmap::bitmap]] remaining) -> bool
       def collect_remaining: (State state, Array[[ State, Integer, Bitmap::bitmap ]] remaining) -> bool
 
+      # Tokens on which two or more actions are possible.
+      # @rbs (Bitmap::bitmap seen, Array[State::Action::Reduce] reduces) -> Bitmap::bitmap
+      def conflicted_tokens: (Bitmap::bitmap seen, Array[State::Action::Reduce] reduces) -> Bitmap::bitmap
+
+      # @rbs (State state, Grammar::Rule rule) -> Bitmap::bitmap
+      def completed_kernels: (State state, Grammar::Rule rule) -> Bitmap::bitmap
+
+      # nil means the token always follows the nonterminal. Otherwise return
+      # the kernel items whose lookahead sets contribute the token.
+      # @rbs (State state, Integer nterm, Integer token) -> Bitmap::bitmap?
+      def goto_contributions: (State state, Integer nterm, Integer token) -> Bitmap::bitmap?
+
       # Definition 3.35 (Split-Stable Dominant Contribution), evaluated by InadequacyAnnotation.
       #
-      # @rbs (State state, Integer token, bool shift, Integer signature, Array[Bitmap::bitmap?] values) -> bool
-      def split_stable?: (State state, Integer token, bool shift, Integer signature, Array[Bitmap::bitmap?] values) -> bool
+      # @rbs (State state, Integer token, Integer signature, Array[Bitmap::bitmap?] values) -> bool
+      def split_stable?: (State state, Integer token, Integer signature, Array[Bitmap::bitmap?] values) -> bool
 
       # Terms which are in the lookahead set of the kernel item whatever the context is.
       #
@@ -97,6 +107,9 @@ module Lrama
       #
       # @rbs (Integer node) -> Bitmap::bitmap
       def always_follow: (Integer node) -> Bitmap::bitmap
+
+      # @rbs (State pred, Array[State::Item] kernels, Bitmap::bitmap contributions, Integer token) -> Bitmap::bitmap?
+      def predecessor_contributions: (State pred, Array[State::Item] kernels, Bitmap::bitmap contributions, Integer token) -> Bitmap::bitmap?
 
       # Follows the annotation of the token through predecessors like
       # Definition 3.32 (annotate_predecessor), and checks that the action
