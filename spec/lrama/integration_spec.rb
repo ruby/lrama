@@ -657,7 +657,9 @@ RSpec.describe "integration" do
     it "returns 101 for '(1+)'" do
       # (1+) #=> 101
       # '100' is complemented
-      test_parser("error_recovery", "(1+)", "=> 101", lrama_command_args: %W[-e])
+      expected = "=> 101 (normal shift: 1, recovery shift: 1, " \
+                 "normal shift after recovery: 1)"
+      test_parser("error_recovery", "(1+)", expected, lrama_command_args: %W[-e])
     end
   end
 
@@ -717,7 +719,9 @@ RSpec.describe "integration" do
     end
 
     it "recovers from errors" do
-      test_parser("error_recovery", "(1+)", "=> 101", lrama_command_args: args + %w[-e])
+      expected = "=> 101 (normal shift: 1, recovery shift: 1, " \
+                 "normal shift after recovery: 1)"
+      test_parser("error_recovery", "(1+)", expected, lrama_command_args: args + %w[-e])
     end
   end
 
