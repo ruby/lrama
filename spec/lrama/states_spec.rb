@@ -30,6 +30,47 @@ RSpec.describe Lrama::States do
       expect(right.reduces.first.look_ahead.map(&:name)).to eq(["'y'"])
     end
 
+    it 'shares a closure transition only when no kernel item shifts the same symbol' do
+      source = <<~GRAMMAR
+        %token A B C X Y Z
+        %%
+        start: A opt | A Y X | B opt | C opt;
+        opt: X | Y | Z;
+      GRAMMAR
+      pipeline = Lrama::Pipeline.new
+      states = pipeline.compute_states(pipeline.build_grammar(source, "shared.y"))
+      destinations = states.states.first.term_transitions.map do |transition|
+        transition.to_state.term_transitions.map(&:to_state)
+      end
+
+      # X and Z are shared immediately. Y has an extra kernel item after A.
+      expect(destinations.map { |row| row.map(&:id) }).to eq([
+        [5, 6, 7],
+        [5, 9, 7],
+        [5, 9, 7],
+      ])
+      after_a, after_b = destinations
+      expect(after_a[1].kernels.map(&:rule_id)).to eq([2, 6])
+      expect(after_b[1].kernels.map(&:rule_id)).to eq([6])
+    end
+
+    it 'keeps reductions separate when different closures shift the same token' do
+      source = <<~GRAMMAR
+        %%
+        start: 'a' left 'x' | 'a' right 'y' | 'b' right 'y';
+        left: 'c';
+        right: 'c';
+      GRAMMAR
+      pipeline = Lrama::Pipeline.new
+      states = pipeline.compute_states(pipeline.build_grammar(source, "closures.y"))
+      after_ac, after_bc = states.states.first.term_transitions.map do |transition|
+        transition.to_state.term_transitions.first.to_state
+      end
+
+      expect(after_ac.reduces.map { |r| r.rule.lhs.name }).to eq(%w[left right])
+      expect(after_bc.reduces.map { |r| r.rule.lhs.name }).to eq(%w[right])
+    end
+
     it 'keeps equal rules and separate grammar instances distinct' do
       items = 2.times.map do
         grammar = Lrama::Parser.new("%%\nstart: 'a' | 'a';\n", "duplicate.y").parse

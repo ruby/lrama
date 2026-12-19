@@ -37,7 +37,6 @@ module Lrama
     #   @follow_sets: Hash[State::Action::Goto, Bitmap::bitmap]
     #   @la: Hash[state_id, Hash[rule_id, Bitmap::bitmap]]
     #   @bitmap_to_terms_cache: Hash[Bitmap::bitmap, Array[Grammar::Symbol]]
-    #   @initial_items: Hash[Grammar::Rule, State::Item]
     #   @initial_items_by_id: Array[State::Item]
     #   @nterm_closure_bits: Array[Bitmap::bitmap]
     #   @look_ahead_relation_states: Array[State]?
@@ -428,163 +427,150 @@ module Lrama
     # @rbs () -> void
     def compute_lr0_states
       @nterm_transitions = nil
-      @initial_items = {} #: Hash[Grammar::Rule, State::Item]
-      @initial_items.compare_by_identity
       @initial_items_by_id = []
       uid = 0
       @grammar.rules.each do |rule|
-        item = State::Item.chain(rule, uid)
+        @initial_items_by_id[rule.id] = State::Item.chain(rule, uid)
         uid += rule.rhs.size + 1
-        @initial_items[rule] = item
-        @initial_items_by_id[rule.id] = item
       end
       # Kernels are identified by an integer which encodes the sequence of item numbers.
       radix = uid + 1
       closure_bits = nterm_closure_bits
-      shared_closures = {} #: Hash[Bitmap::bitmap, State::SharedClosure?]
+      shared_closures = { 0 => nil } #: Hash[Bitmap::bitmap, State::SharedClosure?]
       states_created = {} #: Hash[Integer, State]
-      tracing = @tracer.trace_states?
+      tracer = @tracer if @tracer.trace_states?
       empty = State::EMPTY
 
       initial_item = @initial_items_by_id[@grammar.rules.first.id]
-      state = State.new(0, symbols.first, [initial_item])
-      states_created[initial_item.uid + 1] = state
-      @states << state
-      @tracer.trace_state_list_append(@states.count, state) if tracing
+      states_created[initial_item.uid + 1] = append_lr0_state(symbols.first, [initial_item], tracer)
 
+      closure_slots = [] #: Array[Array[State::Item]?]
+      slots = {} #: Hash[Integer, Array[State::Item]]
       index = 0
       while (state = @states[index])
         index += 1
-        @tracer.trace_state(state) if tracing
+        tracer&.trace_state(state)
 
         # Group kernel items by the symbol after the dot.
         bits = 0
         kernel0 = 0
-        completed = nil
-        k_syms = nil
-        k_items = nil
+        reduces = nil
+        slots.clear
         state.kernels.each do |item|
           kernel0 |= 1 << item.rule_id if item.position == 0
           n = item.next_num
           if n < 0
-            (completed ||= []) << item
+            (reduces ||= []) << State::Action::Reduce.new(item)
             next
           end
           bits |= closure_bits[n] || 0
-          if k_syms.nil?
-            k_syms = [n]
-            k_items = [[item.new_by_next_position]]
-          elsif (i = k_syms.index(n))
-            k_items[i] << item.new_by_next_position
-          else
-            k_syms << n
-            k_items << [item.new_by_next_position]
-          end
+          (slots[n] ||= []) << item.new_by_next_position
         end
+
+        if slots.empty?
+          state.setup_core(nil, empty, empty, empty, reduces.freeze)
+          tracer&.trace_closure(state)
+          next
+        end
+        k_syms = slots.keys.sort!
+        k_items = slots.values_at(*k_syms)
+
+        # Exclude items already in the kernel from the closure.
         bits &= ~kernel0 if kernel0 != 0
-        if k_syms.nil?
-          k_syms = k_items = empty
-        elsif k_syms.size > 1
-          # Bison visits transitions in symbol number order.
-          order = k_syms.each_index.sort_by { |i| k_syms[i] }
-          k_syms = order.map { |i| k_syms[i] }
-          k_items = order.map { |i| k_items[i] }
-        end
-
-        # closure: union of the precomputed closures of the nterms after the dot,
-        # minus kernel items at position 0. Bit order == rule id order.
-        sc = shared_closures.fetch(bits) { shared_closures[bits] = bits == 0 ? nil : build_shared_closure(bits, radix) }
-        if tracing
+        sc = shared_closures.fetch(bits) { shared_closures[bits] = build_shared_closure(bits, radix, closure_slots) }
+        if tracer
           state.setup_core(sc, empty, empty, empty, empty)
-          @tracer.trace_closure(state)
+          tracer.trace_closure(state)
         end
 
-        if sc
-          unresolved = sc.unresolved
-          c_index = sc.index
-          c_dests = sc.dests
-        else
-          unresolved = empty
+        k_dests = resolve_lr0_transitions(sc, k_syms, k_items, radix) do |key, items|
+          states_created[key] ||= append_lr0_state(items[0].previous_sym, items, tracer)
         end
-
-        k_dests = k_syms.empty? ? empty : Array.new(k_syms.size)
-        still_unresolved = nil
-        i = 0
-        u = 0
-        k_size = k_syms.size
-        u_size = unresolved.size
-        while i < k_size || u < u_size
-          if i >= k_size || (u < u_size && unresolved[u] < k_syms[i])
-            # A transition only by closure items. All states of the closure share the destination.
-            ci = c_index[unresolved[u]]
-            u += 1
-            to_items = sc.to_items[ci]
-            key = sc.keys[ci]
-            unless (dest = states_created[key])
-              dest = State.new(@states.count, to_items[0].previous_sym, to_items)
-              states_created[key] = dest
-              @states << dest
-              @tracer.trace_state_list_append(@states.count, dest) if tracing
-            end
-            c_dests[ci] = dest
-          else
-            n = k_syms[i]
-            to_items = k_items[i]
-            if u < u_size && unresolved[u] == n
-              (still_unresolved ||= []) << n
-              u += 1
-            end
-            # Kernel items come first, then closure items in rule id order.
-            to_items.concat(sc.to_items[ci]) if sc && (ci = c_index[n])
-            if to_items.size == 1
-              key = to_items[0].uid + 1
-            else
-              key = 0
-              to_items.each { |item| key = key * radix + item.uid + 1 }
-            end
-            unless (dest = states_created[key])
-              dest = State.new(@states.count, to_items[0].previous_sym, to_items)
-              states_created[key] = dest
-              @states << dest
-              @tracer.trace_state_list_append(@states.count, dest) if tracing
-            end
-            k_dests[i] = dest
-            i += 1
-          end
-        end
-        sc.unresolved = still_unresolved || empty if u_size > 0
 
         # Each reduction carries state-specific lookaheads.
-        if sc && !sc.empty_items.empty?
-          completed = completed ? completed.concat(sc.empty_items) : sc.empty_items
+        if sc
+          sc.empty_items.each { |item| (reduces ||= []) << State::Action::Reduce.new(item) }
         end
-        reduces = completed ? completed.map { |item| State::Action::Reduce.new(item) }.freeze : empty
-        state.setup_core(sc, k_syms, k_items, k_dests, reduces)
+        state.setup_core(sc, k_syms, k_items, k_dests, (reduces || empty).freeze)
       end
     end
 
-    # @rbs (Bitmap::bitmap bits, Integer radix) -> State::SharedClosure
-    def build_shared_closure(bits, radix)
+    # @rbs (Grammar::Symbol symbol, Array[State::Item] items, Tracer? tracer) -> State
+    def append_lr0_state(symbol, items, tracer)
+      state = State.new(@states.size, symbol, items)
+      @states << state
+      tracer&.trace_state_list_append(@states.size, state)
+      state
+    end
+
+    # Merge the two sorted symbol lists so states are numbered in Bison order.
+    # @rbs (State::SharedClosure? sc, Array[Integer] k_syms, Array[Array[State::Item]] k_items, Integer radix) { (Integer, Array[State::Item]) -> State } -> Array[State]
+    def resolve_lr0_transitions(sc, k_syms, k_items, radix)
+      unresolved = sc ? sc.unresolved : State::EMPTY
+      k_dests = Array.new(k_syms.size)
+      still_unresolved = nil
+      i = 0
+      u = 0
+      k_size = k_syms.size
+      u_size = unresolved.size
+      while i < k_size || u < u_size
+        sym = k_syms[i]
+        pending = unresolved[u]
+        if pending && (!sym || pending < sym)
+          ci = sc.index[pending]
+          sc.dests[ci] = yield sc.keys[ci], sc.to_items[ci]
+          u += 1
+          next
+        end
+
+        # A mixed transition cannot supply the shared destination.
+        if pending == sym
+          (still_unresolved ||= []) << sym
+          u += 1
+        end
+        items = k_items[i]
+        items.concat(sc.to_items[ci]) if sc && (ci = sc.index[sym])
+        k_dests[i] = yield kernel_key(items, radix), items
+        i += 1
+      end
+      sc.unresolved = still_unresolved || State::EMPTY unless unresolved.empty?
+      k_dests
+    end
+
+    # @rbs (Array[State::Item] items, Integer radix) -> Integer
+    def kernel_key(items, radix)
+      return items[0].uid + 1 if items.size == 1
+
+      key = 0
+      items.each { |item| key = key * radix + item.uid + 1 }
+      key
+    end
+
+    # @rbs (Bitmap::bitmap bits, Integer radix, Array[Array[State::Item]?] slots) -> State::SharedClosure
+    def build_shared_closure(bits, radix, slots)
       items = [] #: Array[State::Item]
       empty_items = [] #: Array[State::Item]
-      slots = {} #: Hash[Integer, Array[State::Item]]
+      syms = [] #: Array[Integer]
       initial_items = @initial_items_by_id
-      str = bits.to_s(2)
-      len = str.length
-      i = len
-      while (i = str.rindex("1", i - 1))
-        item = initial_items[len - 1 - i]
+      # Scan from the lowest bit so each index is a rule id.
+      str = bits.to_s(2).reverse!
+      i = -1
+      while (i = str.index("1", i + 1))
+        item = initial_items[i]
         items << item
         n = item.next_num
         if n < 0
           empty_items << item
         else
-          (slots[n] ||= []) << item.new_by_next_position
+          unless slots[n]
+            slots[n] = []
+            syms << n
+          end
+          slots[n] << item.new_by_next_position
         end
-        break if i == 0
       end
 
-      syms = slots.keys.sort!
+      syms.sort!
       term_count = terms.size
       to_items = [] #: Array[Array[State::Item]]
       keys = [] #: Array[Integer]
@@ -592,10 +578,9 @@ module Lrama
       syms.each do |n|
         terms_in_syms += 1 if n < term_count
         list = slots[n]
+        slots[n] = nil # Reuse the slot for the next closure.
         to_items << list
-        key = 0
-        list.each { |item| key = key * radix + item.uid + 1 }
-        keys << key
+        keys << kernel_key(list, radix)
       end
       State::SharedClosure.new(items.freeze, empty_items.freeze, syms.freeze, to_items, keys, terms_in_syms)
     end
