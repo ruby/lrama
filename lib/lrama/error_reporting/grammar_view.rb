@@ -113,6 +113,12 @@ module Lrama
         (@by_symbol[number] || []).map(&:id)
       end
 
+      # @rbs (Array[Integer]? states, Integer number) -> Array[Integer]
+      def follow_symbol(states, number)
+        return symbol_states(number) unless states
+        states.map { |id| @states.fetch(id).transitions_by_symbol_number[number]&.to_state&.id }.compact.uniq
+      end
+
       # @rbs (String? lhs, Array[String] parts) -> Array[Integer]
       def filter(lhs, parts)
         raise Error, "item filter requires a dot (.)" unless parts.include?(".")

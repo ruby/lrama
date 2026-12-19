@@ -47,6 +47,9 @@ module Lrama
       # @rbs (Integer number) -> Array[Integer]
       def symbol_states: (Integer number) -> Array[Integer]
 
+      # @rbs (Array[Integer]? states, Integer number) -> Array[Integer]
+      def follow_symbol: (Array[Integer]? states, Integer number) -> Array[Integer]
+
       # @rbs (String? lhs, Array[String] parts) -> Array[Integer]
       def filter: (String? lhs, Array[String] parts) -> Array[Integer]
 
