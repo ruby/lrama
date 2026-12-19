@@ -16,6 +16,9 @@ module Lrama
         def initialize: (Syntax::Spec spec, Machine machine, GrammarView view, bool locations, String path) -> void
 
         # @rbs () -> bool
+        def shifted_state_only?: () -> bool
+
+        # @rbs () -> bool
         def needs_values?: () -> bool
 
         # @rbs () -> bool

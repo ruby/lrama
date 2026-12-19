@@ -8,6 +8,7 @@ module Lrama
     # The graph reads the stack top first. Guards inspect a state without popping it.
     class Automaton
       # @rbs!
+      #   type writes = Hash[Integer, Integer]
       #   type op = [:accept] | [:consume, Integer?, Integer] | [:guard | :save, Integer, Integer]
       #           | [:split, Array[Integer]] | [:dispatch, Hash[Integer, Array[Integer]]]
 
@@ -71,11 +72,11 @@ module Lrama
       end
 
       # Each yielded edge carries the register writes made on its epsilon path.
-      # @rbs (Array[Integer] threads, Integer state) { (Integer?, Integer, Array[Integer]) -> void } -> void
+      # @rbs (Array[Integer] threads, Integer state) { (Integer?, Integer, writes) -> void } -> void
       def step(threads, state)
         seen = {} #: Hash[Integer, bool]
-        work = [] #: Array[[Integer, Integer, Array[Integer]]]
-        threads.each_with_index { |pc, i| work << [pc, i, []] }
+        work = [] #: Array[[Integer, Integer, writes]]
+        threads.each_with_index { |pc, i| work << [pc, i, {}] }
         work.reverse!
         while (item = work.pop)
           pc, source, tags = item
@@ -88,7 +89,7 @@ module Lrama
             yield(target, source, tags) if state != 0 && (!arg || arg[state] == 1)
           when :guard then work << [target, source, tags] if arg[state] == 1
           when :split then arg.reverse_each { |child| work << [child, source, tags] }
-          when :save then work << [target, source, tags + [arg]]
+          when :save then work << [target, source, tags.merge(arg => (arg.even? ? -2 : -1))]
           when :dispatch
             children = arg[state]
             children.reverse_each { |child| work << [child, source, tags] } if children
@@ -125,6 +126,45 @@ module Lrama
             return classes.fetch(entry)
           end
           classes = groups
+        end
+      end
+
+      # States that satisfy the same guards have identical transitions.
+      # @rbs (Integer count) -> Array[Array[Integer]]
+      def alphabet(count)
+        predicates = { 1 => true }
+        @ops.each do |instruction|
+          op, arg, _ = instruction #: Array[untyped]
+          case op
+          when :guard, :consume then predicates[arg] = true if arg
+          when :dispatch
+            arg.group_by { |_, children| children }.each_value do |pairs|
+              predicates[bitmap(pairs.map(&:first))] = true
+            end
+          end
+        end
+        classes = [(1 << count) - 1]
+        predicates.each_key do |mask|
+          classes = classes.flat_map { |bits| [bits & mask, bits & ~mask] }.reject(&:zero?)
+        end
+        classes.map { |bits| Bitmap.to_array(bits) }
+      end
+
+      # Compare reduction targets by the guards they satisfy. Many targets
+      # differ only in LR state numbers that this particular expression ignores.
+      # @rbs (Integer entry, Array[Array[Integer]] stacks) -> Array[bool]
+      def exact_matches(entry, stacks)
+        classes = Array.new(@view.state_count, 0)
+        groups = alphabet(@view.state_count)
+        groups.each_with_index do |members, group|
+          members.each { |state| classes[state] = group }
+        end
+        bits = groups.size.bit_length
+        matches = {} #: Hash[Integer, bool]
+        stacks.map do |stack|
+          key = 1
+          stack.each { |state| key = (key << bits) | classes.fetch(state) }
+          matches.fetch(key) { matches[key] = exact?(entry, stack) }
         end
       end
 

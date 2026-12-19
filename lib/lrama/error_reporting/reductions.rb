@@ -10,7 +10,7 @@ module Lrama
         inner = Automaton.new(view, graph.warnings)
         entry = inner.compile(expr, 0, true)
         @redgraph = view.redgraph
-        @targets = @redgraph.targets.map { |frames| inner.exact?(entry, frames) }
+        @targets = inner.exact_matches(entry, @redgraph.targets)
         @live = @redgraph.viable(@targets)
         @pending, @pops, @queue = {}, {}, []
       end
@@ -21,9 +21,8 @@ module Lrama
         @queue.each do |lhs, domain, branches|
           @redgraph.nodes.fetch(lhs).each do |state, cell|
             children = [] #: Array[Integer]
-            if cell.targets.any? { |target, mask| @targets[target] && (domain & mask) != 0 }
-              children << @tail
-            end
+            accepts = cell.targets.any? { |target, mask| @targets[target] && (domain & mask) != 0 }
+            children << @tail if accepts
             cell.reductions.each do |count, sym, allowed|
               mask = domain & allowed & @live[sym]
               next if mask.zero?

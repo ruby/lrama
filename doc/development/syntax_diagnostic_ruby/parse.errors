@@ -1,0 +1,21 @@
+rule ruby_syntax = parse error
+| / k_class: keyword_class . @ '<'
+    { yyerror1(yypcontext_location(yyctx), "expected a class name before '<'"); }
+| / k_def: keyword_def . @ tINTEGER
+    { yyerror1(yypcontext_location(yyctx), "expected a method name after 'def'"); }
+| / stmt: keyword_alias . fitem _* @ tINTEGER
+    { yyerror1(yypcontext_location(yyctx), "expected a method name or global variable after 'alias'"); }
+| / stmt: keyword_undef . undef_list @ tINTEGER
+    { yyerror1(yypcontext_location(yyctx), "expected a method name after 'undef'"); }
+| tCOLON2 @ tINTEGER
+    { yyerror1(yypcontext_location(yyctx), "expected a name after '::'"); }
+| tANDDOT @ tINTEGER
+    { yyerror1(yypcontext_location(yyctx), "expected a method name or '(' after '&.'"); }
+| / assoc: arg_value tASSOC . arg_value @ '}'
+    { yyerror1(yypcontext_location(yyctx), "expected a hash value after '=>'"); }
+| / k_for: keyword_for . allow_exits @ keyword_in
+    { yyerror1(yypcontext_location(yyctx), "expected a loop variable before 'in'"); }
+| / k_when: keyword_when . @ keyword_then
+    { yyerror1(yypcontext_location(yyctx), "expected a condition after 'when'"); }
+| / k_if: keyword_if . @ keyword_then
+    { yyerror1(yypcontext_location(yyctx), "expected a condition after 'if'"); }
