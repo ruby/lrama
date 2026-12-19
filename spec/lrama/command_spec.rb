@@ -107,6 +107,17 @@ RSpec.describe Lrama::Command do
       expect(err).to eq("warning: unused %define variable 'lr.typo'\n")
     end
 
+    it "accepts custom syntax error reporting" do
+      command = described_class.new(o_option + ["-Dparse.error=custom", fixture_path("command/basic.y")])
+      expect { command.run }.not_to output.to_stderr_from_any_process
+    end
+
+    it "warns once about an unknown parse.error value unless warnings are disabled" do
+      args = o_option + ["-Dparse.error=unknown", fixture_path("command/basic.y")]
+      expect { described_class.new(args.dup).run }.to output("warning: unsupported value for %define parse.error: unknown\n").to_stderr_from_any_process
+      expect { described_class.new(["-Wnone", *args]).run }.not_to output.to_stderr_from_any_process
+    end
+
     it "writes the requested graph snapshot before checking expected conflicts" do
       path = File.join(Dir.tmpdir, "grammar.graph.json")
       allow(STDIN).to receive(:read).and_return("%expect 1\n%%\nstart: %empty;\n")

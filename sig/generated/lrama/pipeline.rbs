@@ -5,6 +5,9 @@ module Lrama
   class Pipeline
     STDLIB_FILE_PATH: String
 
+    # @rbs (IO input) -> String
+    def self.read_input: (IO input) -> String
+
     # @rbs (?debug: bool, ?locations: bool, ?define: Hash[String, String?], ?tracer: Tracer) -> void
     def initialize: (?debug: bool, ?locations: bool, ?define: Hash[String, String?], ?tracer: Tracer) -> void
 

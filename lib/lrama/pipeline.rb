@@ -6,6 +6,13 @@ module Lrama
   class Pipeline
     STDLIB_FILE_PATH = File.expand_path("grammar/stdlib.y", File.dirname(__FILE__)) #: String
 
+    # @rbs (IO input) -> String
+    def self.read_input(input)
+      text = input.binmode.read
+      text.force_encoding(Encoding::UTF_8) if text.encoding == Encoding::BINARY
+      text.valid_encoding? ? text : text.b
+    end
+
     # @rbs (?debug: bool, ?locations: bool, ?define: Hash[String, String?], ?tracer: Tracer) -> void
     def initialize(debug: false, locations: false, define: {}, tracer: Tracer.new(STDERR))
       @debug = debug

@@ -1,0 +1,22 @@
+# Generated from lib/lrama/error_reporting/syntax/clause.rb with RBS::Inline
+
+module Lrama
+  module ErrorReporting
+    module Syntax
+      class Clause < Struct[Array[Pattern] | String | bool | Integer]
+        attr_accessor patterns(): Array[Pattern]
+
+        attr_accessor action(): String
+
+        attr_accessor partial(): bool
+
+        attr_accessor line(): Integer
+
+        attr_accessor action_line(): Integer
+
+        def self.new: (?Array[Pattern] patterns, ?String action, ?bool partial, ?Integer line, ?Integer action_line) -> instance
+                    | (?patterns: Array[Pattern], ?action: String, ?partial: bool, ?line: Integer, ?action_line: Integer) -> instance
+      end
+    end
+  end
+end

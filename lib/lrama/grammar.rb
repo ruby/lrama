@@ -392,6 +392,16 @@ module Lrama
       end
     end
 
+    # @rbs () -> bool
+    def parse_error_custom?
+      @define['parse.error'] == 'custom'
+    end
+
+    # @rbs () -> bool
+    def snapshot_aliases?
+      define_boolean?('parse.error.snapshot-aliases')
+    end
+
     private
 
     # @rbs (String name) -> bool

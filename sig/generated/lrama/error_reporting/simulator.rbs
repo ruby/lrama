@@ -1,0 +1,17 @@
+# Generated from lib/lrama/error_reporting/simulator.rb with RBS::Inline
+
+module Lrama
+  module ErrorReporting
+    class Simulator
+      EMPTY: ::Integer
+
+      attr_reader parser: Interpreter::Machine
+
+      # @rbs (Context context, Grammar grammar) -> void
+      def initialize: (Context context, Grammar grammar) -> void
+
+      # @rbs (Array[Integer] tokens) -> Result
+      def parse: (Array[Integer] tokens) -> Result
+    end
+  end
+end

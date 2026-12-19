@@ -1,0 +1,24 @@
+# Generated from lib/lrama/error_reporting/coverage.rb with RBS::Inline
+
+module Lrama
+  module ErrorReporting
+    # A bit for a stack-top state means the pattern accepts whatever is below it.
+    class Coverage
+      # @rbs (GrammarView view) -> void
+      def initialize: (GrammarView view) -> void
+
+      # @rbs (Syntax::Spec spec, Machine machine, String path) -> void
+      def warn_uncovered: (Syntax::Spec spec, Machine machine, String path) -> void
+
+      private
+
+      # @rbs (Dfa dfa) -> Integer
+      def covered_tops: (Dfa dfa) -> Integer
+
+      # Consuming a noninitial frame is safe only if every possible frame
+      # below it immediately accepts. Deeper matches remain unproven.
+      # @rbs (Dfa dfa, Integer edge) -> Integer
+      def accepting_mask: (Dfa dfa, Integer edge) -> Integer
+    end
+  end
+end
