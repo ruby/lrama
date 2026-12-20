@@ -1,19 +1,72 @@
 # frozen_string_literal: true
 
-require "forwardable"
 require_relative "tracer/duration"
 
 module Lrama
   class Output
-    extend Forwardable
     include Tracer::Duration
 
     attr_reader :grammar_file_path, :quoted_grammar_file_path, :context, :grammar, :error_recovery, :include_header
 
-    def_delegators "@context", :yyfinal, :yylast, :yyntokens, :yynnts, :yynrules, :yynstates,
-                               :yymaxutok, :yypact_ninf, :yytable_ninf
+    # The following methods are delegated to the context.
 
-    def_delegators "@grammar", :eof_symbol, :error_symbol, :undef_symbol, :accept_symbol, :api_token_raw?
+    def yyfinal
+      @context.yyfinal
+    end
+
+    def yylast
+      @context.yylast
+    end
+
+    def yyntokens
+      @context.yyntokens
+    end
+
+    def yynnts
+      @context.yynnts
+    end
+
+    def yynrules
+      @context.yynrules
+    end
+
+    def yynstates
+      @context.yynstates
+    end
+
+    def yymaxutok
+      @context.yymaxutok
+    end
+
+    def yypact_ninf
+      @context.yypact_ninf
+    end
+
+    def yytable_ninf
+      @context.yytable_ninf
+    end
+
+    # The following methods are delegated to the grammar.
+
+    def eof_symbol
+      @grammar.eof_symbol
+    end
+
+    def error_symbol
+      @grammar.error_symbol
+    end
+
+    def undef_symbol
+      @grammar.undef_symbol
+    end
+
+    def accept_symbol
+      @grammar.accept_symbol
+    end
+
+    def api_token_raw?
+      @grammar.api_token_raw?
+    end
 
     def initialize(
       out:, output_file_path:, template_name:, grammar_file_path:,

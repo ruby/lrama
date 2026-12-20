@@ -3,16 +3,17 @@
 module Lrama
   class Grammar
     class Code
-      # delegated
+      # @rbs () -> String
       def s_value: () -> String
 
+      # @rbs () -> Integer
       def line: () -> Integer
 
+      # @rbs () -> Integer
       def column: () -> Integer
 
+      # @rbs () -> Array[Lrama::Grammar::Reference]
       def references: () -> Array[Lrama::Grammar::Reference]
-
-      extend Forwardable
 
       attr_reader type: ::Symbol
 

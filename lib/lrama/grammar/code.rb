@@ -1,7 +1,6 @@
 # rbs_inline: enabled
 # frozen_string_literal: true
 
-require "forwardable"
 require_relative "code/destructor_code"
 require_relative "code/initial_action_code"
 require_relative "code/no_reference_code"
@@ -11,17 +10,27 @@ require_relative "code/rule_action"
 module Lrama
   class Grammar
     class Code
-      # @rbs!
-      #
-      #  # delegated
-      #  def s_value: -> String
-      #  def line: -> Integer
-      #  def column: -> Integer
-      #  def references: -> Array[Lrama::Grammar::Reference]
+      # The following methods are delegated to the token.
 
-      extend Forwardable
+      # @rbs () -> String
+      def s_value
+        token_code.s_value
+      end
 
-      def_delegators "token_code", :s_value, :line, :column, :references
+      # @rbs () -> Integer
+      def line
+        token_code.line
+      end
+
+      # @rbs () -> Integer
+      def column
+        token_code.column
+      end
+
+      # @rbs () -> Array[Lrama::Grammar::Reference]
+      def references
+        token_code.references
+      end
 
       attr_reader :type #: ::Symbol
       attr_reader :token_code #: Lexer::Token::UserCode

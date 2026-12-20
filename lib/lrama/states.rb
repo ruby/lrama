@@ -1,7 +1,6 @@
 # rbs_inline: enabled
 # frozen_string_literal: true
 
-require "forwardable"
 require "set"
 require_relative "tracer/duration"
 require_relative "state/item"
@@ -22,8 +21,6 @@ module Lrama
     #   type state_id = Integer
     #   type rule_id = Integer
     #
-    #   include Grammar::_DelegatedMethods
-    #
     #   @grammar: Grammar
     #   @tracer: Tracer
     #   @states: Array[State]
@@ -41,12 +38,64 @@ module Lrama
     #   @nterm_closure_bits: Array[Bitmap::bitmap]
     #   @look_ahead_relation_states: Array[State]?
 
-    extend Forwardable
     include Lrama::Tracer::Duration
 
-    def_delegators "@grammar", :symbols, :terms, :nterms, :rules, :precedences,
-      :accept_symbol, :eof_symbol, :undef_symbol, :find_symbol_by_s_value!, :ielr_defined?,
-      :eliminate_unit_rules?
+    # The following methods are delegated to the grammar.
+
+    # @rbs () -> Array[Grammar::Symbol]
+    def symbols
+      @grammar.symbols
+    end
+
+    # @rbs () -> Array[Grammar::Symbol]
+    def terms
+      @grammar.terms
+    end
+
+    # @rbs () -> Array[Grammar::Symbol]
+    def nterms
+      @grammar.nterms
+    end
+
+    # @rbs () -> Array[Grammar::Rule]
+    def rules
+      @grammar.rules
+    end
+
+    # @rbs () -> Array[Grammar::Precedence]
+    def precedences
+      @grammar.precedences
+    end
+
+    # @rbs () -> Grammar::Symbol
+    def accept_symbol
+      @grammar.accept_symbol
+    end
+
+    # @rbs () -> Grammar::Symbol
+    def eof_symbol
+      @grammar.eof_symbol
+    end
+
+    # @rbs () -> Grammar::Symbol
+    def undef_symbol
+      @grammar.undef_symbol
+    end
+
+    # @rbs (::String s_value) -> Grammar::Symbol
+    def find_symbol_by_s_value!(s_value)
+      @grammar.find_symbol_by_s_value!(s_value)
+    end
+
+    # @rbs () -> bool
+    def ielr_defined?
+      @grammar.ielr_defined?
+    end
+
+    # @rbs () -> bool
+    def eliminate_unit_rules?
+      @grammar.eliminate_unit_rules?
+    end
 
     attr_reader :states #: Array[State]
 

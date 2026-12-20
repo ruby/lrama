@@ -1,7 +1,6 @@
 # rbs_inline: enabled
 # frozen_string_literal: true
 
-require "forwardable"
 require_relative "grammar/auxiliary"
 require_relative "grammar/binding"
 require_relative "grammar/code"
@@ -27,24 +26,6 @@ module Lrama
   # Grammar is the result of parsing an input grammar file
   class Grammar
     # @rbs!
-    #
-    #   interface _DelegatedMethods
-    #     def rules: () -> Array[Rule]
-    #     def accept_symbol: () -> Grammar::Symbol
-    #     def eof_symbol: () -> Grammar::Symbol
-    #     def undef_symbol: () -> Grammar::Symbol
-    #     def precedences: () -> Array[Precedence]
-    #
-    #     # delegate to @symbols_resolver
-    #     def symbols: () -> Array[Grammar::Symbol]
-    #     def terms: () -> Array[Grammar::Symbol]
-    #     def nterms: () -> Array[Grammar::Symbol]
-    #     def find_symbol_by_s_value!: (::String s_value) -> Grammar::Symbol
-    #     def ielr_defined?: () -> bool
-    #     def eliminate_unit_rules?: () -> bool
-    #   end
-    #
-    #   include Symbols::Resolver::_DelegatedMethods
     #
     #   @rule_counter: Counter
     #   @percent_codes: Array[PercentCode]
@@ -73,8 +54,6 @@ module Lrama
     #   @precedences: Array[Precedence]
     #   @start_nterm: Lrama::Lexer::Token::Base?
     #   @nodes: Array[Node::Base]
-
-    extend Forwardable
 
     attr_reader :percent_codes #: Array[PercentCode]
     attr_reader :eof_symbol #: Grammar::Symbol
@@ -108,10 +87,82 @@ module Lrama
     attr_accessor :nodes #: Array[Node::Base]
     attr_accessor :no_inline #: bool
 
-    def_delegators "@symbols_resolver", :symbols, :nterms, :terms, :add_nterm, :add_term, :find_term_by_s_value,
-                                        :find_symbol_by_number!, :find_symbol_by_id!,
-                                        :find_symbol_by_s_value!, :fill_symbol_number, :fill_nterm_type,
-                                        :fill_printer, :fill_destructor, :fill_error_token, :sort_by_number!
+    # The following methods are delegated to the symbols resolver.
+
+    # @rbs () -> Array[Grammar::Symbol]
+    def symbols
+      @symbols_resolver.symbols
+    end
+
+    # @rbs () -> Array[Grammar::Symbol]
+    def nterms
+      @symbols_resolver.nterms
+    end
+
+    # @rbs () -> Array[Grammar::Symbol]
+    def terms
+      @symbols_resolver.terms
+    end
+
+    # @rbs (id: Grammar::Symbol::Id, ?alias_name: String?, ?tag: Lexer::Token::Tag?, ?location: Lexer::Location?) -> Grammar::Symbol
+    def add_nterm(id:, alias_name: nil, tag: nil, location: nil)
+      @symbols_resolver.add_nterm(id: id, alias_name: alias_name, tag: tag, location: location)
+    end
+
+    # @rbs (id: Grammar::Symbol::Id, ?alias_name: String?, ?tag: Lexer::Token::Tag?, ?token_id: Integer?, ?replace: bool, ?location: Lexer::Location?) -> Grammar::Symbol
+    def add_term(id:, alias_name: nil, tag: nil, token_id: nil, replace: false, location: nil)
+      @symbols_resolver.add_term(id: id, alias_name: alias_name, tag: tag, token_id: token_id, replace: replace, location: location)
+    end
+
+    # @rbs (::String s_value) -> Grammar::Symbol?
+    def find_term_by_s_value(s_value)
+      @symbols_resolver.find_term_by_s_value(s_value)
+    end
+
+    # @rbs (Integer number) -> Grammar::Symbol
+    def find_symbol_by_number!(number)
+      @symbols_resolver.find_symbol_by_number!(number)
+    end
+
+    # @rbs (Grammar::Symbol::Id id, ?location: Lexer::Location?) -> Grammar::Symbol
+    def find_symbol_by_id!(id, location: nil)
+      @symbols_resolver.find_symbol_by_id!(id, location: location)
+    end
+
+    # @rbs (::String s_value) -> Grammar::Symbol
+    def find_symbol_by_s_value!(s_value)
+      @symbols_resolver.find_symbol_by_s_value!(s_value)
+    end
+
+    # @rbs (?api_token_raw: bool) -> void
+    def fill_symbol_number(api_token_raw: false)
+      @symbols_resolver.fill_symbol_number(api_token_raw: api_token_raw)
+    end
+
+    # @rbs (Array[Grammar::Type] types) -> void
+    def fill_nterm_type(types)
+      @symbols_resolver.fill_nterm_type(types)
+    end
+
+    # @rbs (Array[Grammar::Printer] printers) -> void
+    def fill_printer(printers)
+      @symbols_resolver.fill_printer(printers)
+    end
+
+    # @rbs (Array[Destructor] destructors) -> (Array[Grammar::Symbol] | bot)
+    def fill_destructor(destructors)
+      @symbols_resolver.fill_destructor(destructors)
+    end
+
+    # @rbs (Array[Grammar::ErrorToken] error_tokens) -> void
+    def fill_error_token(error_tokens)
+      @symbols_resolver.fill_error_token(error_tokens)
+    end
+
+    # @rbs () -> Array[Grammar::Symbol]
+    def sort_by_number!
+      @symbols_resolver.sort_by_number!
+    end
 
     # @rbs (Counter rule_counter, bool locations, Hash[String, String?] define) -> void
     def initialize(rule_counter, midrule_action_counter, locations, define = {})

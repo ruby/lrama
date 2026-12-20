@@ -4,38 +4,6 @@ module Lrama
   class Grammar
     class Symbols
       class Resolver
-        interface _DelegatedMethods
-          def symbols: () -> Array[Grammar::Symbol]
-
-          def nterms: () -> Array[Grammar::Symbol]
-
-          def terms: () -> Array[Grammar::Symbol]
-
-          def add_nterm: (id: Grammar::Symbol::Id, ?alias_name: String?, ?tag: Lexer::Token::Tag?, ?location: Lexer::Location?) -> Grammar::Symbol
-
-          def add_term: (id: Grammar::Symbol::Id, ?alias_name: String?, ?tag: Lexer::Token::Tag?, ?token_id: Integer?, ?replace: bool, ?location: Lexer::Location?) -> Grammar::Symbol
-
-          def find_symbol_by_number!: (Integer number) -> Grammar::Symbol
-
-          def find_symbol_by_id!: (Grammar::Symbol::Id id, ?location: Lexer::Location?) -> Grammar::Symbol
-
-          def find_term_by_s_value: (::String s_value) -> Grammar::Symbol?
-
-          def find_symbol_by_s_value!: (::String s_value) -> Grammar::Symbol
-
-          def fill_nterm_type: (Array[Grammar::Type] types) -> void
-
-          def fill_symbol_number: (?api_token_raw: bool) -> void
-
-          def fill_printer: (Array[Grammar::Printer] printers) -> void
-
-          def fill_destructor: (Array[Destructor] destructors) -> (Destructor | bot)
-
-          def fill_error_token: (Array[Grammar::ErrorToken] error_tokens) -> void
-
-          def sort_by_number!: () -> Array[Grammar::Symbol]
-        end
-
         @symbols: Array[Grammar::Symbol]?
 
         @number: Integer
