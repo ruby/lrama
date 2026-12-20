@@ -10,8 +10,6 @@ module Lrama
 
     type rule_id = Integer
 
-    include Grammar::_DelegatedMethods
-
     @grammar: Grammar
 
     @tracer: Tracer
@@ -44,9 +42,40 @@ module Lrama
 
     @look_ahead_relation_states: Array[State]?
 
-    extend Forwardable
-
     include Lrama::Tracer::Duration
+
+    # @rbs () -> Array[Grammar::Symbol]
+    def symbols: () -> Array[Grammar::Symbol]
+
+    # @rbs () -> Array[Grammar::Symbol]
+    def terms: () -> Array[Grammar::Symbol]
+
+    # @rbs () -> Array[Grammar::Symbol]
+    def nterms: () -> Array[Grammar::Symbol]
+
+    # @rbs () -> Array[Grammar::Rule]
+    def rules: () -> Array[Grammar::Rule]
+
+    # @rbs () -> Array[Grammar::Precedence]
+    def precedences: () -> Array[Grammar::Precedence]
+
+    # @rbs () -> Grammar::Symbol
+    def accept_symbol: () -> Grammar::Symbol
+
+    # @rbs () -> Grammar::Symbol
+    def eof_symbol: () -> Grammar::Symbol
+
+    # @rbs () -> Grammar::Symbol
+    def undef_symbol: () -> Grammar::Symbol
+
+    # @rbs (::String s_value) -> Grammar::Symbol
+    def find_symbol_by_s_value!: (::String s_value) -> Grammar::Symbol
+
+    # @rbs () -> bool
+    def ielr_defined?: () -> bool
+
+    # @rbs () -> bool
+    def eliminate_unit_rules?: () -> bool
 
     attr_reader states: Array[State]
 
