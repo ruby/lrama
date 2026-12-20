@@ -30,6 +30,31 @@ RSpec.describe Lrama::Output do
   let(:output_file_path) { "y.tab.c" }
   let(:header_file_path) { "y.tab.h" }
 
+  context 'with an untagged token and no %union' do
+    let(:text) do
+      <<~'GRAMMAR'
+        %token NUMBER
+        %printer { print($$); } NUMBER
+        %destructor { discard($$); } NUMBER
+        %error-token { $$ = 0; } NUMBER
+        %%
+        start: NUMBER;
+      GRAMMAR
+    end
+
+    it 'uses the whole semantic value for $$ in %printer' do
+      expect(output.symbol_actions_for_printer).to include("print((*yyvaluep));")
+    end
+
+    it 'uses the whole semantic value for $$ in %destructor' do
+      expect(output.symbol_actions_for_destructor).to include("discard((*yyvaluep));")
+    end
+
+    it 'uses the whole semantic value for $$ in %error-token' do
+      expect(output.symbol_actions_for_error_token).to include("(*yyvaluep) = 0;")
+    end
+  end
+
   describe "#token_enums" do
     let(:text) do
       <<~GRAMMAR
