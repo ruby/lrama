@@ -652,7 +652,6 @@ RSpec.describe "integration" do
     end
   end
 
-  # TODO: Add test case for "(1+2"
   describe "error_recovery" do
     it "returns 101 for '(1+)'" do
       # (1+) #=> 101
@@ -660,6 +659,12 @@ RSpec.describe "integration" do
       expected = "=> 101 (normal shift: 1, recovery shift: 1, " \
                  "normal shift after recovery: 1)"
       test_parser("error_recovery", "(1+)", expected, lrama_command_args: %W[-e])
+    end
+
+    it "inserts a missing ')' before EOF" do
+      expected = "=> 3 (normal shift: 1, recovery shift: 1, " \
+                 "normal shift after recovery: 0)"
+      test_parser("error_recovery", "(1+2", expected, lrama_command_args: %w[-e])
     end
   end
 
