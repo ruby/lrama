@@ -831,4 +831,51 @@ RSpec.describe Lrama::Lexer do
     expect(lexer.next_token).to eq([:IDENT_COLON, token_class::Ident.new(s_value: 'stmt')])
     expect(lexer.next_token).to eq([':', token_class::Token.new(s_value: ':')])
   end
+
+  describe "an epilogue which is read without looking into it" do
+    def lex(text, slow:)
+      lexer = Lrama::Lexer.new(Lrama::Lexer::GrammarFile.new("epilogue.y", text))
+      lexer.status = :c_declaration
+      lexer.end_symbol = '\Z'
+      type, token = slow ? lexer.lex_c_code_slow : lexer.next_token
+      location = token.location
+      [type, token.s_value, location.first_line, location.first_column, location.last_line, location.last_column,
+       lexer.line, lexer.instance_variable_get(:@scanner).pos]
+    rescue ParseError => e
+      e.message
+    end
+
+    [
+      "",
+      "\n",
+      "int x;",
+      "int x;\n",
+      "int x;\n\n",
+      "int x;\r\n",
+      "/* comment */\n",
+      "/* comment */ int x; /* another */\n",
+      "// line comment\n",
+      "// line comment \\\n",
+      "// line comment \\\r\n",
+      "int x; \\\n",
+      "\"/*\" int x;\n",
+      "\"/*\" int x; /* comment */\n",
+      "/* comment */ \"/*\"\n",
+      "/* unterminated\n",
+      "/*/\n",
+      "/* a */ /*/\n",
+      "'\\'' \"\\\"\" R\"x(/*)x\"\n",
+      "é /* コメント */ é\n",
+      "{ } %} %%\n",
+    ].each do |text|
+      it "reads #{text.inspect} as the definition of C code does" do
+        expect(lex(text, slow: false)).to eq(lex(text, slow: true))
+      end
+    end
+
+    it "does not include the newline at the end of the input" do
+      expect(lex("int x;\n", slow: false)[1]).to eq("int x;")
+      expect(lex("// comment \\\n", slow: false)[1]).to eq("// comment \\\n")
+    end
+  end
 end

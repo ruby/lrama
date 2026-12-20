@@ -92,6 +92,21 @@ module Lrama
 
     private
 
+    # Moves to the end of an epilogue without reading it, and returns true, if
+    # that is where lex_c_code_slow stops for sure.
+    #
+    # An epilogue is everything up to the end of the input. lex_c_code_slow
+    # reads comments and literals in it only for the following two reasons.
+    #
+    # * A comment which is not terminated is an error. There is no such
+    #   comment when "*/" follows the last "/*" of the epilogue, wherever they are.
+    # * The newline at the end of the input is not a part of the epilogue,
+    #   unless it is in a comment or a literal. Only a line comment which is
+    #   continued by a backslash can end with a newline.
+    #
+    # @rbs (Integer start) -> bool
+    def skip_plain_epilogue: (Integer start) -> bool
+
     # @rbs () -> void
     def reset_first_position: () -> void
 
