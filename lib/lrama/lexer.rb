@@ -263,11 +263,13 @@ module Lrama
           return lex_c_code_slow
         end
       when '\Z'
-        scanner.skip(C_EPILOGUE_CHUNK)
-        # "\Z" also matches before the newline at the end of the input.
-        unless scanner.eos? || scanner.match?(/\n\z/)
-          scanner.pos = start
-          return lex_c_code_slow
+        unless skip_plain_epilogue(start)
+          scanner.skip(C_EPILOGUE_CHUNK)
+          # "\Z" also matches before the newline at the end of the input.
+          unless scanner.eos? || scanner.match?(/\n\z/)
+            scanner.pos = start
+            return lex_c_code_slow
+          end
         end
       else
         return lex_c_code_slow
@@ -359,6 +361,38 @@ module Lrama
     end
 
     private
+
+    # Moves to the end of an epilogue without reading it, and returns true, if
+    # that is where lex_c_code_slow stops for sure.
+    #
+    # An epilogue is everything up to the end of the input. lex_c_code_slow
+    # reads comments and literals in it only for the following two reasons.
+    #
+    # * A comment which is not terminated is an error. There is no such
+    #   comment when "*/" follows the last "/*" of the epilogue, wherever they are.
+    # * The newline at the end of the input is not a part of the epilogue,
+    #   unless it is in a comment or a literal. Only a line comment which is
+    #   continued by a backslash can end with a newline.
+    #
+    # @rbs (Integer start) -> bool
+    def skip_plain_epilogue(start)
+      string = @scanner.string
+      size = string.bytesize
+      epilogue = string.byteslice(start, size - start) #: String
+
+      if (comment = epilogue.rindex("/*"))
+        terminator = epilogue.rindex("*/")
+        return false unless terminator && terminator >= comment + 2
+      end
+
+      if epilogue.end_with?("\n")
+        return false if epilogue.end_with?("\\\n", "\\\r\n")
+        @scanner.pos = size - 1
+      else
+        @scanner.pos = size
+      end
+      true
+    end
 
     # @rbs () -> void
     def reset_first_position
