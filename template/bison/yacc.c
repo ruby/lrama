@@ -775,7 +775,7 @@ yy_location_print_ (FILE *yyo, YYLTYPE const * const yylocp)
   return res;
 }
 
-#   define YYLOCATION_PRINT  yy_location_print_
+#   define YYLOCATION_PRINT(File, Loc<%= output.user_args %>)  yy_location_print_ (File, Loc)
 
     /* Temporary convenience wrapper in case some people defined the
        undocumented and private YY_LOCATION_PRINT macros.  */
