@@ -2,8 +2,6 @@
 #define YYDEBUG 1
 #include <stdio.h>
 
-#define YY_LOCATION_PRINT(File, loc, ...) ((void) 0)
-
 #define YY_DECL yylex (YYSTYPE *lval, YYLTYPE *yylloc, int lexer_value, int shared, int offset, int *errors)
 
 #include "params.h"
