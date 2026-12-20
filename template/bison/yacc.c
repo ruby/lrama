@@ -1478,15 +1478,16 @@ yyrecover(yy_state_t *yyss, yy_state_t *yyssp, int yychar<%= output.user_formals
       stack_length = current->stack_length;
       if (current->state - current->states + 1 == stack_length && stack_length < YYMAXDEPTH)
         ++stack_length;
-      /* See also: yypcontext_expected_tokens */
       if (!yypact_value_is_default (yyn))
         {
-          int yyxbegin = yyn < 0 ? -yyn : 0;
-          int yychecklim = YYLAST - yyn + 1;
-          int yyxend = yychecklim < YYNTOKENS ? yychecklim : YYNTOKENS;
           int yyx;
-          for (yyx = yyxbegin; yyx < yyxend; ++yyx)
+          for (yyx = 0; yyx < YYNTOKENS; ++yyx)
             {
+              int yyindex = yyn + yyx;
+              if ((yyindex < 0 || YYLAST < yyindex)
+                  && (yyx != yytoken || !yydefact[yystate]))
+                continue;
+
               if (yyx != YYSYMBOL_YYerror)
                 {
                   if (current->repair_length + 1 > YYMAXREPAIR(<%= output.parse_param_name %>))
