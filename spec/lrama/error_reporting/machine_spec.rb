@@ -117,6 +117,29 @@ RSpec.describe Lrama::ErrorReporting::Machine do
     end
   end
 
+  context "when a reduction can start at any depth" do
+    let(:grammar) do
+      pipeline.build_grammar(<<~GRAMMAR, "statements.y")
+        %token N
+        %%
+        lines: line | lines ';' line;
+        line: expr | '{' lines '}' | expr '=' expr;
+        expr: term | expr '+' term | expr '-' term;
+        term: factor | term '*' factor | term '/' factor;
+        factor: N | '(' args ')' | N '(' args ')' | '[' args ']';
+        args: expr | args ',' expr;
+      GRAMMAR
+    end
+
+    it "only builds rows for stacks that the parser can reach" do
+      expr = [:seq, [:seq, [:symbol, "'('"], [:reduce, [:symbol, "expr"]]], [:star, [:any]]]
+      m, p = compile(expr)
+      expect(p.dfa.rows.size).to be < states.states.size
+      expect(m.match(p, walk("'('", "N", "'('", "N"), 0)).to eq([])
+      expect(m.match(p, walk("'['", "N"), 0)).to be_nil
+    end
+  end
+
   it "names the spec line and suggests close grammar symbols" do
     expect { compile([:symbol, "NUN"]) }.to raise_error(Lrama::ErrorReporting::Error, /grammar\.errors:7:.*NUN.*NUM/)
   end

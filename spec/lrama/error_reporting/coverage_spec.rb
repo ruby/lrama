@@ -41,6 +41,11 @@ RSpec.describe "Syntax diagnostic coverage warnings" do
     expect { compile("| @ #{tokens.join(', ')} {}") }.not_to output.to_stderr
   end
 
+  it "only requires coverage of stack tops that can follow a shift" do
+    tops = grammar.terms.map(&:name).select { |name| view.symbol_states(view.symbol_number(name)).any? }
+    expect { compile("| / list: . {}\n| #{tops.join(' | ')} {}") }.not_to output.to_stderr
+  end
+
   it "rejects item filters without a dot" do
     ["/", "/ expr:", "/ expr: NUM"].each do |filter|
       expect { compile("| #{filter} {}") }.to raise_error(Lrama::ErrorReporting::Error, /diagnostics\.errors:3:.*dot/)

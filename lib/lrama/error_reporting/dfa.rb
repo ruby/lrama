@@ -7,143 +7,139 @@ module Lrama
     # where each thread's capture registers come from after the transition.
     class Dfa
       # @rbs!
-      #   type move = [Integer, Array[Integer]]
-      #   type transition = [Integer, Array[move]]
-      #   type row = [Integer, Array[[Integer, Integer, Integer]]]
+      #   type move = [Integer, Automaton::writes]
+      #   type transition = [Integer, Array[move], move?]
 
-      attr_reader :rows #: Array[row]
+      attr_reader :rows #: Array[Hash[Integer, Integer]]
+      attr_reader :register_count #: Integer
       attr_reader :transitions #: Array[transition]
-      attr_reader :width #: Integer
 
-      # @rbs (Automaton graph, Integer entry, Integer count) -> void
-      def initialize(graph, entry, count)
+      # Follow the LR automaton backwards while building the rows. Only frames
+      # that can lie below each other get a cell. Without this restriction, a
+      # reduction followed by `_*` can need millions of rows.
+      # @rbs (Automaton graph, Integer entry, GrammarView view) -> void
+      def initialize(graph, entry, view)
         @graph = graph
+        @register_count = 2 * graph.captures.size
         entry = graph.compact(entry)
-        @width = 1
         @rows = []
-        @transitions = [[-1, []]]
+        @transitions = [[-1, [], nil]]
         @transition_ids = { @transitions.first => 0 }
         @subsets = [[entry]]
         @ids = { @subsets.first => 0 }
-        classes = alphabet(count)
-        @subsets.each do |threads|
-          by_state = Array.new(count)
+        classes = graph.alphabet(view.state_count)
+        predecessors = view.stack_predecessors
+        seen = [view.stack_tops]
+        queue = [[0, view.stack_tops]] #: Array[[Integer, Integer]]
+        queue.each do |row, mask|
+          cells = @rows[row] ||= {}
+          pending = Hash.new(0) #: Hash[Integer, Integer]
           classes.each do |members|
-            edge = transition(threads, members.first)
-            members.each { |state| by_state[state] = edge }
+            states = Bitmap.to_array(members & mask)
+            next if states.empty?
+            id = transition(@subsets.fetch(row), states.fetch(0))
+            dest = @transitions.fetch(id).first
+            states.each do |state|
+              cells[state] = id
+              pending[dest] |= predecessors.fetch(state) if dest >= 0
+            end
           end
-          @rows << compress(by_state)
+          pending.each do |dest, states|
+            added = states & ~(seen[dest] || 0)
+            next if added.zero?
+            seen[dest] = (seen[dest] || 0) | added
+            queue << [dest, added]
+          end
         end
       end
 
       # @rbs (Array[Integer] stack, Integer count) -> [Integer, Array[Array[Integer]]]?
       def match(stack, count)
-        registers = [Array.new(2 * count, -1)]
+        registers = [Array.new(@register_count, -1)]
         row = 0
+        best = nil #: [Integer, Array[Array[Integer]]]?
         (stack.size - 1).downto(0) do |i|
-          row, moves = edge(row, stack.fetch(i))
-          return nil if row == -1
-          registers = moves.map do |source, writes|
-            values = registers.fetch(source).dup
-            writes.each { |tag| values[tag] = tag.even? ? i + 1 : i }
-            values
+          row, moves, accept = edge(row, stack.fetch(i))
+          if accept
+            saved = transfer(registers, accept, i)
+            best = [stack.size - 1 - i, saved.take(2 * count).each_slice(2).to_a]
           end
-          return [stack.size - 1 - i, registers.first.each_slice(2).to_a] if row == -2
+          break if row < 0
+          registers = moves.map { |move| transfer(registers, move, i) }
         end
-        nil
+        best
       end
 
       # @rbs (Integer row, Integer state) -> [Integer, bool]
       def advance(row, state)
-        destination, = edge(row, state)
-        [destination, destination == -2]
+        dest, _, accept = edge(row, state)
+        [dest, !accept.nil?]
+      end
+
+      # A symbol consumes one frame, then accepts without inspecting the
+      # next one. Encode failure, zero frames and one frame as 0, 1 and 2.
+      # @rbs () -> Hash[Integer, Integer]?
+      def shifted_lengths
+        @rows.fetch(0).transform_values do |id|
+          dest, _, accept = @transitions.fetch(id)
+          length = accept ? 1 : 0
+          if dest >= 0
+            next_edges = @rows.fetch(dest).values.uniq
+            return unless next_edges.size == 1
+            finish, _, accepted = @transitions.fetch(next_edges.fetch(0))
+            return if finish >= 0
+            length = 2 if accepted
+          end
+          length
+        end
       end
 
       private
 
       # @rbs (Integer row, Integer state) -> transition
       def edge(row, state)
-        default, exceptions = @rows.fetch(row)
-        range = exceptions.bsearch { |_, last, _| last >= state }
-        id = range && range.first <= state ? range.last : default
-        @transitions.fetch(id)
+        @transitions.fetch(@rows.fetch(row).fetch(state))
+      end
+
+      # @rbs (Array[Array[Integer]] registers, move move, Integer i) -> Array[Integer]
+      def transfer(registers, move, i)
+        source, writes = move
+        previous = registers.fetch(source)
+        values = previous.dup
+        writes.each { |tag, from| values[tag] = from < 0 ? i - from - 1 : previous.fetch(from) }
+        values
       end
 
       # @rbs (Array[Integer] threads, Integer state) -> Integer
       def transition(threads, state)
         next_threads = [] #: Array[Integer]
         moves = [] #: Array[move]
-        accepted = false
+        accept = nil #: move?
         @graph.step(threads, state) do |pc, source, writes|
           unless pc
-            moves = [[source, writes]]
-            accepted = true
+            accept = [source, writes]
+            moves.clear
+            next_threads.clear
             break
           end
           next if next_threads.include?(pc)
           moves << [source, writes]
           next_threads << pc
         end
-        return 0 if moves.empty?
-        destination = if accepted
+        return 0 if next_threads.empty? && !accept
+        destination = if next_threads.empty?
                         -2
                       else
                         @ids[next_threads] ||= begin
                           @subsets << next_threads
-                          @width = [@width, next_threads.size].max
                           @subsets.size - 1
                         end
                       end
-        edge = [destination, moves] #: transition
+        edge = [destination, moves, accept] #: transition
         @transition_ids[edge] ||= begin
           @transitions << edge
           @transitions.size - 1
         end
-      end
-
-      # States that satisfy the same guards have identical transitions.
-      # @rbs (Integer count) -> Array[Array[Integer]]
-      def alphabet(count)
-        predicates = { 1 => true }
-        @graph.ops.each do |op, arg, _|
-          case op
-          when :guard, :consume then predicates[arg] = true if arg
-          when :dispatch
-            arg.group_by { |_, children| children }.each_value do |pairs|
-              predicates[Bitmap.from_array(pairs.map(&:first))] = true
-            end
-          end
-        end
-        classes = [(1 << count) - 1]
-        predicates.each_key do |mask|
-          classes = classes.flat_map { |bits| [bits & mask, bits & ~mask] }.reject(&:zero?)
-        end
-        classes.map do |bits|
-          members = [] #: Array[Integer]
-          until bits.zero?
-            lowest = bits & -bits
-            members << lowest.bit_length - 1
-            bits ^= lowest
-          end
-          members
-        end
-      end
-
-      # @rbs (Array[Integer] edges) -> row
-      def compress(edges)
-        default = edges.group_by { |e| e }.max_by { |_, members| members.length }
-        raise "empty parser automaton" unless default
-        default = default.first
-        ranges = [] #: Array[[Integer, Integer, Integer]]
-        edges.each_with_index do |edge, i|
-          next if edge == default
-          if ranges.last && ranges.last[1] == i - 1 && ranges.last[2] == edge
-            ranges.last[1] = i
-          else
-            ranges << [i, i, edge]
-          end
-        end
-        [default, ranges]
       end
     end
   end
