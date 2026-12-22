@@ -81,10 +81,36 @@ module Lrama
       @default_reduction_rule = nil
       @lalr_isocore = self
       @not_selected_shifts = 0
+      # Set the others in the same order in all states too. Ruby accesses instance
+      # variables slowly once the objects of a class have too many orders of them.
+      @shared_closure = nil
       @own_syms = EMPTY
       @own_to_items = EMPTY
       @own_dests = EMPTY
       @reduces = EMPTY
+      @term_bits = nil
+      @conflicts = nil
+      @resolved_conflicts = nil
+      @closure = nil
+      @item_index = nil
+      @kernel_indices = nil
+      @transitions = nil
+      @nterm_transitions = nil
+      @term_transitions = nil
+      @transitions_by_symbol_number = nil
+      @lane_items = nil
+      @ielr_isocores = nil
+      @ielr_tables = nil
+      @item_lookahead_set = nil
+      @predecessors = nil
+      @predecessor_set = nil
+      @follow_kernel_items = nil
+      @always_follows = nil
+      @goto_follows = nil
+      @annotation_list = nil
+      @inadequacy_list = nil
+      @lhs_contributions = nil
+      @lookahead_set_filters = nil
     end
 
     # @rbs (SharedClosure? shared_closure, Array[Integer] own_syms, Array[Array[Item]] own_to_items, Array[State] own_dests, Array[Action::Reduce] reduces) -> void
