@@ -184,8 +184,8 @@ module Lrama
     def append_lr0_state: (Grammar::Symbol symbol, Array[State::Item] items, Tracer? tracer) -> State
 
     # Merge the two sorted symbol lists so states are numbered in Bison order.
-    # @rbs (State::SharedClosure? sc, Array[Integer] k_syms, Array[Array[State::Item]] k_items, Integer radix) { (Integer, Array[State::Item]) -> State } -> Array[State]
-    def resolve_lr0_transitions: (State::SharedClosure? sc, Array[Integer] k_syms, Array[Array[State::Item]] k_items, Integer radix) { (Integer, Array[State::Item]) -> State } -> Array[State]
+    # @rbs (State::SharedClosure? sc, Array[Integer] own_syms, Array[Array[State::Item]] own_to_items, Integer radix) { (Integer, Array[State::Item]) -> State } -> Array[State]
+    def resolve_lr0_transitions: (State::SharedClosure? sc, Array[Integer] own_syms, Array[Array[State::Item]] own_to_items, Integer radix) { (Integer, Array[State::Item]) -> State } -> Array[State]
 
     # @rbs (Array[State::Item] items, Integer radix) -> Integer
     def kernel_key: (Array[State::Item] items, Integer radix) -> Integer

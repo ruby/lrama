@@ -472,8 +472,8 @@ module Lrama
           tracer&.trace_closure(state)
           next
         end
-        k_syms = slots.keys.sort!
-        k_items = slots.values_at(*k_syms)
+        own_syms = slots.keys.sort!
+        own_to_items = slots.values_at(*own_syms)
 
         # Exclude items already in the kernel from the closure.
         bits &= ~kernel0 if kernel0 != 0
@@ -483,7 +483,7 @@ module Lrama
           tracer.trace_closure(state)
         end
 
-        k_dests = resolve_lr0_transitions(sc, k_syms, k_items, radix) do |key, items|
+        own_dests = resolve_lr0_transitions(sc, own_syms, own_to_items, radix) do |key, items|
           states_created[key] ||= append_lr0_state(items[0].previous_sym, items, tracer)
         end
 
@@ -491,7 +491,7 @@ module Lrama
         if sc
           sc.empty_items.each { |item| (reduces ||= []) << State::Action::Reduce.new(item) }
         end
-        state.setup_core(sc, k_syms, k_items, k_dests, (reduces || empty).freeze)
+        state.setup_core(sc, own_syms, own_to_items, own_dests, (reduces || empty).freeze)
       end
     end
 
@@ -504,17 +504,17 @@ module Lrama
     end
 
     # Merge the two sorted symbol lists so states are numbered in Bison order.
-    # @rbs (State::SharedClosure? sc, Array[Integer] k_syms, Array[Array[State::Item]] k_items, Integer radix) { (Integer, Array[State::Item]) -> State } -> Array[State]
-    def resolve_lr0_transitions(sc, k_syms, k_items, radix)
+    # @rbs (State::SharedClosure? sc, Array[Integer] own_syms, Array[Array[State::Item]] own_to_items, Integer radix) { (Integer, Array[State::Item]) -> State } -> Array[State]
+    def resolve_lr0_transitions(sc, own_syms, own_to_items, radix)
       unresolved = sc ? sc.unresolved : State::EMPTY
-      k_dests = Array.new(k_syms.size)
+      own_dests = Array.new(own_syms.size)
       still_unresolved = nil
       i = 0
       u = 0
-      k_size = k_syms.size
+      k_size = own_syms.size
       u_size = unresolved.size
       while i < k_size || u < u_size
-        sym = k_syms[i]
+        sym = own_syms[i]
         pending = unresolved[u]
         if pending && (!sym || pending < sym)
           ci = sc.index[pending]
@@ -528,13 +528,13 @@ module Lrama
           (still_unresolved ||= []) << sym
           u += 1
         end
-        items = k_items[i]
+        items = own_to_items[i]
         items.concat(sc.to_items[ci]) if sc && (ci = sc.index[sym])
-        k_dests[i] = yield kernel_key(items, radix), items
+        own_dests[i] = yield kernel_key(items, radix), items
         i += 1
       end
       sc.unresolved = still_unresolved || State::EMPTY unless unresolved.empty?
-      k_dests
+      own_dests
     end
 
     # @rbs (Array[State::Item] items, Integer radix) -> Integer

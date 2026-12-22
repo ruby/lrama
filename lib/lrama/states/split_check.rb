@@ -266,10 +266,10 @@ module Lrama
           term_count = @term_count
           sc.states.each do |state|
             extra = 0
-            k_syms = state.k_syms
-            i = k_syms.size - 1
-            while i >= 0 && (n = k_syms[i]) >= term_count
-              extra |= lookaheads.read_set(state.k_dests[i]) if reach[n] == 1
+            own_syms = state.own_syms
+            i = own_syms.size - 1
+            while i >= 0 && (n = own_syms[i]) >= term_count
+              extra |= lookaheads.read_set(state.own_dests[i]) if reach[n] == 1
               i -= 1
             end
             rest &= extra

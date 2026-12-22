@@ -67,13 +67,15 @@ module Lrama
 
     # The transitions of a state which States creates are kept in a compact
     # form ("core"): the transitions coming only from closure items are shared
-    # with all states of the same closure (SharedClosure), and only the
-    # transitions which kernel items take part in are stored in the state.
+    # with all states of the same closure (SharedClosure), and the state stores
+    # only its own transitions, which replace the shared ones by the same
+    # symbols. They are the transitions which kernel items take part in, and
+    # the ones which IELR redirected.
     # Transition objects and the other views are built from it on demand.
     attr_reader :shared_closure #: SharedClosure?
-    attr_reader :k_syms #: Array[Integer]
-    attr_reader :k_items #: Array[Array[Item]]
-    attr_reader :k_dests #: Array[State]
+    attr_reader :own_syms #: Array[Integer]
+    attr_reader :own_to_items #: Array[Array[Item]]
+    attr_reader :own_dests #: Array[State]
     # Bitmap of the terms whose shift is disabled by the conflict resolution.
     attr_accessor :not_selected_shifts #: Bitmap::bitmap
     attr_writer :term_bits #: Bitmap::bitmap
@@ -94,13 +96,13 @@ module Lrama
       @core = false
     end
 
-    # @rbs (SharedClosure? shared_closure, Array[Integer] k_syms, Array[Array[Item]] k_items, Array[State] k_dests, Array[Action::Reduce] reduces) -> void
-    def setup_core(shared_closure, k_syms, k_items, k_dests, reduces)
+    # @rbs (SharedClosure? shared_closure, Array[Integer] own_syms, Array[Array[Item]] own_to_items, Array[State] own_dests, Array[Action::Reduce] reduces) -> void
+    def setup_core(shared_closure, own_syms, own_to_items, own_dests, reduces)
       @core = true
       @shared_closure = shared_closure
-      @k_syms = k_syms
-      @k_items = k_items
-      @k_dests = k_dests
+      @own_syms = own_syms
+      @own_to_items = own_to_items
+      @own_dests = own_dests
       @reduces = reduces
       @items = nil
       @items_to_state = nil
@@ -117,7 +119,7 @@ module Lrama
     def core_copy(id)
       state = State.new(id, @accessing_symbol, @kernels)
       reduces = @reduces.map { |reduce| Action::Reduce.new(reduce.item) }.freeze
-      state.setup_core(@shared_closure, @k_syms, @k_items, @k_dests, reduces)
+      state.setup_core(@shared_closure, @own_syms, @own_to_items, @own_dests, reduces)
       state
     end
 
@@ -218,7 +220,7 @@ module Lrama
       @term_bits ||=
         if @core
           bits = @shared_closure ? @shared_closure.term_bits : 0
-          @k_dests.each do |dest|
+          @own_dests.each do |dest|
             sym = dest.accessing_symbol
             bits |= 1 << sym.number if sym.term
           end
@@ -239,22 +241,22 @@ module Lrama
         return
       end
 
-      k_syms = @k_syms
+      own_syms = @own_syms
       if (sc = @shared_closure)
         c_dests = sc.dests
-        if k_syms.empty?
+        if own_syms.empty?
           c_dests.each { |dest| yield dest }
         else
           c_syms = sc.syms
           i = 0
           size = c_syms.size
           while i < size
-            yield c_dests[i] unless k_syms.include?(c_syms[i])
+            yield c_dests[i] unless own_syms.include?(c_syms[i])
             i += 1
           end
         end
       end
-      @k_dests.each { |dest| yield dest }
+      @own_dests.each { |dest| yield dest }
     end
 
     # Yields the destinations of the transitions except for disabled shifts.
@@ -267,10 +269,10 @@ module Lrama
       end
 
       disabled = @not_selected_shifts
-      k_syms = @k_syms
+      own_syms = @own_syms
       if (sc = @shared_closure)
         c_dests = sc.dests
-        if disabled == 0 && k_syms.empty?
+        if disabled == 0 && own_syms.empty?
           c_dests.each { |dest| yield dest }
         else
           c_syms = sc.syms
@@ -278,15 +280,15 @@ module Lrama
           size = c_syms.size
           while i < size
             n = c_syms[i]
-            yield c_dests[i] unless disabled[n] == 1 || k_syms.include?(n)
+            yield c_dests[i] unless disabled[n] == 1 || own_syms.include?(n)
             i += 1
           end
         end
       end
       i = 0
-      size = k_syms.size
+      size = own_syms.size
       while i < size
-        yield @k_dests[i] unless disabled[k_syms[i]] == 1
+        yield @own_dests[i] unless disabled[own_syms[i]] == 1
         i += 1
       end
     end
@@ -296,12 +298,12 @@ module Lrama
     # @rbs () -> [Array[Array[Item]], Array[State]]
     def core_transitions
       sc = @shared_closure
-      return [@k_items, @k_dests] unless sc
+      return [@own_to_items, @own_dests] unless sc
 
-      ks = @k_syms
+      own_syms = @own_syms
       c_items = sc.to_items
       c_dests = sc.dests
-      return [c_items, c_dests] if ks.empty?
+      return [c_items, c_dests] if own_syms.empty?
 
       c_syms = sc.syms
       items = [] #: Array[Array[Item]]
@@ -309,17 +311,17 @@ module Lrama
       i = 0
       j = 0
       n = c_syms.size
-      m = ks.size
+      m = own_syms.size
       while j < m
-        k = ks[j]
+        k = own_syms[j]
         while i < n && c_syms[i] < k
           items << c_items[i]
           dests << c_dests[i]
           i += 1
         end
         i += 1 if i < n && c_syms[i] == k
-        items << @k_items[j]
-        dests << @k_dests[j]
+        items << @own_to_items[j]
+        dests << @own_dests[j]
         j += 1
       end
       while i < n
@@ -335,14 +337,14 @@ module Lrama
     #
     # @rbs (Integer sym_number, Array[Item] to_items, State next_state) -> void
     def core_redirect(sym_number, to_items, next_state)
-      if (j = @k_syms.index(sym_number))
-        @k_dests = @k_dests.dup
-        @k_dests[j] = next_state
+      if (j = @own_syms.index(sym_number))
+        @own_dests = @own_dests.dup
+        @own_dests[j] = next_state
       else
-        j = @k_syms.bsearch_index { |n| n > sym_number } || @k_syms.size
-        @k_syms = @k_syms.dup.insert(j, sym_number)
-        @k_items = @k_items.dup.insert(j, to_items)
-        @k_dests = @k_dests.dup.insert(j, next_state)
+        j = @own_syms.bsearch_index { |n| n > sym_number } || @own_syms.size
+        @own_syms = @own_syms.dup.insert(j, sym_number)
+        @own_to_items = @own_to_items.dup.insert(j, to_items)
+        @own_dests = @own_dests.dup.insert(j, next_state)
       end
     end
 

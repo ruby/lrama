@@ -90,16 +90,18 @@ module Lrama
 
     # The transitions of a state which States creates are kept in a compact
     # form ("core"): the transitions coming only from closure items are shared
-    # with all states of the same closure (SharedClosure), and only the
-    # transitions which kernel items take part in are stored in the state.
+    # with all states of the same closure (SharedClosure), and the state stores
+    # only its own transitions, which replace the shared ones by the same
+    # symbols. They are the transitions which kernel items take part in, and
+    # the ones which IELR redirected.
     # Transition objects and the other views are built from it on demand.
     attr_reader shared_closure: SharedClosure?
 
-    attr_reader k_syms: Array[Integer]
+    attr_reader own_syms: Array[Integer]
 
-    attr_reader k_items: Array[Array[Item]]
+    attr_reader own_to_items: Array[Array[Item]]
 
-    attr_reader k_dests: Array[State]
+    attr_reader own_dests: Array[State]
 
     # Bitmap of the terms whose shift is disabled by the conflict resolution.
     attr_accessor not_selected_shifts: Bitmap::bitmap
@@ -109,8 +111,8 @@ module Lrama
     # @rbs (Integer id, Grammar::Symbol accessing_symbol, Array[Item] kernels) -> void
     def initialize: (Integer id, Grammar::Symbol accessing_symbol, Array[Item] kernels) -> void
 
-    # @rbs (SharedClosure? shared_closure, Array[Integer] k_syms, Array[Array[Item]] k_items, Array[State] k_dests, Array[Action::Reduce] reduces) -> void
-    def setup_core: (SharedClosure? shared_closure, Array[Integer] k_syms, Array[Array[Item]] k_items, Array[State] k_dests, Array[Action::Reduce] reduces) -> void
+    # @rbs (SharedClosure? shared_closure, Array[Integer] own_syms, Array[Array[Item]] own_to_items, Array[State] own_dests, Array[Action::Reduce] reduces) -> void
+    def setup_core: (SharedClosure? shared_closure, Array[Integer] own_syms, Array[Array[Item]] own_to_items, Array[State] own_dests, Array[Action::Reduce] reduces) -> void
 
     # @rbs () -> bool
     def core?: () -> bool

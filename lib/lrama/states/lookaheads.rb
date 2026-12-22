@@ -31,8 +31,8 @@ module Lrama
     # sets of "follow_kernel_items", and `L` is "item_lookahead_set" of IELR.
     #
     # States of the same closure (State::SharedClosure) have the same edges
-    # inside a state, and transitions which kernel items do not take part
-    # in go to the same state from all of them. So when all states of a
+    # inside a state, and the transitions which they do not own go to the
+    # same state from all of them. So when all states of a
     # closure transit to the same state by `X`, the kernel item `B: X • β`
     # of the destination needs only the union of `Follow(p, B)` of these
     # states. The union is a node of each nonterminal of the closure,
@@ -118,8 +118,8 @@ module Lrama
         @goto_dependencies[state.id * @symbol_count + nterm] ||= begin
           term_count = @term_count
           reads = @reads
-          k_syms = state.k_syms
-          k_dests = state.k_dests
+          own_syms = state.own_syms
+          own_dests = state.own_dests
           sc = state.shared_closure
           li = sc && sc.nterm_index[nterm]
           value = 0
@@ -129,10 +129,10 @@ module Lrama
             reach = (sc.reach || raise)[li]
             value = (sc.reads || raise)[li]
             i = 0
-            size = k_syms.size
+            size = own_syms.size
             while i < size
-              n = k_syms[i]
-              value |= reads[k_dests[i].id] if n >= term_count && reach[n] == 1
+              n = own_syms[i]
+              value |= reads[own_dests[i].id] if n >= term_count && reach[n] == 1
               i += 1
             end
             bit = 1
@@ -143,8 +143,8 @@ module Lrama
             end
           else
             # Without closure items of the nonterminal, only kernel items transit by it.
-            if (i = k_syms.index(nterm))
-              value = reads[k_dests[i].id]
+            if (i = own_syms.index(nterm))
+              value = reads[own_dests[i].id]
             elsif sc && (ci = sc.index[nterm]) && (dest = sc.dests[ci])
               value = reads[dest.id]
             end
@@ -244,7 +244,7 @@ module Lrama
           node_count += state.kernels.size
 
           sc = state.shared_closure
-          k_syms = state.k_syms
+          own_syms = state.own_syms
           bits = 0
           successors = nil #: Array[Integer]?
           if sc
@@ -256,10 +256,10 @@ module Lrama
             bits = sc.term_bits
           end
 
-          if k_syms.empty?
+          if own_syms.empty?
             successors = sc.nullable_dests if sc
           else
-            k_dests = state.k_dests
+            own_dests = state.own_dests
             # They are used only with the closure.
             # @type var impure: Array[bool]
             # @type var c_index: Hash[Integer, Integer]
@@ -269,9 +269,9 @@ module Lrama
             end
             overridden = false
             i = 0
-            size = k_syms.size
+            size = own_syms.size
             while i < size
-              n = k_syms[i]
+              n = own_syms[i]
               if sc && (ci = c_index[n])
                 impure[ci] = true
                 overridden = true if nullable[n]
@@ -280,7 +280,7 @@ module Lrama
                 bits |= 1 << n
               elsif nullable[n]
                 list = successors || [] #: Array[Integer]
-                list << k_dests[i].id
+                list << own_dests[i].id
                 successors = list
               end
               i += 1
@@ -292,7 +292,7 @@ module Lrama
                 c_syms = sc.syms
                 c_dests = sc.dests
                 sc.nullable_indexes.each do |ci|
-                  successors << (c_dests[ci] || raise).id unless k_syms.include?(c_syms[ci])
+                  successors << (c_dests[ci] || raise).id unless own_syms.include?(c_syms[ci])
                 end
               elsif successors
                 successors.concat(sc.nullable_dests)
@@ -330,21 +330,21 @@ module Lrama
           build_closure_nodes(sc)
         end
 
-        # Kernel items of the destinations of the transitions which kernel items take part in.
+        # Kernel items of the destinations of the own transitions of states.
         states.each do |state|
-          k_syms = state.k_syms
-          next if k_syms.empty?
+          own_syms = state.own_syms
+          next if own_syms.empty?
 
           kernels = state.kernels
-          k_items = state.k_items
-          k_dests = state.k_dests
+          own_to_items = state.own_to_items
+          own_dests = state.own_dests
           node = kernel_nodes[state.id]
           i = 0
-          size = k_syms.size
+          size = own_syms.size
           while i < size
-            n = k_syms[i]
-            to_items = k_items[i]
-            dest_node = kernel_nodes[k_dests[i].id]
+            n = own_syms[i]
+            to_items = own_to_items[i]
+            dest_node = kernel_nodes[own_dests[i].id]
             # Items from kernel items come first in the same order as the kernel.
             j = 0
             from = node
@@ -398,7 +398,7 @@ module Lrama
           ci += 1
         end
 
-        # Read sets of the transitions which kernel items take part in, and
+        # Read sets of the own transitions of states, and
         # kernel items whose lookahead sets follow the nonterminal.
         states.each do |state|
           node = kernel_nodes[state.id]
@@ -410,16 +410,16 @@ module Lrama
             node += 1
           end
 
-          k_syms = state.k_syms
-          next if k_syms.empty?
+          own_syms = state.own_syms
+          next if own_syms.empty?
 
-          k_dests = state.k_dests
+          own_dests = state.own_dests
           i = 0
-          size = k_syms.size
+          size = own_syms.size
           while i < size
-            n = k_syms[i]
+            n = own_syms[i]
             if n >= term_count && (li = lhs_index[n])
-              values[base + li] |= reads[k_dests[i].id]
+              values[base + li] |= reads[own_dests[i].id]
             end
             i += 1
           end
@@ -438,7 +438,7 @@ module Lrama
               # Some states transit to other states by the symbol.
               n = syms[ci]
               states.each do |state|
-                next if state.k_syms.include?(n)
+                next if state.own_syms.include?(n)
 
                 j = dest_node
                 to_items.each do |item|

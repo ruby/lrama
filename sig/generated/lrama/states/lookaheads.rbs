@@ -30,8 +30,8 @@ module Lrama
     # sets of "follow_kernel_items", and `L` is "item_lookahead_set" of IELR.
     #
     # States of the same closure (State::SharedClosure) have the same edges
-    # inside a state, and transitions which kernel items do not take part
-    # in go to the same state from all of them. So when all states of a
+    # inside a state, and the transitions which they do not own go to the
+    # same state from all of them. So when all states of a
     # closure transit to the same state by `X`, the kernel item `B: X • β`
     # of the destination needs only the union of `Follow(p, B)` of these
     # states. The union is a node of each nonterminal of the closure,
