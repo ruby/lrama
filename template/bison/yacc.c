@@ -453,6 +453,9 @@ union yyalloc
 
 #endif
 
+<%- if output.error_recovery -%>
+# define YYCOPY_NEEDED 1
+<%- end -%>
 #if defined YYCOPY_NEEDED && YYCOPY_NEEDED
 /* Copy COUNT objects from SRC to DST.  The source and destination do
    not overlap.  */

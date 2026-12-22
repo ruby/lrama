@@ -682,6 +682,45 @@ RSpec.describe "integration" do
                  "normal shift after recovery: 0)"
       test_parser("error_recovery", "(1+2", expected, lrama_command_args: %w[-e])
     end
+
+    it "recovers with a user-defined YYSTYPE" do
+      Dir.mktmpdir do |dir|
+        grammar = File.join(dir, "recovery.y")
+        parser = File.join(dir, "recovery#{file_extension}")
+        exe = File.join(dir, "recovery")
+        File.write(grammar, <<~YACC)
+          %{
+          #include <stdio.h>
+          struct value { int num; };
+          #define YYSTYPE struct value
+          #define YYSTYPE_IS_DECLARED 1
+          %}
+          %locations
+          %code provides {
+            static int yylex(YYSTYPE *, YYLTYPE *);
+            static void yyerror(YYLTYPE *, const char *);
+          }
+          %token NUM
+          %error-token { $$.num = 100; } NUM
+          %%
+          start: '(' NUM '+' NUM ')' { printf("%d", $2.num + $4.num); };
+          %%
+          static int yylex(YYSTYPE *value, YYLTYPE *location) {
+            static const int tokens[] = {'(', NUM, '+', ')', 0};
+            static int i;
+            value->num = 1;
+            return tokens[i++];
+          }
+          static void yyerror(YYLTYPE *location, const char *message) {}
+          int main(void) { return yyparse(); }
+        YACC
+        Lrama::Command.new(["-e", "-o", parser, grammar]).run
+        _, err, status = Open3.capture3(compiler, parser, "-o", exe)
+        expect(status).to be_success, err
+        out, err, status = Open3.capture3(exe)
+        expect([out, err, status.success?]).to eq(["101", "", true])
+      end
+    end
   end
 
   describe "%define lr.eliminate-unit-rules" do
