@@ -861,7 +861,7 @@ module Lrama
 
     # @rbs () -> void
     def remove_unreachable_states
-      return unless states.any? { |state| state.not_selected_shifts != 0 }
+      return unless states.any? { |state| state.not_selected_shifts != 0 || state.split_state? }
 
       reachable = { 0 => true }
       queue = [states.fetch(0)]

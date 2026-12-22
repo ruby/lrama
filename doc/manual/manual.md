@@ -472,7 +472,7 @@ A conflict is usually one of:
 
 ### Unreachable states
 
-When precedence disables a shift, some states may no longer be reachable from the initial state. By default, Lrama omits those states from the parser tables and state report and excludes their conflicts from warnings and `%expect` checks.
+When precedence disables a shift, some states may no longer be reachable from the initial state. IELR(1) splitting can also leave a state without incoming transitions. By default, Lrama omits those states from the parser tables and state report and excludes their conflicts from warnings and `%expect` checks.
 
 Use `%define lr.keep-unreachable-state true` or `-Dlr.keep-unreachable-state=true` to keep those states and count their conflicts. This can help explain how precedence affected the grammar. The default is `false`. Counterexamples follow only enabled transitions, so a retained conflict may have no counterexample.
 

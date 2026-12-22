@@ -11,4 +11,14 @@ RSpec.describe "IELR state splitting" do
       expect(interpreter.parse(sentence).outcome).to eq(:accept)
     end
   end
+
+  it "removes a state that loses its last incoming transition to an isocore" do
+    path = fixture_path("ielr/unreachable_core.y")
+    states = Lrama::Pipeline.new.then { |pipeline| pipeline.compute_states(pipeline.build_grammar(File.read(path), path)) }.states
+    destinations = states.flat_map { |state| state.transitions.map(&:to_state) }.uniq
+
+    # Bison also generates 25 states.
+    expect(states.size).to eq(25)
+    expect(states.drop(1) - destinations).to be_empty
+  end
 end
