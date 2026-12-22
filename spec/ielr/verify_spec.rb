@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "lib/inputs"
+require_relative "lib/shrinker"
 require_relative "lib/verdict"
 require_relative "worker"
 
@@ -270,6 +271,15 @@ RSpec.describe IELRVerify do
       expect(texts.uniq.size).to eq(20)
       grammars = texts.map { |text| read(text) }
       expect(grammars.none? { |grammar| grammar.cyclic? || grammar.hidden_left_recursion? }).to be(true)
+    end
+  end
+
+  describe IELRVerify::Shrinker do
+    it "keeps only what the property needs" do
+      text = "%token A B C\n%left A\n%%\ns: x B | C;\nx: A { } A | B %prec C;\n"
+      shrunk = described_class.shrink(text) { |texts| texts.index { |t| read(t).rules.any? { |r| r.rhs.count("A") == 2 } } }
+
+      expect(read(shrunk).rules.map(&:key)).to eq(["$accept: x $end", "x: A A"])
     end
   end
 
