@@ -1,0 +1,82 @@
+# Generated from lib/lrama/states/splitter/transitions.rb with RBS::Inline
+
+module Lrama
+  class States
+    class Splitter
+      # Section 3.5. Transitions to the states with annotations, and their redirects.
+      class Transitions
+        @lalr: LalrAutomaton
+
+        @states: Array[State]
+
+        @lookahead_set_filters: Array[Array[Bitmap::bitmap]?]
+
+        @transition_symbols: Array[Array[Integer]?]
+
+        @targets: Array[Array[Integer]?]
+
+        @overridden: Array[Integer?]
+
+        @closure_transition_symbols: Hash[State::SharedClosure, Array[Integer]]
+
+        @closure_transition_targets: Hash[State::SharedClosure, Array[Integer]]
+
+        @sources: Array[Integer]
+
+        attr_reader redirects: Array[[ Integer, Integer ]]
+
+        # @rbs (LalrAutomaton lalr, LookaheadSetFilters filters) -> void
+        def initialize: (LalrAutomaton lalr, LookaheadSetFilters filters) -> void
+
+        # Definition 3.45. Visit the original predecessors and then every
+        # isocore appended by copy during this traversal, in creation order.
+        #
+        # @rbs () { (Integer) -> void } -> void
+        def each_source: () { (Integer) -> void } -> void
+
+        # Numbers of the symbols by which the state of LALR transits to states with
+        # annotations, in ascending order. The IDs of the destinations are set to `@targets`.
+        #
+        # @rbs (Integer lalr_isocore) -> Array[Integer]
+        def transition_symbols: (Integer lalr_isocore) -> Array[Integer]
+
+        # @rbs (Integer state, Integer index) -> Integer
+        def destination: (Integer state, Integer index) -> Integer
+
+        # Definition 3.47, lines 13-19. A copy inherits the redirects made so far.
+        # Unmodified rows stay shared until the first redirect.
+        #
+        # @rbs (Integer original, Integer id) -> void
+        def copy: (Integer original, Integer id) -> void
+
+        # Definition 3.47 (compute_state), lines 20 and 25
+        #
+        # @rbs (Integer state, Integer index, Integer dest) -> void
+        def redirect: (Integer state, Integer index, Integer dest) -> void
+
+        # @rbs () { (Integer, Array[Integer]) -> void } -> void
+        def each_annotated_state_predecessor: () { (Integer, Array[Integer]) -> void } -> void
+
+        # @rbs (Array[Integer] lalr_isocores) -> void
+        def apply: (Array[Integer] lalr_isocores) -> void
+
+        private
+
+        # IDs of the states which transit to a state with annotations, in ascending
+        # order, and the symbols of such transitions shared in closures.
+        #
+        # @rbs (LalrAutomaton lalr) -> Array[Integer]
+        def annotated_state_predecessors: (LalrAutomaton lalr) -> Array[Integer]
+
+        # A kernel transition overrides the shared destination for the same symbol,
+        # even when the new destination has no lookahead filter.
+        #
+        # @rbs (State state, Array[Integer] shared, Array[Integer] targets) -> Array[Integer]
+        def merge_transition_symbols: (State state, Array[Integer] shared, Array[Integer] targets) -> Array[Integer]
+
+        # @rbs (State state, Array[Integer] syms, Array[Integer] dests, Integer overridden) -> void
+        def apply_redirects: (State state, Array[Integer] syms, Array[Integer] dests, Integer overridden) -> void
+      end
+    end
+  end
+end

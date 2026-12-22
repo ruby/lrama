@@ -13,6 +13,9 @@ module Lrama
     # @rbs (bitmap int) -> Array[Integer]
     def self.to_array: (bitmap int) -> Array[Integer]
 
+    # @rbs (bitmap int) { (Integer) -> void } -> void
+    def self.each: (bitmap int) { (Integer) -> void } -> void
+
     # @rbs (bitmap int) { (Integer) -> bool } -> bool
     def self.any?: (bitmap int) { (Integer) -> bool } -> bool
 

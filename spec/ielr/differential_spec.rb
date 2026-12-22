@@ -40,7 +40,7 @@ RSpec.describe IELRDifferential do
   it "includes time-dependent counterexample searches only when requested" do
     source = 'File.binwrite("parser.output", ARGV.find { |arg| arg.start_with?("--report=") })'
     baseline = capture("baseline", source)
-    expect(baseline.fetch("parser.output")).to eq("--report=states,itemsets,lookaheads,solved,rules,terms,verbose")
+    expect(baseline.fetch("parser.output")).to eq("--report=states,itemsets,lookaheads,solved,rules,terms,verbose,ielr")
 
     candidate = capture("candidate", source, counterexamples: true)
     expect(candidate.fetch("parser.output")).to eq("--report=all")

@@ -30,8 +30,8 @@ module Lrama
     # sets of "follow_kernel_items", and `L` is "item_lookahead_set" of IELR.
     #
     # States of the same closure (State::SharedClosure) have the same edges
-    # inside a state, and transitions which kernel items do not take part
-    # in go to the same state from all of them. So when all states of a
+    # inside a state, and the transitions which they do not own go to the
+    # same state from all of them. So when all states of a
     # closure transit to the same state by `X`, the kernel item `B: X • β`
     # of the destination needs only the union of `Follow(p, B)` of these
     # states. The union is a node of each nonterminal of the closure,
@@ -65,15 +65,14 @@ module Lrama
 
       @goto_nodes: Hash[Integer, Integer]
 
-      @goto_node_sources: Hash[Integer, [ State, Integer ]]
-
       @goto_dependencies: Hash[Integer, [ Bitmap::bitmap, Bitmap::bitmap ]]
-
-      @kernel_node_count: Integer
 
       @closures: Array[State::SharedClosure]
 
       attr_reader values: Array[Bitmap::bitmap]
+
+      # Shared closures of the states.
+      attr_reader closures: Array[State::SharedClosure]
 
       # States must be numbered by their position.
       #
@@ -99,24 +98,6 @@ module Lrama
       # @rbs (State state, Integer nterm) -> [Bitmap::bitmap, Bitmap::bitmap]
       def goto_dependencies: (State state, Integer nterm) -> [ Bitmap::bitmap, Bitmap::bitmap ]
 
-      # The state and the nonterminal of a node which goto_node created.
-      #
-      # @rbs (Integer node) -> [State, Integer]?
-      def goto_node_source: (Integer node) -> [ State, Integer ]?
-
-      # The shared closure and the index of its nterms of a node.
-      #
-      # @rbs (Integer node) -> [State::SharedClosure, Integer]?
-      def closure_node_source: (Integer node) -> [ State::SharedClosure, Integer ]?
-
-      # @rbs () -> Integer
-      def kernel_node_count: () -> Integer
-
-      # Edges of the nodes.
-      #
-      # @rbs () -> Array[Array[Integer]?]
-      def relation: () -> Array[Array[Integer]?]
-
       # Bitmap of the lookahead set of the node. The node is solved on demand.
       #
       # @rbs (Integer node) -> Bitmap::bitmap
@@ -130,6 +111,13 @@ module Lrama
       # @rbs (State state) -> Bitmap::bitmap
       def read_set: (State state) -> Bitmap::bitmap
 
+      # Terms which always follow the transition by the nonterminal in every state
+      # of the closure: the union of the read sets of the transitions which only
+      # closure items take.
+      #
+      # @rbs (State::SharedClosure sc, Integer nterm) -> Bitmap::bitmap
+      def closure_reads: (State::SharedClosure sc, Integer nterm) -> Bitmap::bitmap
+
       # Nonterminals which the nonterminal transition reaches by the edges
       # inside the state, as a bitmap of symbol numbers, and the union of
       # the read sets of the transitions which only closure items take.
@@ -141,6 +129,12 @@ module Lrama
 
       # @rbs () -> void
       def build: () -> void
+
+      # Directly readable terminals and destinations reached via nullable
+      # nonterminals. Own transitions override the shared closure.
+      #
+      # @rbs (State state, State::SharedClosure? sc) -> Array[Integer]?
+      def read_successors: (State state, State::SharedClosure? sc) -> Array[Integer]?
 
       # @rbs (State::SharedClosure sc) -> void
       def build_closure_nodes: (State::SharedClosure sc) -> void

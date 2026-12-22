@@ -36,6 +36,16 @@ module Lrama
 
     @bitmap_to_terms_cache: Hash[Bitmap::bitmap, Array[Grammar::Symbol]]
 
+    @lr0_creators: Array[Integer]
+
+    @lalr_reductions: Hash[State, Array[State::Action::Reduce]]
+
+    @phase_3_lookaheads: Array[[ Array[Bitmap::bitmap], Array[Bitmap::bitmap] ]?]
+
+    @ielr_redirects: Array[[ Integer, Integer ]]?
+
+    @split_look_aheads: [ Array[untyped], Hash[Integer, Array[Bitmap::bitmap]] ]?
+
     @initial_items_by_id: Array[State::Item]
 
     @nterm_closure_bits: Array[Bitmap::bitmap]
@@ -88,26 +98,16 @@ module Lrama
     # @rbs () -> void
     def compute_ielr: () -> void
 
-    # Computes the tables of IELR which States#compute_ielr skipped.
+    # Reports need the full contribution matrices, including split-stable tokens
+    # omitted by Splitter. Recover them on the existing graph without splitting again.
     #
     # @rbs () -> void
     def resolve_ielr_tables: () -> void
 
-    # @rbs () -> void
-    def compute_ielr_tables: () -> void
-
-    # Fills follow_kernel_items, always_follows and goto_follows of gotos from
-    # what Lookaheads knows about the gotos. They are the same as the results
-    # of compute_follow_kernel_items, compute_always_follows and
-    # compute_goto_follows, which solve digraphs over all gotos.
+    # Definitions 3.16 (follow_kernel_items), 3.20 (always_follows) and 3.24 (goto_follows)
     #
-    # @rbs (Lookaheads lookaheads) -> void
-    def compute_goto_tables: (Lookaheads lookaheads) -> void
-
-    # Whether IELR is proved to split no state. See SplitCheck.
-    #
-    # @rbs () -> bool
-    def splitless_ielr?: () -> bool
+    # @rbs (Lookaheads lookaheads, ?Array[State] lalr_states) -> void
+    def compute_goto_tables: (Lookaheads lookaheads, ?Array[State] lalr_states) -> void
 
     # @rbs () -> Integer
     def states_count: () -> Integer
@@ -161,6 +161,9 @@ module Lrama
 
     private
 
+    # @rbs () -> Lookaheads
+    def lalr_lookaheads: () -> Lookaheads
+
     # LR(0) states are created in breadth-first order. The transitions of a
     # state are visited in symbol number order like Bison.
     #
@@ -213,8 +216,8 @@ module Lrama
     def append_lr0_state: (Grammar::Symbol symbol, Array[State::Item] items, Tracer? tracer) -> State
 
     # Merge the two sorted symbol lists so states are numbered in Bison order.
-    # @rbs (State::SharedClosure? sc, Array[Integer] k_syms, Array[Array[State::Item]] k_items, Integer radix) { (Integer, Array[State::Item]) -> State } -> Array[State]
-    def resolve_lr0_transitions: (State::SharedClosure? sc, Array[Integer] k_syms, Array[Array[State::Item]] k_items, Integer radix) { (Integer, Array[State::Item]) -> State } -> Array[State]
+    # @rbs (State::SharedClosure? sc, Array[Integer] own_syms, Array[Array[State::Item]] own_to_items, Integer radix) { (Integer, Array[State::Item]) -> State } -> Array[State]
+    def resolve_lr0_transitions: (State::SharedClosure? sc, Array[Integer] own_syms, Array[Array[State::Item]] own_to_items, Integer radix) { (Integer, Array[State::Item]) -> State } -> Array[State]
 
     # @rbs (Array[State::Item] items, Integer radix) -> Integer
     def kernel_key: (Array[State::Item] items, Integer radix) -> Integer
@@ -235,8 +238,21 @@ module Lrama
     # @rbs () -> void
     def compute_look_ahead_sets: () -> void
 
-    # Whether all states are numbered by their position and have the compact
-    # form of transitions which States::Lookaheads uses.
+    # Reductions of the states which have no isocore after IELR split states,
+    # with their lookahead sets of LALR: a reduction and its bitmap by turns.
+    # Splitting other states does not change them.
+    #
+    # @rbs (Splitter splitter) -> Array[untyped]
+    def unsplit_look_aheads: (Splitter splitter) -> Array[untyped]
+
+    # Sets the lookahead sets which Splitter computed for the states which have
+    # isocores, and the ones which were kept for the other states.
+    #
+    # @rbs (Array[untyped] saved, Hash[Integer, Array[Bitmap::bitmap]] look_aheads) -> void
+    def assign_split_look_aheads: (Array[untyped] saved, Hash[Integer, Array[Bitmap::bitmap]] look_aheads) -> void
+
+    # Whether all states are numbered by their position, which States::Lookaheads
+    # requires.
     #
     # @rbs () -> bool
     def compact_states?: () -> bool
@@ -305,47 +321,26 @@ module Lrama
 
     # Definition 3.15 (Predecessors)
     #
-    # @rbs () -> void
-    def compute_predecessors: () -> void
+    # @rbs (?Array[State] lalr_states) -> void
+    def compute_predecessors: (?Array[State] lalr_states) -> void
 
-    # Definition 3.16 (follow_kernel_items)
+    # Section 3.8.1 (Phase 3 orphans). The final transitions can neither
+    # recover lookaheads from a redirected edge nor tell when propagation
+    # stopped. Only recompute tokens which Phase 3 did not compute in full.
     #
-    # @rbs () -> void
-    def compute_follow_kernel_items: () -> void
+    # @rbs (Array[State] states) -> Array[State::lookahead_set?]
+    def initialize_filtered_lookaheads: (Array[State] states) -> Array[State::lookahead_set?]
 
-    # @rbs () -> Hash[State::Action::Goto, Array[State::Action::Goto]]
-    def compute_goto_internal_relation: () -> Hash[State::Action::Goto, Array[State::Action::Goto]]
-
-    # @rbs () -> Hash[State::Action::Goto, Bitmap::bitmap]
-    def compute_goto_bitmaps: () -> Hash[State::Action::Goto, Bitmap::bitmap]
-
-    # Definition 3.20 (always_follows, one closure)
+    # Definitions 3.38 (lookahead_set_filters), 3.40 (propagate_lookaheads) and
+    # 3.46 (merge_lookaheads). Filters apply at each transition.
     #
-    # @rbs () -> Hash[State::Action::Goto, Bitmap::bitmap]
-    def compute_always_follows: () -> Hash[State::Action::Goto, Bitmap::bitmap]
+    # @rbs (Array[State] states) -> void
+    def compute_filtered_lookaheads: (Array[State] states) -> void
 
-    # @rbs () -> Hash[State::Action::Goto, Array[State::Action::Goto]]
-    def compute_goto_successor_or_internal_relation: () -> Hash[State::Action::Goto, Array[State::Action::Goto]]
-
-    # Definition 3.24 (goto_follows, via always_follows)
+    # Definition 3.29 (annotation_lists)
     #
-    # @rbs (Hash[State::Action::Goto, Bitmap::bitmap] always_follows) -> void
-    def compute_goto_follows: (Hash[State::Action::Goto, Bitmap::bitmap] always_follows) -> void
-
-    # @rbs () -> Hash[State::Action::Goto, Array[State::Action::Goto]]
-    def compute_goto_internal_or_predecessor_dependencies: () -> Hash[State::Action::Goto, Array[State::Action::Goto]]
-
-    # @rbs () -> void
-    def split_states: () -> void
-
-    # @rbs () -> void
-    def compute_inadequacy_annotations: () -> void
-
-    # @rbs (State state, State::lookahead_set filtered_lookaheads) -> void
-    def merge_lookaheads: (State state, State::lookahead_set filtered_lookaheads) -> void
-
-    # @rbs (State state, State::Action::Shift | State::Action::Goto transition, State next_state) -> void
-    def compute_state: (State state, State::Action::Shift | State::Action::Goto transition, State next_state) -> void
+    # @rbs (?Array[State] states) -> void
+    def compute_inadequacy_annotations: (?Array[State] states) -> void
 
     # @rbs (Logger logger) -> void
     def validate_conflicts_within_threshold!: (Logger logger) -> void

@@ -44,6 +44,14 @@ RSpec.describe Lrama::Bitmap do
     end
   end
 
+  describe ".each" do
+    it "yields only set positions in ascending order" do
+      bits = described_class.from_array([130, 64, 0])
+      expect { |b| described_class.each(bits, &b) }.to yield_successive_args(0, 64, 130)
+      expect { |b| described_class.each(0, &b) }.not_to yield_control
+    end
+  end
+
   describe '.any?' do
     it 'returns false without yielding for an empty bitmap' do
       expect(described_class.any?(0) { raise 'unexpected bit' }).to be(false)

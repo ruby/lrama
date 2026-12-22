@@ -331,16 +331,7 @@ module Lrama
         # ErrorActionNumber entries are dropped instead.
         entries = reduce_and_error_entries(state, default_rule)
 
-        if state.core? && !@eliminate_unit_rules
-          sc = state.shared_closure
-          k_syms = state.k_syms
-          collect_core_gotos(state, sc, k_syms, term_count)
-          if sc && entries.nil? && state.not_selected_shifts == 0 && (k_syms.empty? || k_syms[0] >= term_count)
-            row = (shared_rows[sc] ||= core_shift_row(state, sc, k_syms, term_count))
-          else
-            row = core_shift_row(state, sc, k_syms, term_count)
-          end
-        else
+        if @eliminate_unit_rules
           row = [] #: Array[Integer]
           # Shift is selected when S/R conflict exists.
           state.selected_term_transitions.each do |shift|
@@ -350,6 +341,15 @@ module Lrama
             k = nterm_number_to_sequence_number(goto.next_sym.number)
             (@goto_froms[k] ||= []) << state.id
             (@goto_tos[k] ||= []) << follow_eliminated_unit_rules(state, goto.to_state).id
+          end
+        else
+          sc = state.shared_closure
+          own_syms = state.own_syms
+          collect_core_gotos(state, sc, own_syms, term_count)
+          if sc && entries.nil? && state.not_selected_shifts == 0 && (own_syms.empty? || own_syms[0] >= term_count)
+            row = (shared_rows[sc] ||= core_shift_row(state, sc, own_syms, term_count))
+          else
+            row = core_shift_row(state, sc, own_syms, term_count)
           end
         end
 
@@ -403,12 +403,12 @@ module Lrama
     end
 
     # Selected shifts of the state as a flat array of term number and state id.
-    def core_shift_row(state, sc, k_syms, term_count)
+    def core_shift_row(state, sc, own_syms, term_count)
       row = [] #: Array[Integer]
       disabled = state.not_selected_shifts
-      k_dests = state.k_dests
+      own_dests = state.own_dests
       j = 0
-      k_size = k_syms.size
+      own_size = own_syms.size
       if sc
         c_syms = sc.syms
         c_dests = sc.dests
@@ -416,12 +416,12 @@ module Lrama
         size = sc.term_count
         while i < size
           n = c_syms[i]
-          while j < k_size && (k = k_syms[j]) < n
-            row << k << k_dests[j].id unless disabled[k] == 1
+          while j < own_size && (k = own_syms[j]) < n
+            row << k << own_dests[j].id unless disabled[k] == 1
             j += 1
           end
-          if j < k_size && k_syms[j] == n
-            row << n << k_dests[j].id unless disabled[n] == 1
+          if j < own_size && own_syms[j] == n
+            row << n << own_dests[j].id unless disabled[n] == 1
             j += 1
           else
             row << n << c_dests[i].id unless disabled[n] == 1
@@ -429,28 +429,28 @@ module Lrama
           i += 1
         end
       end
-      while j < k_size && (k = k_syms[j]) < term_count
-        row << k << k_dests[j].id unless disabled[k] == 1
+      while j < own_size && (k = own_syms[j]) < term_count
+        row << k << own_dests[j].id unless disabled[k] == 1
         j += 1
       end
       row
     end
 
-    def collect_core_gotos(state, sc, k_syms, term_count)
+    def collect_core_gotos(state, sc, own_syms, term_count)
       goto_froms = @goto_froms
       tos = @goto_tos
       id = state.id
-      k_dests = state.k_dests
-      k_size = k_syms.size
+      own_dests = state.own_dests
+      own_size = own_syms.size
       # Skip terms. They are placed first.
       j = 0
-      j += 1 while j < k_size && k_syms[j] < term_count
+      j += 1 while j < own_size && own_syms[j] < term_count
       if sc
         c_syms = sc.syms
         c_dests = sc.dests
         i = sc.term_count
         size = c_syms.size
-        if j == k_size
+        if j == own_size
           while i < size
             k = c_syms[i] - term_count
             (goto_froms[k] ||= []) << id
@@ -461,15 +461,15 @@ module Lrama
         end
         while i < size
           n = c_syms[i]
-          while j < k_size && (k = k_syms[j]) < n
+          while j < own_size && (k = own_syms[j]) < n
             (goto_froms[k - term_count] ||= []) << id
-            (tos[k - term_count] ||= []) << k_dests[j].id
+            (tos[k - term_count] ||= []) << own_dests[j].id
             j += 1
           end
           k = n - term_count
           (goto_froms[k] ||= []) << id
-          if j < k_size && k_syms[j] == n
-            (tos[k] ||= []) << k_dests[j].id
+          if j < own_size && own_syms[j] == n
+            (tos[k] ||= []) << own_dests[j].id
             j += 1
           else
             (tos[k] ||= []) << c_dests[i].id
@@ -477,10 +477,10 @@ module Lrama
           i += 1
         end
       end
-      while j < k_size
-        k = k_syms[j] - term_count
+      while j < own_size
+        k = own_syms[j] - term_count
         (goto_froms[k] ||= []) << id
-        (tos[k] ||= []) << k_dests[j].id
+        (tos[k] ||= []) << own_dests[j].id
         j += 1
       end
     end

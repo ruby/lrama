@@ -3,7 +3,6 @@
 
 require "set"
 require_relative "state/action"
-require_relative "state/inadequacy_annotation"
 require_relative "state/item"
 require_relative "state/reduce_reduce_conflict"
 require_relative "state/resolved_conflict"
@@ -12,6 +11,9 @@ require_relative "state/shift_reduce_conflict"
 
 module Lrama
   class State
+    # Full annotations are only needed when inspecting IELR states.
+    autoload :InadequacyAnnotation, File.expand_path("state/inadequacy_annotation", File.dirname(__FILE__))
+
     # TODO: rbs-inline 0.11.0 doesn't support instance variables.
     #       Move these type declarations above instance variable definitions, once it's supported.
     #       see: https://github.com/soutaro/rbs-inline/pull/149
@@ -19,12 +21,9 @@ module Lrama
     # @rbs!
     #   type conflict = State::ShiftReduceConflict | State::ReduceReduceConflict
     #   type transition = Action::Shift | Action::Goto
-    #   type item_groups = [Hash[Grammar::Symbol, Array[Item]], Array[Item]]
     #   type lookahead_set = Hash[Item, Bitmap::bitmap]
-    #   type dominant_contributions = Hash[InadequacyAnnotation, Array[InadequacyAnnotation::action]?]
     #   type item_pair = [State, Item]
     #   type item_lookahead_dependencies = Hash[Integer, Array[[State, Item, Array[item_pair]]]]
-    #   type item_origins_cache = Hash[item_pair, Array[item_pair]]
     #   type annotation_key = [Integer, Grammar::Symbol, Array[InadequacyAnnotation::action], Hash[InadequacyAnnotation::action, Bitmap::bitmap?]]
     #   type annotation_indexes = Hash[Integer, Set[annotation_key]]
     #
@@ -32,7 +31,6 @@ module Lrama
     #   @accessing_symbol: Grammar::Symbol
     #   @kernels: Array[Item]
     #   @items: Array[Item]
-    #   @items_to_state: Hash[Array[Item], State]
     #   @conflicts: Array[conflict]
     #   @resolved_conflicts: Array[ResolvedConflict]
     #   @default_reduction_rule: Grammar::Rule?
@@ -41,12 +39,8 @@ module Lrama
     #   @term_transitions: Array[Action::Shift]
     #   @transitions: Array[transition]
     #   @transitions_by_symbol_number: Hash[Integer, transition]
-    #   @internal_dependencies: Hash[Action::Goto, Array[Action::Goto]]
-    #   @successor_dependencies: Hash[Action::Goto, Array[Action::Goto]]
-    #   @dominant_contributions: dominant_contributions?
     #   @predecessor_set: Hash[State, bool]?
     #   @item_index: Hash[[Grammar::Symbol, Integer?, Integer], Array[Item]]?
-    #   @internal_dependency_symbols: Hash[Grammar::Symbol, Hash[Grammar::Symbol, bool]]?
     #   @kernel_indices: Hash[Item, Integer]?
 
     EMPTY = [].freeze #: Array[untyped]
@@ -56,24 +50,24 @@ module Lrama
     attr_reader :kernels #: Array[Item]
     attr_reader :default_reduction_rule #: Grammar::Rule?
 
-    attr_writer :_transitions #: Array[[Grammar::Symbol, Array[Item]]]
     attr_accessor :reduces #: Array[Action::Reduce]
     attr_writer :ielr_isocores #: Array[State]
     attr_accessor :lalr_isocore #: State
-    attr_writer :lookaheads_recomputed #: bool
     attr_writer :follow_kernel_items #: Hash[Action::Goto, Hash[Item, bool]]
     attr_writer :always_follows #: Hash[Action::Goto, Bitmap::bitmap]
     attr_writer :goto_follows #: Hash[Action::Goto, Bitmap::bitmap]
 
     # The transitions of a state which States creates are kept in a compact
     # form ("core"): the transitions coming only from closure items are shared
-    # with all states of the same closure (SharedClosure), and only the
-    # transitions which kernel items take part in are stored in the state.
+    # with all states of the same closure (SharedClosure), and the state stores
+    # only its own transitions, which replace the shared ones by the same
+    # symbols. They are the transitions which kernel items take part in, and
+    # the ones which IELR redirected.
     # Transition objects and the other views are built from it on demand.
     attr_reader :shared_closure #: SharedClosure?
-    attr_reader :k_syms #: Array[Integer]
-    attr_reader :k_items #: Array[Array[Item]]
-    attr_reader :k_dests #: Array[State]
+    attr_reader :own_syms #: Array[Integer]
+    attr_reader :own_to_items #: Array[Array[Item]]
+    attr_reader :own_dests #: Array[State]
     # Bitmap of the terms whose shift is disabled by the conflict resolution.
     attr_accessor :not_selected_shifts #: Bitmap::bitmap
     attr_writer :term_bits #: Bitmap::bitmap
@@ -84,31 +78,49 @@ module Lrama
       @accessing_symbol = accessing_symbol
       @kernels = kernels.freeze
       @items = @kernels
-      # Manage relationships between items to state
-      # to resolve next state
-      @items_to_state = {}
       @default_reduction_rule = nil
       @lalr_isocore = self
-      @lookaheads_recomputed = false
       @not_selected_shifts = 0
-      @core = false
+      # Set the others in the same order in all states too. Ruby accesses instance
+      # variables slowly once the objects of a class have too many orders of them.
+      @shared_closure = nil
+      @own_syms = EMPTY
+      @own_to_items = EMPTY
+      @own_dests = EMPTY
+      @reduces = EMPTY
+      @term_bits = nil
+      @conflicts = nil
+      @resolved_conflicts = nil
+      @closure = nil
+      @item_index = nil
+      @kernel_indices = nil
+      @transitions = nil
+      @nterm_transitions = nil
+      @term_transitions = nil
+      @transitions_by_symbol_number = nil
+      @lane_items = nil
+      @ielr_isocores = nil
+      @ielr_tables = nil
+      @item_lookahead_set = nil
+      @predecessors = nil
+      @predecessor_set = nil
+      @follow_kernel_items = nil
+      @always_follows = nil
+      @goto_follows = nil
+      @annotation_list = nil
+      @inadequacy_list = nil
+      @lhs_contributions = nil
+      @lookahead_set_filters = nil
     end
 
-    # @rbs (SharedClosure? shared_closure, Array[Integer] k_syms, Array[Array[Item]] k_items, Array[State] k_dests, Array[Action::Reduce] reduces) -> void
-    def setup_core(shared_closure, k_syms, k_items, k_dests, reduces)
-      @core = true
+    # @rbs (SharedClosure? shared_closure, Array[Integer] own_syms, Array[Array[Item]] own_to_items, Array[State] own_dests, Array[Action::Reduce] reduces) -> void
+    def setup_core(shared_closure, own_syms, own_to_items, own_dests, reduces)
       @shared_closure = shared_closure
-      @k_syms = k_syms
-      @k_items = k_items
-      @k_dests = k_dests
+      @own_syms = own_syms.freeze
+      @own_to_items = own_to_items.freeze
+      @own_dests = own_dests.freeze
       @reduces = reduces
       @items = nil
-      @items_to_state = nil
-    end
-
-    # @rbs () -> bool
-    def core?
-      @core
     end
 
     # A state with the same core as this state (an IELR isocore).
@@ -117,7 +129,7 @@ module Lrama
     def core_copy(id)
       state = State.new(id, @accessing_symbol, @kernels)
       reduces = @reduces.map { |reduce| Action::Reduce.new(reduce.item) }.freeze
-      state.setup_core(@shared_closure, @k_syms, @k_items, @k_dests, reduces)
+      state.setup_core(@shared_closure, @own_syms, @own_to_items, @own_dests, reduces)
       state
     end
 
@@ -138,7 +150,7 @@ module Lrama
 
     # @rbs () -> Array[Item]
     def closure
-      @closure || (@core ? (@closure = @shared_closure ? @shared_closure.items : EMPTY) : nil)
+      @closure ||= @shared_closure ? @shared_closure.items : EMPTY
     end
 
     # @rbs () -> Array[Item]
@@ -146,8 +158,7 @@ module Lrama
       @items ||= @kernels + closure
     end
 
-    # States skips the tables of IELR when it proves that no state is split.
-    # They are computed when one of them is referred.
+    # Compute the full IELR tables on first access.
     attr_writer :ielr_tables #: States?
 
     # @rbs () -> Array[InadequacyAnnotation]
@@ -160,32 +171,6 @@ module Lrama
     def predecessors
       @ielr_tables&.resolve_ielr_tables
       @predecessors ||= []
-    end
-
-    # @rbs () -> bool
-    def lookaheads_recomputed
-      @ielr_tables&.resolve_ielr_tables
-      @lookaheads_recomputed
-    end
-
-    # @rbs () -> Hash[Array[Item], State]
-    def items_to_state
-      @items_to_state ||= begin
-        h = {} #: Hash[Array[Item], State]
-        items, dests = core_transitions
-        i = -1
-        items.each { |to_items| h[to_items] = dests[i += 1] }
-        h
-      end
-    end
-
-    # @rbs () -> Array[[Grammar::Symbol, Array[Item]]]
-    def _transitions
-      @_transitions ||= begin
-        items, dests = core_transitions
-        i = -1
-        items.map { |to_items| [dests[i += 1].accessing_symbol, to_items] }.freeze
-      end
     end
 
     # @rbs () -> Array[State]
@@ -215,62 +200,25 @@ module Lrama
     #
     # @rbs () -> Bitmap::bitmap
     def term_bits
-      @term_bits ||=
-        if @core
-          bits = @shared_closure ? @shared_closure.term_bits : 0
-          @k_dests.each do |dest|
-            sym = dest.accessing_symbol
-            bits |= 1 << sym.number if sym.term
-          end
-          bits
-        else
-          bits = 0
-          term_transitions.each { |shift| bits |= 1 << shift.next_sym.number }
-          bits
+      @term_bits ||= begin
+        bits = @shared_closure ? @shared_closure.term_bits : 0
+        @own_dests.each do |dest|
+          sym = dest.accessing_symbol
+          bits |= 1 << sym.number if sym.term
         end
-    end
-
-    # Yields the destinations of all transitions.
-    #
-    # @rbs () { (State) -> void } -> void
-    def each_destination
-      unless @core
-        transitions.each { |transition| yield transition.to_state }
-        return
+        bits
       end
-
-      k_syms = @k_syms
-      if (sc = @shared_closure)
-        c_dests = sc.dests
-        if k_syms.empty?
-          c_dests.each { |dest| yield dest }
-        else
-          c_syms = sc.syms
-          i = 0
-          size = c_syms.size
-          while i < size
-            yield c_dests[i] unless k_syms.include?(c_syms[i])
-            i += 1
-          end
-        end
-      end
-      @k_dests.each { |dest| yield dest }
     end
 
     # Yields the destinations of the transitions except for disabled shifts.
     #
     # @rbs () { (State) -> void } -> void
     def each_selected_destination
-      unless @core
-        selected_transitions.each { |transition| yield transition.to_state }
-        return
-      end
-
       disabled = @not_selected_shifts
-      k_syms = @k_syms
+      own_syms = @own_syms
       if (sc = @shared_closure)
         c_dests = sc.dests
-        if disabled == 0 && k_syms.empty?
+        if disabled == 0 && own_syms.empty?
           c_dests.each { |dest| yield dest }
         else
           c_syms = sc.syms
@@ -278,15 +226,15 @@ module Lrama
           size = c_syms.size
           while i < size
             n = c_syms[i]
-            yield c_dests[i] unless disabled[n] == 1 || k_syms.include?(n)
+            yield c_dests[i] unless disabled[n] == 1 || own_syms.include?(n)
             i += 1
           end
         end
       end
       i = 0
-      size = k_syms.size
+      size = own_syms.size
       while i < size
-        yield @k_dests[i] unless disabled[k_syms[i]] == 1
+        yield @own_dests[i] unless disabled[own_syms[i]] == 1
         i += 1
       end
     end
@@ -296,12 +244,12 @@ module Lrama
     # @rbs () -> [Array[Array[Item]], Array[State]]
     def core_transitions
       sc = @shared_closure
-      return [@k_items, @k_dests] unless sc
+      return [@own_to_items, @own_dests] unless sc
 
-      ks = @k_syms
+      own_syms = @own_syms
       c_items = sc.to_items
       c_dests = sc.dests
-      return [c_items, c_dests] if ks.empty?
+      return [c_items, c_dests] if own_syms.empty?
 
       c_syms = sc.syms
       items = [] #: Array[Array[Item]]
@@ -309,17 +257,17 @@ module Lrama
       i = 0
       j = 0
       n = c_syms.size
-      m = ks.size
+      m = own_syms.size
       while j < m
-        k = ks[j]
+        k = own_syms[j]
         while i < n && c_syms[i] < k
           items << c_items[i]
           dests << c_dests[i]
           i += 1
         end
         i += 1 if i < n && c_syms[i] == k
-        items << @k_items[j]
-        dests << @k_dests[j]
+        items << @own_to_items[j]
+        dests << @own_dests[j]
         j += 1
       end
       while i < n
@@ -330,34 +278,21 @@ module Lrama
       [items, dests]
     end
 
-    # Changes the destination of the transition by the symbol. `to_items` is
-    # used when the transition was shared with the other states of the closure.
-    #
-    # @rbs (Integer sym_number, Array[Item] to_items, State next_state) -> void
-    def core_redirect(sym_number, to_items, next_state)
-      if (j = @k_syms.index(sym_number))
-        @k_dests = @k_dests.dup
-        @k_dests[j] = next_state
-      else
-        j = @k_syms.bsearch_index { |n| n > sym_number } || @k_syms.size
-        @k_syms = @k_syms.dup.insert(j, sym_number)
-        @k_items = @k_items.dup.insert(j, to_items)
-        @k_dests = @k_dests.dup.insert(j, next_state)
-      end
+    # @rbs (Array[Integer] own_syms, Array[Array[Item]] own_to_items, Array[State] own_dests) -> void
+    def replace_core_transitions(own_syms, own_to_items, own_dests)
+      @own_syms = own_syms.freeze
+      @own_to_items = own_to_items.freeze
+      @own_dests = own_dests.freeze
+      @transitions = nil
+      @nterm_transitions = nil
+      @term_transitions = nil
+      @transitions_by_symbol_number = nil
+      @lane_items = nil
     end
 
     # @rbs (State other) -> bool
     def ==(other)
       self.id == other.id
-    end
-
-    # @rbs (Array[Item] closure) -> void
-    def closure=(closure)
-      @closure = closure
-      @items = @kernels + @closure
-      @item_index = nil
-      @internal_dependency_symbols = nil
-      @internal_dependencies = nil
     end
 
     # @rbs () -> Array[Grammar::Symbol]
@@ -372,55 +307,22 @@ module Lrama
       end
     end
 
-    # @rbs (Array[Item] items) -> item_groups
-    def self.group_items(items)
-      transitions = {}.compare_by_identity #: Hash[Grammar::Symbol, Array[Item]]
-      completed = [] #: Array[Item]
-      items.each do |item|
-        if item.end_of_rule?
-          completed << item
-        else
-          (transitions[item.next_sym] ||= []) << item.new_by_next_position
-        end
-      end
-      [transitions, completed]
-    end
-
-    # @rbs (?item_groups? closure_groups) -> void
-    def compute_transitions_and_reduces(closure_groups = nil)
-      transitions, completed = State.group_items(closure_groups ? kernels : items)
-      if closure_groups
-        shifts, empty = closure_groups
-        transitions.merge!(shifts) { |_, kernel_items, closure_items| kernel_items.concat(closure_items) }
-        completed.concat(empty)
-      end
-
-      # Bison visits transitions in symbol number order.
-      self._transitions = transitions.sort_by { |sym, _| sym.number }.freeze
-      # Each reduction carries state-specific lookaheads.
-      self.reduces = completed.map { |item| Action::Reduce.new(item) }.freeze
-    end
-
     # Only IELR annotation propagation needs predecessor/successor pairs.
     # @rbs () -> Hash[State, Array[[Item, Item]]]
     def lane_items
+      @ielr_tables&.resolve_ielr_tables
       @lane_items ||= begin
         lanes = {} #: Hash[State, Array[[Item, Item]]]
-        unless items_to_state.empty?
+        unless transitions.empty?
           items.each do |item|
             next if item.end_of_rule?
-            destination = transitions_by_symbol_number.fetch(item.next_sym.number).to_state
+            # Definition 3.32 follows lanes on the original LALR graph.
+            destination = transitions_by_symbol_number.fetch(item.next_sym.number).to_state.lalr_isocore
             (lanes[destination] ||= []) << [item, item.new_by_next_position]
           end
         end
         lanes
       end
-    end
-
-    # @rbs (Array[Item] items, State next_state) -> void
-    def set_items_to_state(items, next_state)
-      items_to_state[items] = next_state
-      core_redirect(next_state.accessing_symbol.number, items, next_state) if @core
     end
 
     # @rbs (Grammar::Rule rule, Array[Grammar::Symbol] look_ahead) -> void
@@ -453,28 +355,19 @@ module Lrama
 
     # @rbs () -> Array[transition]
     def transitions
-      @transitions ||=
-        if @core
-          items, dests = core_transitions
-          i = -1
-          items.map do |to_items|
-            dest = dests[i += 1]
-            next_sym = dest.accessing_symbol
-            if next_sym.term
-              Action::Shift.new(self, next_sym, to_items, dest)
-            else
-              Action::Goto.new(self, next_sym, to_items, dest)
-            end
-          end
-        else
-          _transitions.map do |next_sym, to_items|
-            if next_sym.term?
-              Action::Shift.new(self, next_sym, to_items, items_to_state[to_items])
-            else
-              Action::Goto.new(self, next_sym, to_items, items_to_state[to_items])
-            end
+      @transitions ||= begin
+        items, dests = core_transitions
+        i = -1
+        items.map do |to_items|
+          dest = dests[i += 1]
+          next_sym = dest.accessing_symbol
+          if next_sym.term
+            Action::Shift.new(self, next_sym, to_items, dest)
+          else
+            Action::Goto.new(self, next_sym, to_items, dest)
           end
         end
+      end
     end
 
     # @rbs () -> Hash[Integer, transition]
@@ -486,35 +379,6 @@ module Lrama
         end
         h
       end
-    end
-
-    # @rbs (transition transition, State next_state) -> void
-    def update_transition(transition, next_state)
-      items_to_state[transition.to_items] = next_state
-      core_redirect(transition.next_sym.number, transition.to_items, next_state) if @core
-      next_state.append_predecessor(self)
-      update_transitions_caches(transition)
-    end
-
-    # @rbs () -> void
-    def update_transitions_caches(transition)
-      new_transition =
-        if transition.next_sym.term?
-          Action::Shift.new(self, transition.next_sym, transition.to_items, items_to_state[transition.to_items])
-        else
-          Action::Goto.new(self, transition.next_sym, transition.to_items, items_to_state[transition.to_items])
-        end
-
-      transitions.map! do |current_transition|
-        next current_transition unless current_transition.next_sym == transition.next_sym
-
-        follow_kernel_items[new_transition] = follow_kernel_items.delete(current_transition)
-        always_follows[new_transition] = always_follows.delete(current_transition)
-        new_transition
-      end
-      @nterm_transitions = nil
-      @term_transitions = nil
-      @transitions_by_symbol_number = nil
     end
 
     # @rbs () -> Array[transition]
@@ -626,9 +490,8 @@ module Lrama
 
     # Definition 3.40 (propagate_lookaheads)
     #
-    # @rbs (State next_state) -> lookahead_set
-    def propagate_lookaheads(next_state)
-      filters = next_state.lookahead_set_filters
+    # @rbs (State next_state, ?lookahead_set filters) -> lookahead_set
+    def propagate_lookaheads(next_state, filters = next_state.lookahead_set_filters)
       sets = {} #: lookahead_set
       sets.compare_by_identity
       next_state.kernels.each {|next_kernel|
@@ -649,27 +512,6 @@ module Lrama
         sets[next_kernel] = lookahead_sets & filter
       }
       sets
-    end
-
-    # Definition 3.43 (is_compatible)
-    #
-    # @rbs (lookahead_set filtered_lookahead, ?dominant_contributions incoming_contributions) -> bool
-    def is_compatible?(filtered_lookahead, incoming_contributions = {})
-      return true if !lookaheads_recomputed || filtered_lookahead == item_lookahead_set
-
-      # Annotations are fixed during state splitting.
-      stored_contributions = (@dominant_contributions ||= {})
-      @lalr_isocore.annotation_list.all? {|annotation|
-        a = stored_contributions.fetch(annotation) {
-          stored_contributions[annotation] = annotation.dominant_contribution(item_lookahead_set, kernels)
-        }
-        next true if a.nil?
-
-        b = incoming_contributions.fetch(annotation) {
-          incoming_contributions[annotation] = annotation.dominant_contribution(filtered_lookahead, kernels)
-        }
-        b.nil? || a == b
-      }
     end
 
     # Definition 3.38 (lookahead_set_filters)
@@ -696,15 +538,28 @@ module Lrama
     #
     # @rbs () -> Hash[Grammar::Symbol, Array[Action::Shift | Action::Reduce]]
     def inadequacy_list
-      return @inadequacy_list if @inadequacy_list
+      @ielr_tables&.resolve_ielr_tables
+      @inadequacy_list || compute_inadequacy_list
+    end
 
+    # Definition 3.27 (inadequacy_lists). A redirected shift still contributed
+    # to the conflict at its original LALR destination.
+    #
+    # @rbs (?Array[Action::Reduce]? lalr_reductions) -> Hash[Grammar::Symbol, Array[Action::Shift | Action::Reduce]]
+    def compute_inadequacy_list(lalr_reductions = nil)
       inadequacy_list = {}
 
       term_transitions.each do |shift|
-        inadequacy_list[shift.next_sym] ||= []
-        inadequacy_list[shift.next_sym] << shift.dup
+        dest = shift.to_state
+        action =
+          if lalr_reductions && dest.split_state?
+            Action::Shift.new(self, shift.next_sym, shift.to_items, dest.lalr_isocore)
+          else
+            shift.dup
+          end
+        inadequacy_list[shift.next_sym] = [action]
       end
-      reduces.each do |reduce|
+      (lalr_reductions || reduces).each do |reduce|
         next if reduce.look_ahead.nil?
 
         reduce.look_ahead.each do |token|
@@ -750,54 +605,58 @@ module Lrama
     #
     # @rbs (State predecessor, ?Array[InadequacyAnnotation] annotations, ?annotation_indexes indexes) -> bool
     def annotate_predecessor(predecessor, annotations = annotation_list, indexes = {})
-      always_contributions = {} #: Hash[Grammar::Symbol, Hash[Item, bool]]
+      # The same token can reach several actions through the same kernel.
+      lhs = [] #: Array[Hash[Grammar::Symbol, Hash[Item, bool]]?]
       propagating_list = []
-      annotations.each {|annotation|
-        always_by_kernel = always_contributions[annotation.token] ||= {}.compare_by_identity
-        contribution_matrix = {}
+      annotations.each do |annotation|
+        token = annotation.token
         propagates = false
-        annotation.contribution_matrix.each {|action, contributions|
-          if contributions.nil?
-            contribution_matrix[action] = nil
-          elsif Bitmap.any?(contributions) {|index|
-            kernel = kernels[index]
-            kernel.position == 1 && always_by_kernel.fetch(kernel) {
-              always_by_kernel[kernel] = predecessor.lhs_contributions(kernel.lhs, annotation.token).empty?
-            }
-          }
-            contribution_matrix[action] = nil
-          else
-            cs = 0
-            predecessor.lane_items[self].each {|pred_kernel, kernel|
-              next unless contributions[kernel_indices.fetch(kernel)] == 1
+        matrix = annotation.contribution_matrix.transform_values do |contributions|
+          next unless contributions
 
-              if kernel.position == 1
-                # Enclosing rules can contribute through kernels outside this transition lane.
-                predecessor.lhs_contributions(kernel.lhs, annotation.token).each do |contributing_kernel, contributes|
-                  cs |= (1 << predecessor.kernel_indices.fetch(contributing_kernel)) if contributes
-                end
-              else
-                pred_index = predecessor.kernel_indices[pred_kernel]
-                next unless pred_index
-                cs |= (1 << pred_index) if predecessor.item_lookahead_set[pred_kernel][annotation.token.number] == 1
-              end
-            }
-            propagates = true if cs != 0
-            contribution_matrix[action] = cs
-          end
-        }
+          bits = predecessor_contributions(predecessor, contributions, token, lhs)
+          propagates = true if bits && bits != 0
+          bits
+        end
 
         # Observation 3.33 (Simple Split-Stable Dominance)
-        #
-        # If all of contributions in the contribution_matrix are
-        # always contribution or never contribution, we can stop annotate propagations
-        # to the predecessor state.
+        # Propagation stops when every action is either always or never possible.
         next unless propagates
 
-        propagated = InadequacyAnnotation.new(annotation.state, annotation.token, annotation.actions, contribution_matrix)
+        propagated = InadequacyAnnotation.new(annotation.state, token, annotation.actions, matrix)
         propagating_list << propagated unless propagated.split_stable?
-      }
+      end
       predecessor.append_annotation_list(propagating_list, indexes)
+    end
+
+    # Definition 3.32 (annotate_predecessor). A token that always follows
+    # a contributing first-position item makes this action unconditional.
+    #
+    # @rbs (State predecessor, Bitmap::bitmap contributions, Grammar::Symbol token, Array[Hash[Grammar::Symbol, Hash[Item, bool]]?] lhs) -> Bitmap::bitmap?
+    def predecessor_contributions(predecessor, contributions, token, lhs)
+      return 0 if contributions == 0
+      return nil if Bitmap.any?(contributions) do |index|
+        kernel = kernels[index]
+        next false unless kernel.position == 1
+        by_token = lhs[index] ||= {}
+        (by_token[token] ||= predecessor.lhs_contributions(kernel.lhs, token)).empty?
+      end
+
+      bits = 0
+      predecessor.lane_items[self].each do |pred_kernel, kernel|
+        index = kernel_indices.fetch(kernel)
+        next if contributions[index] == 0
+
+        if kernel.position == 1
+          # Enclosing rules can contribute through kernels outside this lane.
+          (lhs[index] || raise).fetch(token).each do |item, contributes|
+            bits |= 1 << predecessor.kernel_indices.fetch(item) if contributes
+          end
+        elsif (pred_index = predecessor.kernel_indices[pred_kernel])
+          bits |= 1 << pred_index if predecessor.item_lookahead_set[pred_kernel][token.number] == 1
+        end
+      end
+      bits
     end
 
     # @rbs (Array[InadequacyAnnotation] propagating_list, ?annotation_indexes indexes) -> bool
@@ -884,7 +743,6 @@ module Lrama
     # @rbs (lookahead_set k) -> void
     def item_lookahead_set=(k)
       @item_lookahead_set = k
-      @dominant_contributions = nil
     end
 
     # @rbs (Item item) -> Array[[State, Item]]
@@ -925,79 +783,6 @@ module Lrama
         .select {|kernel| @lalr_isocore.follow_kernel_items[goto][kernel] }
         .map {|kernel| item_lookahead_set[kernel] }
         .reduce(@lalr_isocore.always_follows[goto]) {|result, bitmap| result | bitmap }
-    end
-
-    # Definition 3.8 (Goto Follows Internal Relation)
-    #
-    # @rbs (Action::Goto goto) -> Array[Action::Goto]
-    def internal_dependencies(goto)
-      @internal_dependencies ||= {}.compare_by_identity
-      return @internal_dependencies[goto] if @internal_dependencies[goto]
-
-      dependency_symbols = (@internal_dependency_symbols ||= begin
-        # @type var symbols: Hash[Grammar::Symbol, Hash[Grammar::Symbol, bool]]
-        symbols = {}
-        items.each do |item|
-          next unless item.position == 0
-          next_sym = item.next_sym
-          next unless next_sym && item.symbols_after_transition.all?(&:nullable)
-          (symbols[next_sym] ||= {})[item.lhs] = true
-        end
-        symbols
-      end)
-      syms = dependency_symbols[goto.next_sym]
-      @internal_dependencies[goto] = syms ? nterm_transitions.select {|goto2| syms[goto2.next_sym] } : []
-    end
-
-    # Definition 3.5 (Goto Follows Successor Relation)
-    #
-    # @rbs (Action::Goto goto) -> Array[Action::Goto]
-    def successor_dependencies(goto)
-      @successor_dependencies ||= {}.compare_by_identity
-      return @successor_dependencies[goto] if @successor_dependencies[goto]
-
-      @successor_dependencies[goto] = goto.to_state.nterm_transitions.select {|next_goto| next_goto.next_sym.nullable }
-    end
-
-    # Definition 3.9 (Goto Follows Predecessor Relation)
-    #
-    # @rbs (Action::Goto goto, ?item_origins_cache cache) -> Array[Action::Goto]
-    def predecessor_dependencies(goto, cache = {})
-      state_items = []
-      @kernels.select {|kernel|
-        kernel.position > 0 && kernel.next_sym == goto.next_sym && kernel.symbols_after_transition.all?(&:nullable)
-      }.each do |item|
-        state_items.concat(item_origins(item, cache))
-      end
-
-      state_items.map {|state, item|
-        state.transitions_by_symbol_number[item.lhs.number] #: Action::Goto
-      }.uniq
-    end
-
-    # @rbs (Item item, item_origins_cache cache) -> Array[item_pair]
-    def item_origins(item, cache)
-      stack = [[self, item]] #: Array[item_pair]
-      while (key = stack.last)
-        state, current = key
-        if cache.key?(key)
-          stack.pop
-        elsif current.position == 0
-          cache[key] = [key]
-          stack.pop
-        else
-          predecessors = state.predecessors_with_item(current)
-          pending = predecessors.reject {|pair| cache.key?(pair) }
-          if pending.empty?
-            cache[key] = predecessors.reverse.flat_map {|pair| cache.fetch(pair) }.uniq
-            stack.pop
-          else
-            stack.concat(pending)
-          end
-        end
-      end
-
-      cache.fetch([self, item])
     end
   end
 end

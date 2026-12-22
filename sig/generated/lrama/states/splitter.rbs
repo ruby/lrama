@@ -1,0 +1,56 @@
+# Generated from lib/lrama/states/splitter.rb with RBS::Inline
+
+module Lrama
+  class States
+    # IELR(1) state splitting on compact LALR(1) states. Definition numbers refer to
+    # Denny and Malloy, "The IELR(1) algorithm for generating minimal LR(1) parser
+    # tables for non-LR(1) grammars with conflict resolution", Sections 3.3-3.6.
+    # https://doi.org/10.1016/j.scico.2009.08.001
+    class Splitter
+      type contribution_matrix = Array[Integer]
+
+      @lalr: LalrAutomaton
+
+      @isocores: Isocores?
+
+      EMPTY: Array[untyped]
+
+      # Definition 3.27 (inadequacy_lists). Only reductions can lose lookaheads
+      # during splitting. Keep one copy per reduction, not one per token.
+      attr_reader lalr_reductions: Hash[State, Array[State::Action::Reduce]]
+
+      # State IDs in redirect order, for the predecessor lists in IELR reports.
+      attr_reader redirects: Array[[ Integer, Integer ]]
+
+      # Section 3.8.1 (Phase 3 orphans). A redirect does not retract tokens
+      # that have already reached the previous isocore.
+      attr_reader phase_3_lookaheads: Array[[ Array[Bitmap::bitmap], Array[Bitmap::bitmap] ]?]
+
+      # Lookahead sets of the reductions of the states which have isocores, after
+      # states are split: for the ID of a state, the bitmaps of its reductions in
+      # the order of State#reduces. The lookahead sets of the other states are the
+      # same as the ones of LALR.
+      attr_reader look_aheads: Hash[Integer, Array[Bitmap::bitmap]]
+
+      # States must be numbered by their position in creation order and have the
+      # compact form, and lookaheads must be the ones of the states.
+      # `creators[id]` is the ID of the state whose transition created the state.
+      #
+      # `closure_bits[nterm]` is the bitmap of the IDs of the rules in the closure of
+      # an item whose dot is before the nonterminal.
+      #
+      # @rbs (Array[State] states, Lookaheads lookaheads, Grammar grammar, Array[Integer] creators, Array[Bitmap::bitmap] closure_bits) -> void
+      def initialize: (Array[State] states, Lookaheads lookaheads, Grammar grammar, Array[Integer] creators, Array[Bitmap::bitmap] closure_bits) -> void
+
+      # Sections 3.4-3.6 (Phases 2-4)
+      #
+      # Splits states and appends the new states to `states`. Returns false if no state is split.
+      #
+      # @rbs () -> bool
+      def split: () -> bool
+
+      # @rbs (Integer id) -> bool
+      def split_state?: (Integer id) -> bool
+    end
+  end
+end

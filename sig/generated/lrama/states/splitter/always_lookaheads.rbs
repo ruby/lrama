@@ -1,0 +1,116 @@
+# Generated from lib/lrama/states/splitter/always_lookaheads.rb with RBS::Inline
+
+module Lrama
+  class States
+    class Splitter
+      # Find tokens common to every context of a kernel item.
+      class AlwaysLookaheads
+        @states: Array[State]
+
+        @lookaheads: Lookaheads
+
+        @rules: Array[Grammar::Rule]
+
+        @term_count: Integer
+
+        @always_stack: Array[Integer]
+
+        @always_known: Array[Array[Bitmap::bitmap?]?]
+
+        @always_lookaheads: Array[Array[Bitmap::bitmap?]?]
+
+        @always_seconds: Array[Hash[Array[State], Array[Bitmap::bitmap]]?]
+
+        @predecessor_always_follows: Array[Hash[Integer, Array[Bitmap::bitmap]]?]
+
+        @leading_nterms: Array[Bitmap::bitmap?]
+
+        @closure_bits: Array[Bitmap::bitmap]
+
+        @closure_follows: Array[Bitmap::bitmap?]
+
+        @first_terms: Array[Bitmap::bitmap?]
+
+        @lalr: LalrAutomaton
+
+        attr_reader constants: Array[Array[Bitmap::bitmap]?]
+
+        # @rbs (LalrAutomaton lalr) -> void
+        def initialize: (LalrAutomaton lalr) -> void
+
+        # A lane ends here for tokens present in every context. Keep them for Phase 3.
+        #
+        # @rbs (Integer state_id, Integer index, Bitmap::bitmap tokens) -> Bitmap::bitmap
+        def variable_tokens: (Integer state_id, Integer index, Bitmap::bitmap tokens) -> Bitmap::bitmap
+
+        private
+
+        # The tokens which are in the lookahead set of the kernel item in every context:
+        # the lookahead sets of all isocores of the state have them, when the state
+        # has an annotation for which they matter. always_follows(p, A) is the one of
+        # the IELR paper.
+        #
+        #   always(q, B: X . b)   = AND { always_follows(p, B)                     | p in pred(q) }
+        #   always(q, B: a X . b) = AND { always(p, B: a . X b) & L(p, B: a . X b) | p in pred(q) }   (a is not empty)
+        #
+        # In the second case the kernel item of a predecessor gets the annotation only
+        # for the tokens of its lookahead set L of LALR. The sets are computed only
+        # for the tokens which are asked.
+        #
+        # @rbs (Integer state_id, Integer index, Bitmap::bitmap tokens) -> Bitmap::bitmap
+        def always_lookaheads: (Integer state_id, Integer index, Bitmap::bitmap tokens) -> Bitmap::bitmap
+
+        # Intersect known predecessors and schedule those whose earlier item is
+        # still needed. A missing item makes the intersection empty.
+        #
+        # @rbs (Integer id, Integer index, Bitmap::bitmap tokens, Array[Integer] stack) -> Bitmap::bitmap
+        def predecessor_always_lookaheads: (Integer id, Integer index, Bitmap::bitmap tokens, Array[Integer] stack) -> Bitmap::bitmap
+
+        # always_lookaheads of a kernel item after the second symbol of a rule.
+        # The kernel items of the predecessors are after the first symbol. Such
+        # items of the same left-hand side in a state have the same lookahead set,
+        # so the result is shared by the states which have the same predecessors.
+        #
+        # @rbs (Integer state_id, State::Item kernel, Bitmap::bitmap tokens) -> Bitmap::bitmap
+        def always_second_lookaheads: (Integer state_id, State::Item kernel, Bitmap::bitmap tokens) -> Bitmap::bitmap
+
+        # The tokens which always follow the transition by the nonterminal in every predecessor of the state.
+        #
+        # @rbs (State state, Integer nterm, Bitmap::bitmap tokens) -> Bitmap::bitmap
+        def predecessor_always_follows: (State state, Integer nterm, Bitmap::bitmap tokens) -> Bitmap::bitmap
+
+        # Intersect always_follows over the predecessors sharing each closure.
+        #
+        # @rbs (Array[untyped] list, Integer nterm, Bitmap::bitmap value) -> Bitmap::bitmap
+        def closure_predecessor_always_follows: (Array[untyped] list, Integer nterm, Bitmap::bitmap value) -> Bitmap::bitmap
+
+        # Exclude states whose kernel transitions override the shared transition.
+        #
+        # @rbs (State::SharedClosure sc, Integer sym, GotoFollows info, Bitmap::bitmap value) -> Bitmap::bitmap
+        def impure_closure_always_follows: (State::SharedClosure sc, Integer sym, GotoFollows info, Bitmap::bitmap value) -> Bitmap::bitmap
+
+        # Terms which can be read after the transition by the nonterminal from any
+        # state: the ones after the nonterminal in the rules of its own closure, like
+        # `t` of a left recursive rule `A: A t ...`. A closure with a rule of the
+        # nonterminal has all of these rules.
+        #
+        # @rbs (Integer nterm) -> Bitmap::bitmap
+        def closure_follows: (Integer nterm) -> Bitmap::bitmap
+
+        # Terms at the beginning of the rules in the closure of the nonterminal.
+        # They can be shifted where the dot is before the nonterminal.
+        #
+        # @rbs (Integer nterm) -> Bitmap::bitmap
+        def first_terms: (Integer nterm) -> Bitmap::bitmap
+
+        # Nonterminals which the nonterminal derives at its beginning followed only by
+        # nullable symbols, as a bitmap of symbol numbers. What follows the nonterminal
+        # follows them too, in every state which has the rules of the nonterminal in
+        # its closure.
+        #
+        # @rbs (Integer nterm) -> Bitmap::bitmap
+        def leading_nterms: (Integer nterm) -> Bitmap::bitmap
+      end
+    end
+  end
+end

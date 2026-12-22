@@ -34,6 +34,15 @@ module Lrama
       a
     end
 
+    # @rbs (bitmap int) { (Integer) -> void } -> void
+    def self.each(int)
+      while int > 0
+        bit = int & -int
+        yield bit.bit_length - 1
+        int ^= bit
+      end
+    end
+
     # @rbs (bitmap int) { (Integer) -> bool } -> bool
     def self.any?(int)
       while int > 0

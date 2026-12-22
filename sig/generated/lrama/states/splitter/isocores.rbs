@@ -1,0 +1,75 @@
+# Generated from lib/lrama/states/splitter/isocores.rb with RBS::Inline
+
+module Lrama
+  class States
+    class Splitter
+      # Section 3.5 (Phase 3). Split states in creation order and record redirects.
+      class Isocores
+        @lalr: LalrAutomaton
+
+        @filters: LookaheadSetFilters
+
+        @lalr_count: Integer
+
+        @isocore_ids: Array[Array[Integer]?]
+
+        @item_lookahead_sets: Array[Array[Bitmap::bitmap]?]
+
+        @incoming: Array[Bitmap::bitmap]
+
+        attr_reader transitions: Transitions
+
+        attr_reader lalr_isocores: Array[Integer]
+
+        attr_reader phase_3_lookaheads: Array[[ Array[Bitmap::bitmap], Array[Bitmap::bitmap] ]?]
+
+        # @rbs (LalrAutomaton lalr, LookaheadSetFilters filters) -> void
+        def initialize: (LalrAutomaton lalr, LookaheadSetFilters filters) -> void
+
+        # Definition 3.45 (split_states)
+        #
+        # Skip transitions to states without annotations. Track isocores in
+        # creation order (Definitions 3.36-3.37) and record which states have
+        # received their first lookahead sets (Definition 3.41).
+        #
+        # @rbs () -> bool
+        def split_states: () -> bool
+
+        # Whether an isocore of the state of the ID was created.
+        #
+        # @rbs (Integer id) -> bool
+        def split_state?: (Integer id) -> bool
+
+        # Creates the new states and changes the destinations of transitions.
+        #
+        # @rbs () -> void
+        def apply: () -> void
+
+        private
+
+        # Definition 3.47 (compute_state)
+        #
+        # @rbs (Integer state, Integer index) -> Integer?
+        def compute_state: (Integer state, Integer index) -> Integer?
+
+        # Definition 3.46 (merge_lookaheads), lines 10-15. Visit successors
+        # depth first with an explicit stack so long rules cannot exhaust Ruby's stack.
+        #
+        # @rbs (Integer merged, Array[Integer] stack, LookaheadsRecomputed recomputed) -> void
+        def propagate_merged_lookaheads: (Integer merged, Array[Integer] stack, LookaheadsRecomputed recomputed) -> void
+
+        # Definition 3.47 (compute_state), lines 13-19
+        #
+        # @rbs (Integer lalr_isocore, Array[Bitmap::bitmap] item_lookahead_sets) -> Integer
+        def add_isocore: (Integer lalr_isocore, Array[Bitmap::bitmap] item_lookahead_sets) -> Integer
+
+        # Definition 3.46 (merge_lookaheads), lines 1-9
+        #
+        # Return true when new lookaheads need to be propagated by compute_state.
+        #
+        # @rbs (Integer state, Array[Bitmap::bitmap] incoming) -> bool
+        def merge_lookaheads: (Integer state, Array[Bitmap::bitmap] incoming) -> bool
+      end
+    end
+  end
+end

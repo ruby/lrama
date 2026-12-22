@@ -1,0 +1,157 @@
+# Generated from lib/lrama/states/splitter/annotation_lists.rb with RBS::Inline
+
+module Lrama
+  class States
+    class Splitter
+      # An annotation of an inadequacy (a token on which a state has two or more
+      # actions) tells, for each action, the kernel items whose lookahead sets make
+      # the action possible. Almost all annotations have one such action, and the
+      # other actions are always possible. Whether two contexts of a state agree on
+      # such an annotation depends only on these kernel items and the token: the
+      # action is possible in both contexts or in none of them. Which inadequacy it
+      # is does not matter.
+      #
+      # So these annotations are kept as "lanes": a set of kernel items of a state
+      # with the tokens which reach it. The tokens of all inadequacies are propagated
+      # to predecessors at once as bitmaps.
+      #
+      # Most of the tokens are in the lookahead set of the kernel item whatever the
+      # context is, like an operator after an operand. They are the same in all
+      # isocores of a state, so they can not make a difference between contexts,
+      # and their lanes end there. See AlwaysLookaheads.
+      #
+      # Annotations with two or more actions which depend on the context, like the
+      # ones of most reduce/reduce conflicts, keep their full contribution matrices
+      # and are propagated one by one.
+      #
+      # Section 3.4 (Phase 2). Propagate lanes and full contribution matrices.
+      class AnnotationLists
+        @symbols: Array[Grammar::Symbol]
+
+        @manifestation_count: Integer
+
+        @annotation_keys: Hash[[ Integer, Integer, contribution_matrix ], bool]
+
+        @annotation_queue: Array[[ Integer, InadequacyManifestation, contribution_matrix ]]
+
+        @sr_unstable: Hash[Integer, Bitmap::bitmap]?
+
+        @lalr: LalrAutomaton
+
+        attr_reader lalr_reductions: Hash[State, Array[State::Action::Reduce]]
+
+        attr_reader annotation_lists: Array[Array[[ InadequacyManifestation, contribution_matrix ]]?]
+
+        attr_reader constants: Array[Array[Bitmap::bitmap]?]
+
+        attr_reader lanes: Lanes
+
+        # Whether a predecessor item may not track a token which a kernel item of its
+        # successor tracks. Phase 3 then computes the token only in part. This happens
+        # when an annotation is split-stable at the predecessor and is discarded, and
+        # when a lane or a row has two or more kernel items and the predecessor always
+        # gives the token to one of them, so the others do not track it.
+        attr_reader partial_lookaheads: bool
+
+        # @rbs (LalrAutomaton lalr) -> void
+        def initialize: (LalrAutomaton lalr) -> void
+
+        # @rbs () -> bool
+        def compute: () -> bool
+
+        private
+
+        # Definitions 3.27 (inadequacy_lists) and 3.30 (annotate_manifestation)
+        #
+        # Annotate each inadequacy as soon as its actions are known.
+        #
+        # @rbs () -> void
+        def annotate_manifestations: () -> void
+
+        # Definition 3.30 (annotate_manifestation) and Observation 3.34 (Useless Inadequacy Annotations)
+        #
+        # Annotations of the tokens on which the state shifts or reduces by a rule.
+        # The reduction can win or make the token an error only by precedence. The
+        # annotation of a token is split-stable and discarded when the shift wins.
+        #
+        # @rbs (State state, State::Action::Reduce reduce, Bitmap::bitmap tokens) -> void
+        def annotate_shift_reduce: (State state, State::Action::Reduce reduce, Bitmap::bitmap tokens) -> void
+
+        # Tokens which a reduction of the precedence wins against or makes errors, for each precedence.
+        #
+        # @rbs () -> Hash[Integer, Bitmap::bitmap]
+        def shift_reduce_unstable: () -> Hash[Integer, Bitmap::bitmap]
+
+        # Definitions 3.30 (annotate_manifestation) and 3.31 (compute_lhs_contributions)
+        #
+        # Annotations of the tokens which two or more reductions are possible on.
+        #
+        # @rbs (State state, Bitmap::bitmap tokens) -> void
+        def annotate_reductions: (State state, Bitmap::bitmap tokens) -> void
+
+        # Definition 3.30 (annotate_manifestation), nonempty reductions
+        #
+        # Kernel items which contribute to the reduction of the item, as a bitmap of
+        # their indexes: the items at the end of the rules which are equal to the rule
+        # of the item (Grammar::Rule#==).
+        #
+        # @rbs (State state, State::Item item) -> Integer
+        def reduction_contributions: (State state, State::Item item) -> Integer
+
+        # Definition 3.31 (compute_lhs_contributions), after excluding always_follows
+        #
+        # Yields the kernel items of `follow_kernel_items` whose lookahead sets have a token, for
+        # each group of the tokens which have the same ones.
+        #
+        # @rbs (State state, Integer follow_kernel_items, Bitmap::bitmap tokens) { (Integer, Bitmap::bitmap) -> void } -> void
+        def each_lhs_contribution: (State state, Integer follow_kernel_items, Bitmap::bitmap tokens) { (Integer, Bitmap::bitmap) -> void } -> void
+
+        # Definition 3.29 (annotation_lists)
+        #
+        # Adds an annotation to the state unless the state has the same one.
+        #
+        # @rbs (Integer state_id, InadequacyManifestation inadequacy, contribution_matrix contribution_matrix) -> void
+        def add_annotation: (Integer state_id, InadequacyManifestation inadequacy, contribution_matrix contribution_matrix) -> void
+
+        # Definition 3.29 (annotation_lists)
+        #
+        # Propagate both representations to predecessors until no annotation is added.
+        #
+        # @rbs () -> void
+        def compute_annotation_lists: () -> void
+
+        # Definition 3.32 (annotate_predecessor), for tokens sharing a lane
+        #
+        # @rbs (Integer id, Integer contributions, Bitmap::bitmap tokens) -> void
+        def annotate_lane_predecessors: (Integer id, Integer contributions, Bitmap::bitmap tokens) -> void
+
+        # Definition 3.32 (annotate_predecessor), for one predecessor of a lane
+        #
+        # @rbs (Array[State::Item] kernels, Integer contributions, State pred, Bitmap::bitmap tokens) -> void
+        def annotate_lane_predecessor: (Array[State::Item] kernels, Integer contributions, State pred, Bitmap::bitmap tokens) -> void
+
+        # Definition 3.32 (annotate_predecessor), for a shared closure after the first symbol
+        #
+        # @rbs (State::SharedClosure sc, Integer ci, Integer nterm, Bitmap::bitmap tokens) -> void
+        def annotate_closure_lane: (State::SharedClosure sc, Integer ci, Integer nterm, Bitmap::bitmap tokens) -> void
+
+        # Definition 3.32 (annotate_predecessor)
+        #
+        # Return the tokens always present and the predecessor items contributing the rest.
+        #
+        # @rbs [T] (Array[State::Item] kernels, Integer contributions, State pred) { (Bitmap::bitmap, Integer) -> T } -> T
+        def lane_dependencies: [T] (Array[State::Item] kernels, Integer contributions, State pred) { (Bitmap::bitmap, Integer) -> T } -> T
+
+        # Definition 3.32 (annotate_predecessor), for a full contribution matrix
+        #
+        # @rbs (Integer state_id, InadequacyManifestation inadequacy, contribution_matrix contribution_matrix) -> void
+        def annotate_predecessors: (Integer state_id, InadequacyManifestation inadequacy, contribution_matrix contribution_matrix) -> void
+
+        # Definition 3.15 (Predecessors)
+        #
+        # @rbs (State state) { (State) -> void } -> void
+        def each_predecessor: (State state) { (State) -> void } -> void
+      end
+    end
+  end
+end

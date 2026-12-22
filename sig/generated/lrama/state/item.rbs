@@ -95,9 +95,6 @@ module Lrama
       # @rbs () -> Array[Grammar::Symbol]
       def symbols_after_dot: () -> Array[Grammar::Symbol]
 
-      # @rbs () -> Array[Grammar::Symbol]
-      def symbols_after_transition: () -> Array[Grammar::Symbol]
-
       # @rbs () -> ::String
       def to_s: () -> ::String
 

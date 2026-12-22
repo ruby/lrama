@@ -1,0 +1,31 @@
+# Generated from lib/lrama/states/splitter/goto_follows.rb with RBS::Inline
+
+module Lrama
+  class States
+    class Splitter
+      # Definitions 3.16, 3.20 and 3.24 for one shared closure and nonterminal.
+      class GotoFollows
+        @default: [ Bitmap::bitmap, Integer ]
+
+        @propagated: Bitmap::bitmap
+
+        attr_reader closure_reads: Bitmap::bitmap
+
+        attr_reader dependencies: Hash[Integer, [ Bitmap::bitmap, Integer ]]
+
+        attr_reader always_follows: Bitmap::bitmap
+
+        # @rbs (State::SharedClosure sc, Bitmap::bitmap closure_reads, Hash[Integer, [Bitmap::bitmap, Integer]] dependencies) -> void
+        def initialize: (State::SharedClosure sc, Bitmap::bitmap closure_reads, Hash[Integer, [ Bitmap::bitmap, Integer ]] dependencies) -> void
+
+        # @rbs (Integer id) -> [Bitmap::bitmap, Integer]
+        def for_state: (Integer id) -> [ Bitmap::bitmap, Integer ]
+
+        # Definition 3.32. Each lane token needs to reach the whole closure only once.
+        #
+        # @rbs (Bitmap::bitmap tokens) -> Bitmap::bitmap
+        def unpropagated_tokens: (Bitmap::bitmap tokens) -> Bitmap::bitmap
+      end
+    end
+  end
+end

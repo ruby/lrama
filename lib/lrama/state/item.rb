@@ -166,11 +166,6 @@ module Lrama
         rhs[position..-1]
       end
 
-      # @rbs () -> Array[Grammar::Symbol]
-      def symbols_after_transition # steep:ignore
-        rhs[position+1..-1]
-      end
-
       # @rbs () -> ::String
       def to_s
         "#{lhs.name}: #{display_name}"

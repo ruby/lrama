@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Faster IELR state splitting
+
+Lrama now splits IELR states on the compact automaton. It tracks lookahead
+tokens that can change how a conflict is resolved and reuses the LALR
+lookaheads for states that do not split. IELR reports recover the full
+annotations from the same automaton on demand.
+
+This also fixes the parser generated for some grammars. When a merge changed
+the lookaheads of the state that a transition came from, the transition could
+go to the wrong state and the parser could reject a valid sentence. States that
+become unreachable by the split are removed, so their conflicts are no longer
+counted.
+
 ### Faster reductions in generated parsers
 
 The generated parser finds the state to go to after a reduction with fewer

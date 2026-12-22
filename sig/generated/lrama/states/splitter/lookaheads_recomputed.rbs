@@ -1,0 +1,50 @@
+# Generated from lib/lrama/states/splitter/lookaheads_recomputed.rb with RBS::Inline
+
+module Lrama
+  class States
+    class Splitter
+      # Definitions 3.41 and 3.46. Bound propagation by the current transition in split_states.
+      class LookaheadsRecomputed
+        @lalr: LalrAutomaton
+
+        @states: Array[State]
+
+        @creators: Array[Integer]
+
+        @main_state: Integer
+
+        @main_sym: Integer
+
+        @bounds: Array[Integer?]
+
+        @bound_stamps: Array[Integer?]
+
+        @stamp: Integer
+
+        # @rbs (LalrAutomaton lalr) -> void
+        def initialize: (LalrAutomaton lalr) -> void
+
+        # The bounds are valid for all recursive merges of this transition.
+        #
+        # @rbs (Integer state, Integer sym) -> void
+        def advance: (Integer state, Integer sym) -> void
+
+        # The smallest number of the symbols by which the state of LALR transits to a state
+        # which the main loop of split_states has not reached, or nil if there is not.
+        # Stop propagation at this transition (Definition 3.46, lines 13-14).
+        #
+        # @rbs (Integer lalr_isocore) -> Integer?
+        def first_unrecomputed_symbol: (Integer lalr_isocore) -> Integer?
+
+        private
+
+        # Definition 3.46 (merge_lookaheads), lines 13-14
+        #
+        # A shared transition only counts if a kernel item does not override it.
+        #
+        # @rbs (State::SharedClosure sc, Array[Integer] own_syms, Integer? bound) -> Integer?
+        def first_unrecomputed_closure_symbol: (State::SharedClosure sc, Array[Integer] own_syms, Integer? bound) -> Integer?
+      end
+    end
+  end
+end
