@@ -36,19 +36,13 @@ RSpec.describe Lrama::States::Splitter do
     end
   end
 
-  it "does not repeat the split check when generating or inspecting a split automaton" do
-    allow(Lrama::States::SplitCheck).to receive(:new).and_raise("redundant split check")
-    states = compute_states(fixture_path("ielr/merged_lookaheads.y"))
-    expect(states.states.flat_map(&:annotation_list)).not_to be_empty
-  end
-
-  it "preserves the resolved actions for a conflict that never needs a split" do
+  it "keeps the original actions of a conflict that never needs a split" do
     source = "%right op\n%%\nexpr: expr op expr | 'n';\n"
     pipeline = Lrama::Pipeline.new
     states = pipeline.compute_states(pipeline.build_grammar(source, "right.y"), ielr: true)
     state = states.states.find { |s| s.resolved_conflicts? }
 
-    expect(state.inadequacy_list.values.first.last.selected_look_ahead.map(&:name)).to eq(["YYEOF"])
+    expect(state.inadequacy_list.values.first.last.selected_look_ahead.map(&:name)).to eq(["YYEOF", "op"])
   end
 
   it "keeps the original conflict and each isocore's filtered lookaheads" do

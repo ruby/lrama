@@ -6,17 +6,11 @@ module Lrama
 
     type transition = Action::Shift | Action::Goto
 
-    type item_groups = [ Hash[Grammar::Symbol, Array[Item]], Array[Item] ]
-
     type lookahead_set = Hash[Item, Bitmap::bitmap]
-
-    type dominant_contributions = Hash[InadequacyAnnotation, Array[InadequacyAnnotation::action]?]
 
     type item_pair = [ State, Item ]
 
     type item_lookahead_dependencies = Hash[Integer, Array[[ State, Item, Array[item_pair] ]]]
-
-    type item_origins_cache = Hash[item_pair, Array[item_pair]]
 
     type annotation_key = [ Integer, Grammar::Symbol, Array[InadequacyAnnotation::action], Hash[InadequacyAnnotation::action, Bitmap::bitmap?] ]
 
@@ -29,8 +23,6 @@ module Lrama
     @kernels: Array[Item]
 
     @items: Array[Item]
-
-    @items_to_state: Hash[Array[Item], State]
 
     @conflicts: Array[conflict]
 
@@ -48,17 +40,9 @@ module Lrama
 
     @transitions_by_symbol_number: Hash[Integer, transition]
 
-    @internal_dependencies: Hash[Action::Goto, Array[Action::Goto]]
-
-    @successor_dependencies: Hash[Action::Goto, Array[Action::Goto]]
-
-    @dominant_contributions: dominant_contributions?
-
     @predecessor_set: Hash[State, bool]?
 
     @item_index: Hash[[ Grammar::Symbol, Integer?, Integer ], Array[Item]]?
-
-    @internal_dependency_symbols: Hash[Grammar::Symbol, Hash[Grammar::Symbol, bool]]?
 
     @kernel_indices: Hash[Item, Integer]?
 
@@ -72,15 +56,11 @@ module Lrama
 
     attr_reader default_reduction_rule: Grammar::Rule?
 
-    attr_writer _transitions: Array[[ Grammar::Symbol, Array[Item] ]]
-
     attr_accessor reduces: Array[Action::Reduce]
 
     attr_writer ielr_isocores: Array[State]
 
     attr_accessor lalr_isocore: State
-
-    attr_writer lookaheads_recomputed: bool
 
     attr_writer follow_kernel_items: Hash[Action::Goto, Hash[Item, bool]]
 
@@ -114,9 +94,6 @@ module Lrama
     # @rbs (SharedClosure? shared_closure, Array[Integer] own_syms, Array[Array[Item]] own_to_items, Array[State] own_dests, Array[Action::Reduce] reduces) -> void
     def setup_core: (SharedClosure? shared_closure, Array[Integer] own_syms, Array[Array[Item]] own_to_items, Array[State] own_dests, Array[Action::Reduce] reduces) -> void
 
-    # @rbs () -> bool
-    def core?: () -> bool
-
     # A state with the same core as this state (an IELR isocore).
     #
     # @rbs (Integer id) -> State
@@ -146,15 +123,6 @@ module Lrama
     # @rbs () -> Array[State]
     def predecessors: () -> Array[State]
 
-    # @rbs () -> bool
-    def lookaheads_recomputed: () -> bool
-
-    # @rbs () -> Hash[Array[Item], State]
-    def items_to_state: () -> Hash[Array[Item], State]
-
-    # @rbs () -> Array[[Grammar::Symbol, Array[Item]]]
-    def _transitions: () -> Array[[ Grammar::Symbol, Array[Item] ]]
-
     # @rbs () -> Array[State]
     def ielr_isocores: () -> Array[State]
 
@@ -172,11 +140,6 @@ module Lrama
     # @rbs () -> Bitmap::bitmap
     def term_bits: () -> Bitmap::bitmap
 
-    # Yields the destinations of all transitions.
-    #
-    # @rbs () { (State) -> void } -> void
-    def each_destination: () { (State) -> void } -> void
-
     # Yields the destinations of the transitions except for disabled shifts.
     #
     # @rbs () { (State) -> void } -> void
@@ -187,20 +150,11 @@ module Lrama
     # @rbs () -> [Array[Array[Item]], Array[State]]
     def core_transitions: () -> [ Array[Array[Item]], Array[State] ]
 
-    # Changes the destination of the transition by the symbol. `to_items` is
-    # used when the transition was shared with the other states of the closure.
-    #
-    # @rbs (Integer sym_number, Array[Item] to_items, State next_state) -> void
-    def core_redirect: (Integer sym_number, Array[Item] to_items, State next_state) -> void
-
     # @rbs (Array[Integer] own_syms, Array[Array[Item]] own_to_items, Array[State] own_dests) -> void
     def replace_core_transitions: (Array[Integer] own_syms, Array[Array[Item]] own_to_items, Array[State] own_dests) -> void
 
     # @rbs (State other) -> bool
     def ==: (State other) -> bool
-
-    # @rbs (Array[Item] closure) -> void
-    def closure=: (Array[Item] closure) -> void
 
     # @rbs () -> Array[Grammar::Symbol]
     def nonassoc_error_symbols: () -> Array[Grammar::Symbol]
@@ -208,18 +162,9 @@ module Lrama
     # @rbs () -> Array[Action::Reduce]
     def non_default_reduces: () -> Array[Action::Reduce]
 
-    # @rbs (Array[Item] items) -> item_groups
-    def self.group_items: (Array[Item] items) -> item_groups
-
-    # @rbs (?item_groups? closure_groups) -> void
-    def compute_transitions_and_reduces: (?item_groups? closure_groups) -> void
-
     # Only IELR annotation propagation needs predecessor/successor pairs.
     # @rbs () -> Hash[State, Array[[Item, Item]]]
     def lane_items: () -> Hash[State, Array[[ Item, Item ]]]
-
-    # @rbs (Array[Item] items, State next_state) -> void
-    def set_items_to_state: (Array[Item] items, State next_state) -> void
 
     # @rbs (Grammar::Rule rule, Array[Grammar::Symbol] look_ahead) -> void
     def set_look_ahead: (Grammar::Rule rule, Array[Grammar::Symbol] look_ahead) -> void
@@ -238,12 +183,6 @@ module Lrama
 
     # @rbs () -> Hash[Integer, transition]
     def transitions_by_symbol_number: () -> Hash[Integer, transition]
-
-    # @rbs (transition transition, State next_state) -> void
-    def update_transition: (transition transition, State next_state) -> void
-
-    # @rbs () -> void
-    def update_transitions_caches: () -> void
 
     # @rbs () -> Array[transition]
     def selected_transitions: () -> Array[transition]
@@ -296,11 +235,6 @@ module Lrama
     #
     # @rbs (State next_state, ?lookahead_set filters) -> lookahead_set
     def propagate_lookaheads: (State next_state, ?lookahead_set filters) -> lookahead_set
-
-    # Definition 3.43 (is_compatible)
-    #
-    # @rbs (lookahead_set filtered_lookahead, ?dominant_contributions incoming_contributions) -> bool
-    def is_compatible?: (lookahead_set filtered_lookahead, ?dominant_contributions incoming_contributions) -> bool
 
     # Definition 3.38 (lookahead_set_filters)
     #
@@ -366,23 +300,5 @@ module Lrama
     #
     # @rbs (Grammar::Symbol nterm_token) -> Bitmap::bitmap
     def goto_follow_set: (Grammar::Symbol nterm_token) -> Bitmap::bitmap
-
-    # Definition 3.8 (Goto Follows Internal Relation)
-    #
-    # @rbs (Action::Goto goto) -> Array[Action::Goto]
-    def internal_dependencies: (Action::Goto goto) -> Array[Action::Goto]
-
-    # Definition 3.5 (Goto Follows Successor Relation)
-    #
-    # @rbs (Action::Goto goto) -> Array[Action::Goto]
-    def successor_dependencies: (Action::Goto goto) -> Array[Action::Goto]
-
-    # Definition 3.9 (Goto Follows Predecessor Relation)
-    #
-    # @rbs (Action::Goto goto, ?item_origins_cache cache) -> Array[Action::Goto]
-    def predecessor_dependencies: (Action::Goto goto, ?item_origins_cache cache) -> Array[Action::Goto]
-
-    # @rbs (Item item, item_origins_cache cache) -> Array[item_pair]
-    def item_origins: (Item item, item_origins_cache cache) -> Array[item_pair]
   end
 end

@@ -75,18 +75,10 @@ module Lrama
     # @rbs () -> void
     def resolve_ielr_tables: () -> void
 
-    # Fills follow_kernel_items, always_follows and goto_follows of gotos from
-    # what Lookaheads knows about the gotos. They are the same as the results
-    # of compute_follow_kernel_items, compute_always_follows and
-    # compute_goto_follows, which solve digraphs over all gotos.
+    # Definitions 3.16 (follow_kernel_items), 3.20 (always_follows) and 3.24 (goto_follows)
     #
     # @rbs (Lookaheads lookaheads, ?Array[State] lalr_states) -> void
     def compute_goto_tables: (Lookaheads lookaheads, ?Array[State] lalr_states) -> void
-
-    # Whether IELR is proved to split no state. See SplitCheck.
-    #
-    # @rbs (?Lookaheads? lookaheads) -> bool
-    def splitless_ielr?: (?Lookaheads? lookaheads) -> bool
 
     # @rbs () -> Integer
     def states_count: () -> Integer
@@ -230,8 +222,8 @@ module Lrama
     # @rbs (Array[untyped] saved, Hash[Integer, Array[Bitmap::bitmap]] look_aheads) -> void
     def assign_split_look_aheads: (Array[untyped] saved, Hash[Integer, Array[Bitmap::bitmap]] look_aheads) -> void
 
-    # Whether all states are numbered by their position and have the compact
-    # form of transitions which States::Lookaheads uses.
+    # Whether all states are numbered by their position, which States::Lookaheads
+    # requires.
     #
     # @rbs () -> bool
     def compact_states?: () -> bool
@@ -302,33 +294,6 @@ module Lrama
     #
     # @rbs (?Array[State] lalr_states) -> void
     def compute_predecessors: (?Array[State] lalr_states) -> void
-
-    # Definition 3.16 (follow_kernel_items)
-    #
-    # @rbs () -> void
-    def compute_follow_kernel_items: () -> void
-
-    # @rbs () -> Hash[State::Action::Goto, Array[State::Action::Goto]]
-    def compute_goto_internal_relation: () -> Hash[State::Action::Goto, Array[State::Action::Goto]]
-
-    # @rbs () -> Hash[State::Action::Goto, Bitmap::bitmap]
-    def compute_goto_bitmaps: () -> Hash[State::Action::Goto, Bitmap::bitmap]
-
-    # Definition 3.20 (always_follows, one closure)
-    #
-    # @rbs () -> Hash[State::Action::Goto, Bitmap::bitmap]
-    def compute_always_follows: () -> Hash[State::Action::Goto, Bitmap::bitmap]
-
-    # @rbs () -> Hash[State::Action::Goto, Array[State::Action::Goto]]
-    def compute_goto_successor_or_internal_relation: () -> Hash[State::Action::Goto, Array[State::Action::Goto]]
-
-    # Definition 3.24 (goto_follows, via always_follows)
-    #
-    # @rbs (Hash[State::Action::Goto, Bitmap::bitmap] always_follows) -> void
-    def compute_goto_follows: (Hash[State::Action::Goto, Bitmap::bitmap] always_follows) -> void
-
-    # @rbs () -> Hash[State::Action::Goto, Array[State::Action::Goto]]
-    def compute_goto_internal_or_predecessor_dependencies: () -> Hash[State::Action::Goto, Array[State::Action::Goto]]
 
     # Section 3.8.1 (Phase 3 orphans). The final transitions can neither
     # recover lookaheads from a redirected edge nor tell when propagation

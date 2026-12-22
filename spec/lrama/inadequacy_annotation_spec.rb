@@ -104,7 +104,7 @@ RSpec.describe Lrama::State::InadequacyAnnotation do
       expect(annotation.dominant_contribution({}, []).map { |reduce| reduce.rule.lhs.name }).to eq(['empty'])
     end
 
-    it 'distinguishes a nonassociative error from a reduction when comparing states' do
+    it 'distinguishes a nonassociative error from a reduction' do
       grammar = Lrama::Parser.new(<<~GRAMMAR, 'annotation_conflicts.y').parse
         %nonassoc 'b'
         %precedence HIGH
@@ -122,13 +122,9 @@ RSpec.describe Lrama::State::InadequacyAnnotation do
       first = actions.find { |action| action.is_a?(Lrama::State::Action::Reduce) && action.rule.lhs.name == 'first' }
       matrix = actions.map { |action| [action, action == first ? 1 : nil] }.to_h
       annotation = described_class.new(state, token, actions, matrix)
-      state.annotation_list << annotation
       present = state.kernels.map { |item| [item, 1 << token.number] }.to_h
       absent = state.kernels.map { |item| [item, 0] }.to_h
-      state.item_lookahead_set = present
-      state.lookaheads_recomputed = true
 
-      expect(state.is_compatible?(absent)).to be(false)
       expect(annotation.dominant_contribution(present, state.kernels)).to eq([])
       expect(annotation.dominant_contribution(absent, state.kernels).map { |action| action.rule.lhs.name }).to eq(['second'])
     end

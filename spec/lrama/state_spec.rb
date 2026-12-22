@@ -28,7 +28,7 @@ RSpec.describe Lrama::State do
     let(:state) do
       items = rules.map { |rule| Lrama::State::Item.new(rule: rule, position: rule.rhs.length) }
       state = described_class.new(0, rules.first.rhs.first, items)
-      state.compute_transitions_and_reduces
+      state.reduces = items.map { |item| Lrama::State::Action::Reduce.new(item) }
       state
     end
 
@@ -49,7 +49,7 @@ RSpec.describe Lrama::State do
   end
 
   describe "#transitions_by_symbol_number" do
-    it "distinguishes terminal and nonterminal token IDs and refreshes redirected gotos" do
+    it "distinguishes terminal and nonterminal token IDs" do
       grammar = Lrama::Parser.new("%token A 1\n%%\nstart: A;\n", "transitions.y").parse
       grammar.prepare
       states = Lrama::States.new(grammar, Lrama::Tracer.new(Lrama::Logger.new))
@@ -63,62 +63,6 @@ RSpec.describe Lrama::State do
       goto = index.fetch(nonterminal.number)
       expect(shift).to be_a(Lrama::State::Action::Shift)
       expect(goto).to be_a(Lrama::State::Action::Goto)
-      replacement = described_class.new(states.states_count, nonterminal, goto.to_state.kernels)
-
-      initial.update_transition(goto, replacement)
-
-      updated = initial.transitions_by_symbol_number
-      expect(updated.fetch(terminal.number)).to equal(shift)
-      expect(updated.fetch(nonterminal.number).to_state).to equal(replacement)
-      expect(updated.fetch(nonterminal.number)).not_to equal(goto)
-    end
-  end
-
-  describe "#update_transition" do
-    it "preserves transition order while the transitions are being visited" do
-      grammar = Lrama::Parser.new("%%\nstart: 'a' 'b' | 'a' 'c' | 'a' 'd';\n", "transitions.y").parse
-      grammar.prepare
-      states = Lrama::States.new(grammar, Lrama::Tracer.new(Lrama::Logger.new))
-      states.compute
-      current = states.states.first.term_transitions.first.to_state
-      first = current.transitions.first
-      original_order = current.transitions.map(&:next_sym)
-      replacement = described_class.new(states.states_count, first.next_sym, first.to_state.kernels)
-      visited = []
-
-      current.transitions.each do |transition|
-        visited << transition.next_sym
-        current.update_transition(transition, replacement) if transition.equal?(first)
-      end
-
-      expect(visited).to eq(original_order)
-      expect(current.transitions.map(&:next_sym)).to eq(original_order)
-      expect(current.transitions.first.to_state).to equal(replacement)
-    end
-
-    it "replaces the current transition and transfers its caches when given an earlier transition object" do
-      grammar = Lrama::Parser.new("%%\nstart: 'a';\n", "transitions.y").parse
-      grammar.prepare
-      states = Lrama::States.new(grammar, Lrama::Tracer.new(Lrama::Logger.new))
-      states.compute
-      current = states.states.first
-      transition = current.nterm_transitions.first
-      original_count = current.transitions.length
-      kernels = { current.kernels.first => true }
-      tokens = Lrama::Bitmap.from_integer(grammar.rules.last.rhs.first.number)
-      current.follow_kernel_items[transition] = kernels
-      current.always_follows[transition] = tokens
-      first = described_class.new(states.states_count, transition.next_sym, transition.to_state.kernels)
-      second = described_class.new(states.states_count + 1, transition.next_sym, transition.to_state.kernels)
-
-      current.update_transition(transition, first)
-      current.update_transition(transition, second)
-
-      updated = current.transitions_by_symbol_number.fetch(transition.next_sym.number)
-      expect(current.transitions.length).to eq(original_count)
-      expect(updated.to_state).to equal(second)
-      expect(current.follow_kernel_items[updated]).to equal(kernels)
-      expect(current.always_follows[updated]).to equal(tokens)
     end
   end
 
@@ -146,15 +90,6 @@ RSpec.describe Lrama::State do
       expect(state.predecessors_with_item(next_item)).to eq([[predecessor, item], [predecessor, equivalent]])
     end
 
-    it "rebuilds the item index when the closure is assigned" do
-      state.append_predecessor(origin)
-      expect(state.predecessors_with_item(next_item)).to eq([])
-
-      origin.closure = [item]
-
-      expect(state.predecessors_with_item(next_item)).to eq([[origin, item]])
-    end
-
     it "does not compare items from unrelated source locations" do
       unrelated_rule = rule.dup
       unrelated_rule.lineno += 1
@@ -164,191 +99,6 @@ RSpec.describe Lrama::State do
       expect(unrelated_rule).not_to receive(:==)
 
       expect(state.predecessors_with_item(next_item)).to eq([[predecessor, item]])
-    end
-  end
-
-  describe "#predecessor_dependencies" do
-    let(:rule) do
-      grammar = Lrama::Parser.new("%%\nstart: 'a' 'b' target;\ntarget: 'c';\n", "origins.y").parse
-      grammar.prepare
-      grammar.rules[1]
-    end
-    let(:first) { described_class.new(1, token, [item]) }
-    let(:second) { described_class.new(2, token, [item]) }
-    let(:left) { described_class.new(3, token, [next_item]) }
-    let(:right) { described_class.new(4, token, [next_item]) }
-    let(:tail_item) { next_item.new_by_next_position }
-    let(:tail) { described_class.new(5, rule.rhs[1], [tail_item]) }
-    let(:first_goto) { Lrama::State::Action::Goto.new(first, rule.lhs, [], tail) }
-    let(:second_goto) { Lrama::State::Action::Goto.new(second, rule.lhs, [], tail) }
-    let(:target_goto) { Lrama::State::Action::Goto.new(tail, rule.rhs.last, [], tail) }
-
-    before do
-      [left, right].each do |middle|
-        middle.append_predecessor(first)
-        middle.append_predecessor(second)
-      end
-      tail.append_predecessor(left)
-      tail.append_predecessor(right)
-      allow(first).to receive(:transitions).and_return([first_goto])
-      allow(second).to receive(:transitions).and_return([second_goto])
-    end
-
-    it "visits converging origins once in the existing depth-first order" do
-      expect(tail.predecessor_dependencies(target_goto)).to eq([second_goto, first_goto])
-    end
-
-    it "shares intermediate origins across dependency queries" do
-      cache = {}
-      tail.predecessor_dependencies(target_goto, cache)
-      expect(left).not_to receive(:predecessors_with_item)
-      expect(right).not_to receive(:predecessors_with_item)
-
-      expect(tail.predecessor_dependencies(target_goto, cache)).to eq([second_goto, first_goto])
-    end
-
-    it "uses fresh origins for a new relation construction after predecessors change" do
-      tail.predecessor_dependencies(target_goto)
-      third = described_class.new(6, token, [item])
-      third_goto = Lrama::State::Action::Goto.new(third, rule.lhs, [], tail)
-      allow(third).to receive(:transitions).and_return([third_goto])
-      right.append_predecessor(third)
-
-      expect(tail.predecessor_dependencies(target_goto)).to eq([third_goto, second_goto, first_goto])
-    end
-
-    it "does not use a position-zero kernel as an origin" do
-      initial = described_class.new(0, token, [item])
-      transition = Lrama::State::Action::Goto.new(initial, item.next_sym, [], tail)
-      allow(item).to receive(:symbols_after_transition).and_return([])
-
-      expect(initial.predecessor_dependencies(transition)).to eq([])
-    end
-
-    it "finds origins along a long predecessor chain without recursion" do
-      grammar = Lrama::Parser.new("%%\nstart: #{Array.new(2000, "'a'").join(' ')};\n", "long.y").parse
-      grammar.prepare
-      long_rule = grammar.rules[1]
-      chain = (0..2000).map do |position|
-        kernel = Lrama::State::Item.new(rule: long_rule, position: position)
-        described_class.new(position, token, [kernel])
-      end
-      chain.each_cons(2) { |previous, following| following.append_predecessor(previous) }
-
-      expect(chain.last.item_origins(chain.last.kernels.first, {})).to eq([[chain.first, chain.first.kernels.first]])
-    end
-  end
-
-  describe "#internal_dependencies" do
-    let(:initial) do
-      grammar = Lrama::Parser.new(<<~GRAMMAR, "internal.y").parse
-        %%
-        start: x | y;
-        x: target optional | target | %empty;
-        y: target 'z';
-        target: 't';
-        optional: %empty;
-      GRAMMAR
-      grammar.prepare
-      states = Lrama::States.new(grammar, Lrama::Tracer.new(Lrama::Logger.new))
-      states.compute
-      states.states.first
-    end
-
-    it "includes only position-zero items with a nullable suffix and removes duplicate symbols" do
-      target_goto = initial.nterm_transitions.find { |transition| transition.next_sym.name == "target" }
-      x_goto = initial.nterm_transitions.find { |transition| transition.next_sym.name == "x" }
-
-      expect(initial.internal_dependencies(target_goto)).to eq([x_goto])
-    end
-
-    it "indexes items once across all goto symbols" do
-      initial.items.each { |entry| expect(entry).to receive(:next_sym).at_most(1).times.and_call_original }
-
-      initial.nterm_transitions.each { |transition| initial.internal_dependencies(transition) }
-    end
-  end
-
-  describe "#is_compatible?" do
-    let(:state) { described_class.new(0, token, [item, next_item]) }
-    let(:other_action) { Lrama::State::Action::Reduce.new(item) }
-    let(:entry) do
-      Lrama::State::InadequacyAnnotation.new(origin, token, actions + [other_action], {
-        actions.first => 0b01, other_action => 0b10,
-      })
-    end
-    let(:current) { { item => token_bitmap, next_item => 0 } }
-    let(:incoming) { { item => 0, next_item => token_bitmap } }
-
-    before do
-      state.annotation_list << entry
-      state.item_lookahead_set = current
-      state.lookaheads_recomputed = true
-    end
-
-    it "accepts unrecomputed states without computing contributions" do
-      state.lookaheads_recomputed = false
-      expect(entry).not_to receive(:dominant_contribution)
-
-      expect(state.is_compatible?(incoming)).to be(true)
-    end
-
-    it "accepts equal lookahead sets without computing contributions" do
-      expect(entry).not_to receive(:dominant_contribution)
-
-      expect(state.is_compatible?(current.dup)).to be(true)
-    end
-
-    it "keeps distinct path contributions separate when checking compatibility" do
-      swapped = Lrama::State::InadequacyAnnotation.new(origin, token, entry.actions, {
-        actions.first => 0b10, other_action => 0b01,
-      })
-      state.append_annotation_list([swapped])
-
-      expect(state.is_compatible?(incoming)).to be(false)
-      expect(entry.contribution_matrix).to eq({ actions.first => 0b01, other_action => 0b10 })
-    end
-
-    it "reuses stored contributions and invalidates them when lookaheads are assigned" do
-      expect(entry).to receive(:dominant_contribution).with(current, state.kernels).once.and_call_original
-      expect(entry).to receive(:dominant_contribution).with(incoming, state.kernels).exactly(3).times.and_call_original
-      replacement = { item => 0, next_item => token_bitmap | Lrama::Bitmap.from_integer(rule.rhs.last.number) }
-      expect(entry).to receive(:dominant_contribution).with(replacement, state.kernels).once.and_call_original
-
-      2.times { expect(state.is_compatible?(incoming)).to be(false) }
-      state.item_lookahead_set = replacement
-
-      expect(state.is_compatible?(incoming)).to be(true)
-    end
-
-    it "caches nil stored contributions as compatible" do
-      empty = { item => 0, next_item => 0 }
-      state.item_lookahead_set = empty
-      expect(entry).to receive(:dominant_contribution).with(empty, state.kernels).once.and_call_original
-
-      2.times { expect(state.is_compatible?(incoming)).to be(true) }
-    end
-
-    it "shares incoming contributions across isocores, including nil results" do
-      split = described_class.new(2, token, state.kernels)
-      split.lalr_isocore = state
-      split.item_lookahead_set = incoming
-      split.lookaheads_recomputed = true
-      empty = { item => 0, next_item => 0 }
-      cache = {}
-      expect(entry).to receive(:dominant_contribution).with(current, state.kernels).once.and_call_original
-      expect(entry).to receive(:dominant_contribution).with(incoming, state.kernels).once.and_call_original
-      expect(entry).to receive(:dominant_contribution).with(empty, state.kernels).once.and_call_original
-
-      expect(state.is_compatible?(empty, cache)).to be(true)
-      expect(split.is_compatible?(empty, cache)).to be(true)
-    end
-
-    it "does not treat an empty dominant contribution as nil" do
-      allow(entry).to receive(:dominant_contribution).with(current, state.kernels).and_return([])
-      allow(entry).to receive(:dominant_contribution).with(incoming, state.kernels).and_return(actions)
-
-      2.times { expect(state.is_compatible?(incoming)).to be(false) }
     end
   end
 

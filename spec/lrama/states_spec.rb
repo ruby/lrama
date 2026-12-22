@@ -171,44 +171,12 @@ RSpec.describe Lrama::States do
     end
   end
 
-  describe '#compute_goto_follows' do
-    it 'reuses always-follow bitmaps without converting symbol arrays back to bitmaps' do
-      path = "integration/ielr.y"
-      grammar = Lrama::Parser.new(File.read(fixture_path(path)), path).parse
-      grammar.prepare
-      states = described_class.new(grammar, Lrama::Tracer.new(Lrama::Logger.new))
-      states.compute
-      states.send(:compute_predecessors)
-      bitmaps = states.send(:compute_always_follows).freeze
-      expect(Lrama::Bitmap).not_to receive(:from_array)
-
-      states.send(:compute_goto_follows, bitmaps)
-
-      bitmaps.each do |goto, bitmap|
-        always_follows = goto.from_state.always_follows.fetch(goto)
-        expect(always_follows).to eq(bitmap)
-        expect(always_follows & ~goto.from_state.goto_follows.fetch(goto)).to eq(0)
-      end
-    end
-  end
-
   describe 'IELR without the tables of gotos' do
     def build_states(source)
       grammar = Lrama::Parser.new(source, "parse.y").parse
       grammar.prepare
       grammar.validate!
       described_class.new(grammar, Lrama::Tracer.new(Lrama::Logger.new))
-    end
-
-    # States of LALR in the form which States#compute_ielr checks:
-    # all states are kept and no conflict is resolved yet.
-    def unresolved_lalr_states(source)
-      states = build_states(source)
-      states.send(:compute_lr0_states)
-      states.send(:compute_look_ahead_sets)
-      states.send(:compute_conflicts, :lalr)
-      states.send(:clear_conflicts)
-      states
     end
 
     def dump(states)
@@ -220,64 +188,19 @@ RSpec.describe Lrama::States do
 
     # Shifts conflict with the reduction of `e: e '+' e .` whatever precedes it.
     let(:lalr) { "%%\ne: e '+' e | e '*' e | 'n';\n" }
-    # The conflict of `x: 'c' .` and `y: 'c' .` is in LR(1) too, which the proof does not cover.
-    let(:unproved) { "%%\ns: 'a' x 'd' | 'b' y 'd' | 'a' y 'd' | 'b' y 'e';\nx: 'c';\ny: 'c';\n" }
-    # The grammar which is LR(1) but not LALR(1): the state of `x: 'c' .` and `y: 'c' .` is split.
-    let(:lr1) { "%%\ns: 'a' x 'd' | 'b' y 'd' | 'a' y 'e' | 'b' x 'e';\nx: 'c';\ny: 'c';\n" }
-    # On 'd', reduce opt after 'a' 'c' but shift after 'b' 'c'.
-    let(:empty_rule) do
-      <<~GRAMMAR
-        %precedence 'd'
-        %precedence HIGH
-        %%
-        s: 'a' x 'd' | 'b' x 'e';
-        x: 'c' opt | 'c' 'd';
-        opt: %empty %prec HIGH;
-      GRAMMAR
-    end
+    # The conflict of `x: 'c' .` and `y: 'c' .` is in LR(1) too.
+    let(:lr1_conflict) { "%%\ns: 'a' x 'd' | 'b' y 'd' | 'a' y 'd' | 'b' y 'e';\nx: 'c';\ny: 'c';\n" }
     let(:ielr) { File.read(fixture_path("integration/ielr.y")) }
 
-    it 'proves that no state is split when a conflict does not depend on the context' do
-      expect(unresolved_lalr_states(lalr).send(:splitless_ielr?)).to be true
-    end
+    it 'does not split a state when no split changes the resolution of a conflict' do
+      [lalr, lr1_conflict].each do |source|
+        states = build_states(source)
+        states.compute(ielr: true)
+        lalr_states = build_states(source)
+        lalr_states.compute
 
-    it 'does not prove it for a grammar which needs a split' do
-      expect(unresolved_lalr_states(lr1).send(:splitless_ielr?)).to be false
-      expect(unresolved_lalr_states(empty_rule).send(:splitless_ielr?)).to be false
-      expect(unresolved_lalr_states(ielr).send(:splitless_ielr?)).to be false
-    end
-
-    it 'leaves a conflict which it does not cover to the tables of IELR' do
-      expect(unresolved_lalr_states(unproved).send(:splitless_ielr?)).to be false
-
-      states = build_states(unproved)
-      states.compute(ielr: true)
-      lalr_states = build_states(unproved)
-      lalr_states.compute
-
-      expect(dump(states)).to eq(dump(lalr_states))
-    end
-
-    it 'computes the same states with or without the proof' do
-      [lalr, unproved, lr1, empty_rule, ielr].each do |source|
-        proved = build_states(source)
-        proved.compute(ielr: true)
-
-        full = build_states(source)
-        allow(full).to receive(:splitless_ielr?).and_return(false)
-        full.compute(ielr: true)
-
-        expect(dump(proved)).to eq(dump(full))
+        expect(dump(states)).to eq(dump(lalr_states))
       end
-    end
-
-    it 'does not split a state when the proof succeeds' do
-      states = build_states(lalr)
-      states.compute(ielr: true)
-      lalr_states = build_states(lalr)
-      lalr_states.compute
-
-      expect(dump(states)).to eq(dump(lalr_states))
     end
 
     it 'computes the tables which were skipped when they are referred' do
@@ -298,34 +221,6 @@ RSpec.describe Lrama::States do
 
       states.send(:clear_look_ahead_sets)
       expect { states.send(:compute_look_ahead_sets) }.not_to raise_error
-      # Transitions still refer to the removed states, which the proof does not see.
-      expect(states.send(:splitless_ielr?)).to be false
-    end
-
-    it 'fills the tables of gotos with what the digraphs over gotos compute' do
-      [lalr, unproved, lr1, ielr].each do |source|
-        tables = [false, true].map do |legacy|
-          states = unresolved_lalr_states(source)
-          lookaheads = states.instance_variable_get(:@lookaheads)
-          expect(lookaheads).not_to be_nil
-          states.send(:compute_predecessors)
-          if legacy
-            states.send(:compute_follow_kernel_items)
-            states.send(:compute_goto_follows, states.send(:compute_always_follows))
-          else
-            states.send(:compute_goto_tables, lookaheads)
-          end
-          states.states.flat_map do |state|
-            state.nterm_transitions.map do |goto|
-              [state.id, goto.next_sym.name, state.always_follows[goto], state.goto_follows[goto],
-               state.follow_kernel_items[goto].map { |item, follows| [item.display_name, follows] }]
-            end
-          end
-        end
-
-        expect(tables[0]).not_to be_empty
-        expect(tables[0]).to eq(tables[1])
-      end
     end
   end
 
@@ -373,9 +268,7 @@ RSpec.describe Lrama::States do
         states = described_class.new(grammar, Lrama::Tracer.new(Lrama::Logger.new))
         states.compute
         states.send(:compute_predecessors)
-        states.send(:compute_follow_kernel_items)
-        always_follows = states.send(:compute_always_follows)
-        states.send(:compute_goto_follows, always_follows)
+        states.send(:compute_goto_tables, states.send(:lalr_lookaheads))
         target = states.states.find { |state| state.kernels.any? { |item| item.lhs.name == "left" && item.position == 1 } }
         target.predecessors.reverse! if reverse
 
@@ -411,9 +304,7 @@ RSpec.describe Lrama::States do
       states = described_class.new(grammar, Lrama::Tracer.new(Lrama::Logger.new))
       states.compute
       states.send(:compute_predecessors)
-      states.send(:compute_follow_kernel_items)
-      always_follows = states.send(:compute_always_follows)
-      states.send(:compute_goto_follows, always_follows)
+      states.send(:compute_goto_tables, states.send(:lalr_lookaheads))
 
       after_x = states.states.find { |state| state.accessing_symbol.name == "'x'" }
       after_list = after_x.nterm_transitions.first.to_state

@@ -13,7 +13,6 @@ module Lrama
   # "Efficient Computation of LALR(1) Look-Ahead Sets"
   #   https://dl.acm.org/doi/pdf/10.1145/69622.357187
   class States
-    autoload :SplitCheck, File.expand_path("states/split_check", File.dirname(__FILE__))
     autoload :Splitter, File.expand_path("states/splitter", File.dirname(__FILE__))
 
     # TODO: rbs-inline 0.11.0 doesn't support instance variables.
@@ -176,11 +175,7 @@ module Lrama
       lookaheads = @lookaheads || Lookaheads.new(states.sort_by(&:id), terms.size, symbols.map { |sym| sym.nullable ? true : false })
       compute_predecessors(lalr_states)
       compute_goto_tables(lookaheads, lalr_states)
-      # A proven splitless grammar has historically exposed the resolved
-      # actions. Only callers inspecting those actions need the proof.
-      unless @lalr_reductions.empty? || (redirects.empty? && splitless_ielr?(lookaheads))
-        @lalr_reductions.each { |state, reductions| state.compute_inadequacy_list(reductions) }
-      end
+      @lalr_reductions.each { |state, reductions| state.compute_inadequacy_list(reductions) }
       compute_inadequacy_annotations(@lalr_reductions.keys)
       @lalr_reductions.clear
       compute_filtered_lookaheads(states)
@@ -205,10 +200,7 @@ module Lrama
       end
     end
 
-    # Fills follow_kernel_items, always_follows and goto_follows of gotos from
-    # what Lookaheads knows about the gotos. They are the same as the results
-    # of compute_follow_kernel_items, compute_always_follows and
-    # compute_goto_follows, which solve digraphs over all gotos.
+    # Definitions 3.16 (follow_kernel_items), 3.20 (always_follows) and 3.24 (goto_follows)
     #
     # @rbs (Lookaheads lookaheads, ?Array[State] lalr_states) -> void
     def compute_goto_tables(lookaheads, lalr_states = states_in_creation_order)
@@ -240,15 +232,6 @@ module Lrama
         end
         state.goto_follows[goto] = bits
       end
-    end
-
-    # Whether IELR is proved to split no state. See SplitCheck.
-    #
-    # @rbs (?Lookaheads? lookaheads) -> bool
-    def splitless_ielr?(lookaheads = nil)
-      return false unless lookaheads || compact_states?
-
-      SplitCheck.new(states_in_creation_order, lookaheads || lalr_lookaheads, symbols, terms.size).splitless?
     end
 
     # @rbs () -> Integer
@@ -704,8 +687,8 @@ module Lrama
       end
     end
 
-    # Whether all states are numbered by their position and have the compact
-    # form of transitions which States::Lookaheads uses.
+    # Whether all states are numbered by their position, which States::Lookaheads
+    # requires.
     #
     # @rbs () -> bool
     def compact_states?
@@ -717,7 +700,7 @@ module Lrama
       size = states.size
       while i < size
         state = states[i]
-        return false unless state.id == i && state.core?
+        return false unless state.id == i
         i += 1
       end
       true
@@ -1174,95 +1157,6 @@ module Lrama
       end
     end
 
-    # Definition 3.16 (follow_kernel_items)
-    #
-    # @rbs () -> void
-    def compute_follow_kernel_items
-      set = nterm_transitions
-      relation = compute_goto_internal_relation
-      base_function = compute_goto_bitmaps
-      Digraph.new(set, relation, base_function).compute.each do |goto, follow_kernel_items|
-        state = goto.from_state
-        bools = Bitmap.to_bool_array(follow_kernel_items, state.kernels.count)
-        state.follow_kernel_items[goto] = state.kernels.zip(bools).to_h.compare_by_identity
-      end
-    end
-
-    # @rbs () -> Hash[State::Action::Goto, Array[State::Action::Goto]]
-    def compute_goto_internal_relation
-      relations = {}.compare_by_identity
-
-      states_in_creation_order.each do |state|
-        state.nterm_transitions.each do |goto|
-          relations[goto] = state.internal_dependencies(goto)
-        end
-      end
-
-      relations
-    end
-
-    # @rbs () -> Hash[State::Action::Goto, Bitmap::bitmap]
-    def compute_goto_bitmaps
-      bitmaps = {}.compare_by_identity #: Hash[State::Action::Goto, Bitmap::bitmap]
-      nterm_transitions.each do |goto|
-        bools = goto.from_state.kernels.map.with_index {|kernel, i| i if kernel.next_sym == goto.next_sym && kernel.symbols_after_transition.all?(&:nullable) }.compact
-        bitmaps[goto] = Bitmap.from_array(bools)
-      end
-      bitmaps
-    end
-
-    # Definition 3.20 (always_follows, one closure)
-    #
-    # @rbs () -> Hash[State::Action::Goto, Bitmap::bitmap]
-    def compute_always_follows
-      ensure_look_ahead_relations
-      set = nterm_transitions
-      relation = compute_goto_successor_or_internal_relation
-      # Before splitting, the outgoing terminals of each destination are its direct read set.
-      Digraph.new(set, relation, @direct_read_sets).compute.each do |goto, always_follows_bitmap|
-        goto.from_state.always_follows[goto] = always_follows_bitmap
-      end
-    end
-
-    # @rbs () -> Hash[State::Action::Goto, Array[State::Action::Goto]]
-    def compute_goto_successor_or_internal_relation
-      relations = {}.compare_by_identity
-
-      states_in_creation_order.each do |state|
-        state.nterm_transitions.each do |goto|
-          relations[goto] = state.successor_dependencies(goto) + state.internal_dependencies(goto)
-        end
-      end
-
-      relations
-    end
-
-    # Definition 3.24 (goto_follows, via always_follows)
-    #
-    # @rbs (Hash[State::Action::Goto, Bitmap::bitmap] always_follows) -> void
-    def compute_goto_follows(always_follows)
-      set = nterm_transitions
-      relation = compute_goto_internal_or_predecessor_dependencies
-      Digraph.new(set, relation, always_follows).compute.each do |goto, goto_follows_bitmap|
-        goto.from_state.goto_follows[goto] = goto_follows_bitmap
-      end
-    end
-
-    # @rbs () -> Hash[State::Action::Goto, Array[State::Action::Goto]]
-    def compute_goto_internal_or_predecessor_dependencies
-      relations = {}.compare_by_identity
-      # Scope origins to this construction, before state splitting changes predecessors.
-      cache = {} #: State::item_origins_cache
-
-      states_in_creation_order.each do |state|
-        state.nterm_transitions.each do |goto|
-          relations[goto] = state.internal_dependencies(goto) + state.predecessor_dependencies(goto, cache)
-        end
-      end
-
-      relations
-    end
-
     # Section 3.8.1 (Phase 3 orphans). The final transitions can neither
     # recover lookaheads from a redirected edge nor tell when propagation
     # stopped. Only recompute tokens which Phase 3 did not compute in full.
@@ -1287,7 +1181,6 @@ module Lrama
           remaining[state.id] = state.lookahead_set_filters unless state.annotation_list.empty?
         end
         state.item_lookahead_set = sets
-        state.lookaheads_recomputed = true
       end
       @phase_3_lookaheads.clear
       remaining

@@ -57,9 +57,7 @@ module Lrama
       #   @relation: Array[Array[Integer]?]
       #   @values: Array[Bitmap::bitmap]
       #   @goto_nodes: Hash[Integer, Integer]
-      #   @goto_node_sources: Hash[Integer, [State, Integer]]
       #   @goto_dependencies: Hash[Integer, [Bitmap::bitmap, Bitmap::bitmap]]
-      #   @kernel_node_count: Integer
       #   @closures: Array[State::SharedClosure]
 
       attr_reader :values #: Array[Bitmap::bitmap]
@@ -75,7 +73,6 @@ module Lrama
         @nullable = nullable
         @symbol_count = nullable.size
         @goto_nodes = {}
-        @goto_node_sources = {}
         @goto_dependencies = {}
         build
       end
@@ -103,9 +100,7 @@ module Lrama
               node += 1
             end
           end
-          node = @graph.add(value, successors)
-          @goto_node_sources[node] = [state, nterm]
-          node
+          @graph.add(value, successors)
         end
       end
 
@@ -158,39 +153,6 @@ module Lrama
           end
           [value, kernel_bits]
         end
-      end
-
-      # The state and the nonterminal of a node which goto_node created.
-      #
-      # @rbs (Integer node) -> [State, Integer]?
-      def goto_node_source(node)
-        @goto_node_sources[node]
-      end
-
-      # The shared closure and the index of its nterms of a node.
-      #
-      # @rbs (Integer node) -> [State::SharedClosure, Integer]?
-      def closure_node_source(node)
-        @closure_node_sources ||= begin
-          sources = {} #: Hash[Integer, [State::SharedClosure, Integer]]
-          @closures.each do |sc|
-            sc.nterms.each_index { |li| sources[sc.node + li] = [sc, li] }
-          end
-          sources
-        end
-        @closure_node_sources[node]
-      end
-
-      # @rbs () -> Integer
-      def kernel_node_count
-        @kernel_node_count
-      end
-
-      # Edges of the nodes.
-      #
-      # @rbs () -> Array[Array[Integer]?]
-      def relation
-        @relation
       end
 
       # Bitmap of the lookahead set of the node. The node is solved on demand.
@@ -272,7 +234,6 @@ module Lrama
           read_relation[id] = successors unless successors.nil? || successors.empty?
         end
         @kernel_nodes = kernel_nodes
-        @kernel_node_count = node_count
         @closures = closures
 
         # Read sets: terms which can be shifted after the transition to a state,

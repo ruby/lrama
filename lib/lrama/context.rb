@@ -331,16 +331,7 @@ module Lrama
         # ErrorActionNumber entries are dropped instead.
         entries = reduce_and_error_entries(state, default_rule)
 
-        if state.core? && !@eliminate_unit_rules
-          sc = state.shared_closure
-          own_syms = state.own_syms
-          collect_core_gotos(state, sc, own_syms, term_count)
-          if sc && entries.nil? && state.not_selected_shifts == 0 && (own_syms.empty? || own_syms[0] >= term_count)
-            row = (shared_rows[sc] ||= core_shift_row(state, sc, own_syms, term_count))
-          else
-            row = core_shift_row(state, sc, own_syms, term_count)
-          end
-        else
+        if @eliminate_unit_rules
           row = [] #: Array[Integer]
           # Shift is selected when S/R conflict exists.
           state.selected_term_transitions.each do |shift|
@@ -350,6 +341,15 @@ module Lrama
             k = nterm_number_to_sequence_number(goto.next_sym.number)
             (@goto_froms[k] ||= []) << state.id
             (@goto_tos[k] ||= []) << follow_eliminated_unit_rules(state, goto.to_state).id
+          end
+        else
+          sc = state.shared_closure
+          own_syms = state.own_syms
+          collect_core_gotos(state, sc, own_syms, term_count)
+          if sc && entries.nil? && state.not_selected_shifts == 0 && (own_syms.empty? || own_syms[0] >= term_count)
+            row = (shared_rows[sc] ||= core_shift_row(state, sc, own_syms, term_count))
+          else
+            row = core_shift_row(state, sc, own_syms, term_count)
           end
         end
 

@@ -47,8 +47,8 @@ module Lrama
 
         # The tokens which are in the lookahead set of the kernel item in every context:
         # the lookahead sets of all isocores of the state have them, when the state
-        # has an annotation for which they matter. They are found like the "always"
-        # sets of SplitCheck, where always_follows(p, A) is the one of the IELR paper.
+        # has an annotation for which they matter. always_follows(p, A) is the one of
+        # the IELR paper.
         #
         #   always(q, B: X . b)   = AND { always_follows(p, B)                     | p in pred(q) }
         #   always(q, B: a X . b) = AND { always(p, B: a . X b) & L(p, B: a . X b) | p in pred(q) }   (a is not empty)
