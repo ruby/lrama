@@ -1,0 +1,125 @@
+c00_dangling_else:
+  purpose: 'Control: a real S/R conflict which IELR must keep. No split.'
+  states: { lalr: 10, ielr: 10, canonical: 17 }
+
+c00_right:
+  purpose: 'Control: with %right the shift wins in every context. No split.'
+  states: { lalr: 16, ielr: 16, canonical: 19 }
+
+c01_basic:
+  purpose: R/R conflict only from merged states. Split one state.
+  states: { lalr: 14, ielr: 15, canonical: 15 }
+  witness: a c e
+
+c02_lane2:
+  purpose: The conflict is two transitions after the contexts part.
+  states: { lalr: 15, ielr: 17, canonical: 17 }
+  witness: a c f e
+
+c02_lane3:
+  purpose: The conflict is three transitions after the contexts part.
+  states: { lalr: 16, ielr: 19, canonical: 19 }
+  witness: a c f g e
+
+c02_lane5:
+  purpose: Lane of five states.
+  states: { lalr: 18, ielr: 23, canonical: 23 }
+  witness: "'a' X X X X X 'e'"
+
+c03_empty_rule:
+  purpose: Lookaheads pass through an empty rule.
+  states: { lalr: 15, ielr: 17, canonical: 17 }
+  witness: a c e
+
+c03_nullable_tail:
+  purpose: Lookaheads pass through a list of nullable symbols.
+  states: { lalr: 20, ielr: 21, canonical: 27 }
+  witness: "'a' X 'e'"
+
+c04_midrule:
+  purpose: Empty rules of midrule actions.
+  states: { lalr: 18, ielr: 19, canonical: 23 }
+  witness: a c e
+
+c05_left:
+  purpose: A conflict resolved by %left depends on the context.
+  states: { lalr: 16, ielr: 17, canonical: 19 }
+  witness: Y X X
+
+c05_precedence_lane:
+  purpose: Fig. 5 of the IELR paper with a longer lane.
+  states: { lalr: 23, ielr: 32, canonical: 37 }
+  witness: b a a a a a a a a a
+
+c06_nonassoc:
+  purpose: An error by %nonassoc depends on the context.
+  states: { lalr: 16, ielr: 17, canonical: 19 }
+  witness: Y X X
+
+c06_nonassoc_prec:
+  purpose: "%nonassoc with %prec on an empty rule."
+  states: { lalr: 14, ielr: 16, canonical: 19 }
+  witness: "'y' 'a' 'a'"
+
+c07_error_token:
+  purpose: States which shift the error token are split.
+  states: { lalr: 17, ielr: 18, canonical: 19 }
+  witness: a c e
+
+c08_declaration:
+  purpose: 'Declarations: the famous LR(1) but not LALR(1) shape.'
+  states: { lalr: 20, ielr: 21, canonical: 22 }
+  witness: ID ','
+
+c09_mixed:
+  purpose: A conflict which IELR removes and one which it must keep.
+  states: { lalr: 20, ielr: 21, canonical: 26 }
+  witness: a c e
+
+c10_three_contexts:
+  purpose: Three contexts and nine combinations.
+  states: { lalr: 25, ielr: 27, canonical: 27 }
+  witness: p1 c s2
+
+c11_recursive:
+  purpose: Lanes inside recursive lists and parentheses.
+  states: { lalr: 28, ielr: 31, canonical: 63 }
+  witness: "'a' 'a' X X X 'e'"
+
+c11_unit_chain:
+  purpose: Lookaheads pass through chains of unit rules.
+  states: { lalr: 20, ielr: 21, canonical: 27 }
+  witness: a c e
+
+c12_program:
+  purpose: A small programming language whose accessors, signatures and ranges need splits.
+  states: { lalr: 338, ielr: 343, canonical: 1493 }
+  witness: TYPE ID ','
+
+c12_schema:
+  purpose: A small schema and query language whose hooks, columns and bounds need splits.
+  states: { lalr: 326, ielr: 329, canonical: 1619 }
+  witness: HOOK BEFORE ID TO
+
+c14_inline:
+  purpose: The end of the conflicting rules comes from an inline rule.
+  states: { lalr: 16, ielr: 19, canonical: 19 }
+  witness: a c f e
+
+c14_option:
+  purpose: Contexts share an option, whose empty rule needs lookaheads of the context.
+  states: { lalr: 17, ielr: 19, canonical: 19 }
+  witness: a c e
+
+c15_keep_unreachable:
+  purpose: Precedence removes the only way to two states, which are kept on request.
+  states: { lalr: 9, ielr: 9, canonical: 9 }
+
+c15_unit_rules:
+  purpose: Reductions by unit rules are skipped, and splits must not depend on that.
+  states: { lalr: 16, ielr: 17 }
+
+c16_merged_lookaheads:
+  purpose: Lookaheads merged into a processed state must reach its successors.
+  states: { lalr: 12, ielr: 14, canonical: 37 }
+  witness: e e e e a e e a c a
