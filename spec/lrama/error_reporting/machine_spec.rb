@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "lrama/error_reporting/machine"
+require "lrama/error_reporting/syntax/parser"
 
 RSpec.describe Lrama::ErrorReporting::Machine do
   let(:grammar) { pipeline.build_grammar(File.read(sample_path("calc.y")), "calc.y") }
@@ -39,6 +40,157 @@ RSpec.describe Lrama::ErrorReporting::Machine do
     expr = [:seq, [:capture, "opening", [:symbol, "'('"]], [:star, [:any]]]
     m, p = compile(expr)
     expect(m.match(p, walk("list", "'('", "'('", "NUM"), 0)).to eq([[3, 3]])
+  end
+
+  it "keeps the deepest capture for a longest repetition and backs off to complete the pattern" do
+    expr = [:seq, [:capture, "opening", [:symbol, "'('"]], [:longest_star, [:any]]]
+    m, p = compile(expr)
+    expect(m.match(p, walk("list", "'('", "'('", "NUM"), 0)).to eq([[2, 2]])
+  end
+
+  it "chooses the same capture regardless of how alternatives before a longest match are grouped" do
+    stack = walk("list", "'('", "'('", "'('", "NUM")
+    ["('(' | NUM) | NUM; NUM", "'(' | (NUM | NUM; NUM)"].each do |choice|
+      source = "rule d = parse error | x='('; (#{choice}); _** {}"
+      spec = Lrama::ErrorReporting::Syntax::Parser.parse(source, path)
+      machine = described_class.new(view, spec, path)
+      expect(machine.match(machine.patterns.first.first.first, stack, 0)).to eq([[4, 4]])
+    end
+  end
+
+  it "shares equivalent paths through repeated optional symbols before a longest match" do
+    optional = [:optional, [:symbol, "NUM"]]
+    sequence = Array.new(8, optional).reduce { |left, right| [:seq, left, right] }
+    prefix = [:seq, [:capture, "base", [:any]], sequence]
+    machine, pattern = compile([:seq, prefix, [:longest_star, [:any]]])
+    expect(pattern.variants.size).to eq(2)
+    expect(machine.match(pattern, walk("list", "NUM"), 0)).to eq([[1, 1]])
+  end
+
+  context "with distinct optional symbols next to a longest repetition" do
+    let(:names) { Array.new(12) { |i| "T#{i}" } }
+    let(:grammar) do
+      pipeline.build_grammar("%token #{names.join(' ')}\n%%\ns: #{names.join(' ')};", "sequence.y")
+    end
+    let(:sequence) do
+      names.map { |name| [:optional, [:symbol, name]] }.reduce { |left, right| [:seq, left, right] }
+    end
+
+    it "uses one matcher when only success or failure is observable" do
+      prefix = [:seq, [:symbol, names.first], sequence]
+      machine, pattern = compile([:seq, prefix, [:longest_star, [:any]]])
+      expect(pattern.variants&.size).to be_nil
+      expect(machine.match(pattern, walk(*names), 0)).to eq([])
+      expect(machine.match(pattern, [0], 0)).to be_nil
+    end
+
+    it "shares an action across guarded patterns without expanding capture-free choices" do
+      options = names.map { |name| "#{name}?" }.join("; ")
+      source = "rule d = parse error\n| #{options}; _** @ YYEOF\n| T1 @ T0 {}"
+      spec = Lrama::ErrorReporting::Syntax::Parser.parse(source, path)
+      machine = described_class.new(view, spec, path)
+      patterns = machine.patterns.first.first
+      expect(patterns.first.variants&.size).to be_nil
+      expect(machine.match_clause(patterns, walk(*names), view.terminal_number("YYEOF"))).not_to be_nil
+      expect(machine.match_clause(patterns, walk("T0", "T1"), view.terminal_number("T0"))).not_to be_nil
+      expect(machine.match_clause(patterns, walk("T0"), view.terminal_number("T0"))).to be_nil
+    end
+
+    it "preserves captures while skipping symbol pairs that cannot be adjacent on the stack" do
+      prefix = [:seq, [:capture, "base", [:any]], sequence]
+      machine, pattern = compile([:seq, prefix, [:longest_star, [:any]]])
+      expect(pattern.variants.size).to be <= 1 + names.size * (names.size + 1) / 2
+      expect(machine.match(pattern, walk(*names), 0)).to eq([[11, 11]])
+    end
+  end
+
+  context "when every pair of symbols is possible but no triple is" do
+    let(:names) { Array.new(8) { |i| "T#{i}" } }
+    let(:pairs) { names.combination(2).to_a }
+    let(:grammar) do
+      branches = pairs.map { |a, b| "X #{a} #{b} END" }
+      pipeline.build_grammar("%token X END #{names.join(' ')}\n%%\ns: #{branches.join(' | ')};", "pairs.y")
+    end
+
+    it "only builds matchers for paths through the LR states" do
+      options = names.map { |name| "#{name}?" }.join("; ")
+      source = "rule d = parse error | base=X; #{options}; END** {}"
+      spec = Lrama::ErrorReporting::Syntax::Parser.parse(source, path)
+      machine = described_class.new(view, spec, path)
+      pattern = machine.patterns.first.first.first
+      expect(pattern.variants.size).to be <= 1 + names.size + pairs.size
+      pairs.each do |a, b|
+        expect(machine.match(pattern, walk("X", a, b), 0)).to eq([[1, 1]])
+      end
+    end
+  end
+
+  context "when more than 256 capture paths are possible" do
+    let(:names) { Array.new(9) { |i| "T#{i}" } }
+    let(:grammar) do
+      branches = names.map { |name| "#{name} s" }
+      pipeline.build_grammar("%token #{names.join(' ')}\n%%\ns: %empty | #{branches.join(' | ')};", "recursive.y")
+    end
+
+    it "keeps the shortest successful alternative" do
+      options = names.map { |name| "#{name}?" }.join("; ")
+      spec = Lrama::ErrorReporting::Syntax::Parser.parse("rule d = parse error | base=_; #{options}; _** {}", path)
+      machine = described_class.new(view, spec, path)
+      pattern = machine.patterns.first.first.first
+      expect(machine.match(pattern, walk(*names), 0)).to eq([[8, 8]])
+    end
+  end
+
+  context "with choices above a longest repetition" do
+    let(:grammar) { pipeline.build_grammar("%token A B\n%%\ns: %empty | A s | B s;", "choices.y") }
+
+    def compile_choices(expression)
+      spec = Lrama::ErrorReporting::Syntax::Parser.parse("rule d = parse error | #{expression} {}", path)
+      machine = described_class.new(view, spec, path)
+      [machine, machine.patterns.first.first.first]
+    end
+
+    it "shares a matcher for choices at fixed depths from the stack top" do
+      choices = Array.new(12, "(A | B)").join("; ")
+      machine, pattern = compile_choices("x=_; _**; #{choices}")
+      expect(pattern.variants&.size).to be_nil
+      expect(machine.match(pattern, walk(*(%w[A B] * 7)), 0)).to eq([[1, 1]])
+      expect(machine.match(pattern, walk(*(%w[A B] * 6)), 0)).to be_nil
+    end
+
+    it "keeps source order when a trailing repetition can move the choice" do
+      machine, pattern = compile_choices("_**; x=_; (A | B); _*")
+      expect(machine.match(pattern, walk("B", "A", "B"), 0)).to eq([[1, 1]])
+    end
+
+    it "keeps source order when the final alternatives have different widths" do
+      machine, pattern = compile_choices("_**; (x=A | x=B); (A; B | B)")
+      expect(machine.match(pattern, walk("B", "A", "B"), 0)).to eq([[2, 2]])
+    end
+  end
+
+  it "compares the lengths of different ways to match a repeated operand" do
+    operand = [:alt, [:symbol, "NUM"], [:seq, [:symbol, "'('"], [:symbol, "NUM"]]]
+    expr = [:seq, [:capture, "before", [:any]], [:longest_star, operand]]
+    m, p = compile(expr)
+    expect(m.match(p, walk("list", "'('", "NUM"), 0)).to eq([[1, 1]])
+  end
+
+  it "keeps the shortest ordinary choice when an unrelated longest branch cannot match" do
+    short = [:capture, "x", [:symbol, "NUM"]]
+    long = [:seq, [:capture, "x", [:symbol, "'('"]], [:symbol, "NUM"]]
+    unreachable = [:seq, [:capture, "x", [:symbol, "'+'"]], [:longest_star, [:symbol, "'+'"]]]
+    m, p = compile([:alt, [:alt, long, short], unreachable])
+    expect(m.match(p, walk("list", "'('", "NUM"), 0)).to eq([[3, 3]])
+  end
+
+  it "retains captures inside the longest path through an ambiguous repeated operand" do
+    operand = [:alt, [:symbol, "NUM"], [:seq, [:symbol, "'('"], [:capture, "x", [:symbol, "NUM"]]]]
+    expr = [:seq, [:capture, "before", [:any]], [:longest_star, operand]]
+    m, p = compile(expr)
+    snapshot = m.match(p, walk("list", "'('", "NUM"), 0)
+    expect(snapshot.fetch(p.captures.fetch("x"))).to eq([3, 3])
+    expect(snapshot.fetch(p.captures.fetch("before"))).to eq([1, 1])
   end
 
   it "matches the initial state with a zero-width filter, but never consumes the sentinel" do
@@ -80,6 +232,7 @@ RSpec.describe Lrama::ErrorReporting::Machine do
 
   it "accepts the shortest actual reduction chain for a single hypothetical lookahead" do
     m, p = compile([:capture, "x", [:reduce, [:symbol, "expr"]]])
+    longest, lp = compile([:capture, "x", [:longest_reduce, [:symbol, "expr"]]])
     simulator = view.simulator
     tokens = ["'('", "NUM", "'+'", "'*'", "')'", "LF"].map { |s| view.terminal_number(s) }
     wanted = view.symbol_number("expr")
@@ -92,6 +245,31 @@ RSpec.describe Lrama::ErrorReporting::Machine do
       spans = (0...view.term_count).flat_map { |t| reduction_spans(simulator.parser, stack, t, wanted) }
       expected = spans.max_by(&:first)
       expect(m.match(p, stack, 0)).to eq(expected && [expected]), "stack #{stack.inspect}"
+      widest = spans.min_by(&:first)
+      expect(longest.match(lp, stack, 0)).to eq(widest && [widest]), "stack #{stack.inspect}"
+    end
+  end
+
+  context "when different lookaheads reduce different numbers of frames" do
+    let(:grammar) do
+      pipeline.build_grammar(<<~GRAMMAR, "lookaheads.y")
+        %token P Q A B
+        %%
+        start: prefix value A | value B;
+        prefix: P;
+        value: short | long;
+        short: Q;
+        long: prefix Q;
+      GRAMMAR
+    end
+
+    it "chooses the longest reduction across all lookaheads and backs off for a required suffix" do
+      longest = [:capture, "x", [:longest_reduce, [:symbol, "value"]]]
+      stack = walk("prefix", "Q")
+      m, p = compile(longest)
+      expect(m.match(p, stack, 0)).to eq([[1, 2]])
+      m, p = compile([:seq, [:symbol, "prefix"], longest])
+      expect(m.match(p, stack, 0)).to eq([[2, 2]])
     end
   end
 
@@ -114,6 +292,25 @@ RSpec.describe Lrama::ErrorReporting::Machine do
         m, p = compile([:reduce, expr])
         expect(m.match(p, [0], 0)).to eq(matched ? [] : nil)
       end
+    end
+  end
+
+  context "when precedence removes a transition and the state it led to" do
+    let(:grammar) do
+      pipeline.build_grammar(<<~GRAMMAR, "removed.y")
+        %token A B
+        %left A
+        %nonassoc B
+        %%
+        s: p | p A | %empty | A;
+        p: p A p | %empty;
+      GRAMMAR
+    end
+
+    it "skips alternatives that need the removed transition" do
+      choice = [:alt, [:star, [:symbol, "p"]], [:seq, [:seq, [:symbol, "p"], [:symbol, "A"]], [:symbol, "A"]]]
+      m, p = compile([:seq, [:seq, [:capture, "x", [:any]], [:optional, choice]], [:longest_star, [:any]]])
+      expect(m.match(p, walk("p", "A"), 0)).to eq([[1, 1]])
     end
   end
 

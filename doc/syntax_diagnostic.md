@@ -4,7 +4,7 @@ A diagnostic specification selects a C action by matching the parser stack and
 the unexpected token. The matcher is generated alongside the parser, so it uses
 the state numbers for that grammar and its selected LR algorithm. The pattern
 language is based on [LRgrep](https://github.com/let-def/lrgrep). Lrama
-specifications use C actions and support shortest-match patterns.
+specifications use C actions, grammar symbols and Lrama's parser tables.
 
 Write specifications in UTF-8. Stack patterns use the state immediately after a
 shift, so Lrama preserves unit rules when generating or checking diagnostics,
@@ -113,15 +113,25 @@ source order.
 | `X`, `'+'`, `"name"` | Consume a frame whose accessing symbol is the named grammar symbol. |
 | `_` | Consume one frame. |
 | `a; b` | Match `a` below `b` on the stack. |
-| `(a \| b)`, `a?`, `a*` | Choice, optional match and repetition. |
+| `(a \| b)`, `a?` | Choice and optional match. |
+| `p*`, `p**` | Prefer the shortest or longest repetition that lets the rest of the pattern match. |
 | `/ lhs: α . β` | Check for a matching LR item at the current frame without consuming it. Include at least one dot to mark the item position. `_*` matches a sequence of item symbols. |
 | `[p]` | Match the stack after possible reductions on one hypothetical lookahead. |
+| `[[p]]` | Prefer the longest matching reduction when several reductions can match. |
 | `p @ T, first(N)` | Require the actual lookahead to be `T` or in the FIRST set of nonterminal `N`. |
 | `x=X` | Bind the frame for use in the action. |
 
 Inside the brackets, name only the symbols that the reductions produce. Match
 the frames below them outside. After `'(' NUM`, `'('; [expr]` matches and
 `['('; expr]` does not. Lrama warns about a reduction pattern that can never match.
+
+When a clause has no captures, each pattern uses one matcher, even if several
+patterns share the action. With captures, Lrama compares alternatives to select
+the winning frames. Equal-length alternatives share a matcher when their
+depth from the stack top is fixed. For example, in `x=_; _**; (A | B)`, the
+choice always tests the top frame. In `x=_; (A | B); _**`, it can test different
+frames. Lrama skips sequences of named symbols that have no path through the
+LR states. Many independent choices can still increase generation time.
 
 A value capture `$x` uses the grammar symbol's semantic type. Use `$<tag>x` to
 select a union member explicitly. A location capture

@@ -113,6 +113,13 @@ module Lrama
         (@by_symbol[number] || []).map(&:id)
       end
 
+      # @rbs (Array[Integer]? states, Integer number) -> Array[Integer]
+      def follow_symbol(states, number)
+        return symbol_states(number) unless states
+        from = Bitmap.from_array(states)
+        symbol_states(number).select { |id| (stack_predecessors.fetch(id) & from) != 0 }
+      end
+
       # @rbs (String? lhs, Array[String] parts) -> Array[Integer]
       def filter(lhs, parts)
         raise Error, "item filter requires a dot (.)" unless parts.include?(".")
