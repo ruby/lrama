@@ -1,0 +1,321 @@
+# Changes by mutation.rb which can not alter a result: line, change, occurrence in the line.
+# The reasons come from reading the code and hold only for the file with this digest. When
+# the file changes, check them again and set the digest which mutation.rb prints.
+lib/lrama/states.rb:
+  digest: "f83ef8c08800a196"
+  mutations:
+    "It only leaves early. The rest does nothing in this case.":
+      - [231, "delete", 0]
+      - [240, "delete", 0]
+      - [389, "delete", 0]
+      - [402, "delete", 0]
+      - [414, "delete", 0]
+      - [768, "delete", 0]
+      - [925, "delete", 0]
+      - [930, "delete", 0]
+      - [969, "!= -> ==", 0]
+      - [969, "delete", 0]
+      - [1008, "delete", 0]
+      - [1010, "delete", 0]
+      - [1018, "delete", 0]
+      - [1032, "delete", 0]
+      - [1105, "delete", 0]
+      - [1128, "delete", 0]
+      - [1133, "delete", 0]
+      - [1133, "|| -> &&", 0]
+      - [1150, "delete", 0]
+      - [1217, "delete", 0]
+    "Only the first state has kernel items at the beginning of a rule, and $accept is in no closure.":
+      - [540, "!= -> ==", 0]
+      - [540, "if -> unless", 0]
+    "It only takes the general path, which gives the same value.":
+      - [607, "delete", 0]
+      - [752, "delete", 0]
+      - [752, "false -> true", 0]
+      - [832, "|| -> &&", 0]
+    "The value at the boundary does not occur.":
+      - [627, "< -> <=", 0]
+      - [644, "< -> <=", 0]
+      - [1020, "> -> >=", 0]
+      - [1183, "< -> <=", 0]
+    "It only computes the same value again.":
+      - [697, "true -> false", 0]
+    "All callers give the argument.":
+      - [906, "true -> false", 0]
+    "The exact intersection is computed afterwards.":
+      - [1134, "& -> |", 0]
+      - [1134, "delete", 0]
+      - [1134, "& -> |", 1]
+      - [1134, "& -> |", 2]
+    "States are only queued more often. The fixed point is the same.":
+      - [1245, "true -> false", 0]
+      - [1263, "true -> false", 0]
+    "compute_look_ahead_sets always sets it again before it is used.":
+      - [1351, "false -> true", 0]
+lib/lrama/state.rb:
+  digest: "d181a286c19ad939"
+  mutations:
+    "A state with a closure always has transitions by its kernel items, so that the branch is not taken.":
+      - [221, "== -> !=", 0]
+    "It only leaves early. The rest does nothing in this case.":
+      - [252, "delete", 0]
+      - [446, "delete", 0]
+      - [452, "delete", 0]
+      - [613, "false -> true", 0]
+      - [618, "&& -> ||", 0]
+      - [624, "delete", 0]
+      - [637, "delete", 0]
+      - [664, "delete", 0]
+      - [770, "delete", 0]
+      - [771, "true -> false", 0]
+    "The value at the boundary does not occur.":
+      - [268, "< -> <=", 0]
+    "It only computes the same value again.":
+      - [682, "delete", 0]
+      - [702, "delete", 0]
+    "$accept is not after a dot.":
+      - [779, "delete", 0]
+lib/lrama/state/inadequacy_annotation.rb:
+  digest: "50c783c3af0140e7"
+  mutations:
+    "It only leaves early. The rest does nothing in this case.":
+      - [34, "delete", 0]
+      - [60, "delete", 0]
+    "The value at the boundary does not occur.":
+      - [71, "> -> >=", 0]
+lib/lrama/states/lookaheads.rb:
+  digest: "3ba55f081ab83b6b"
+  mutations:
+    "The branch is not reached. When a state has a closure, the closure has the rules of every nonterminal after a dot.":
+      - [124, "&& -> ||", 0]
+      - [145, "&& -> ||", 0]
+      - [145, "&& -> ||", 1]
+      - [150, "&& -> ||", 0]
+      - [150, "== -> !=", 0]
+      - [150, "if -> unless", 0]
+      - [185, "delete", 0]
+      - [198, "delete", 0]
+    "The value at the boundary does not occur.":
+      - [132, ">= -> >", 0]
+      - [138, ">= -> >", 0]
+      - [317, "< -> <=", 0]
+      - [362, "< -> <=", 0]
+      - [375, ">= -> >", 0]
+      - [389, ">= -> >", 0]
+      - [401, "< -> <=", 0]
+    "It only computes the same value again.":
+      - [200, "unless -> if", 0]
+    "It only leaves early. The rest does nothing in this case.":
+      - [262, "delete", 0]
+      - [382, "delete", 0]
+    "It only takes the general path, which gives the same value.":
+      - [309, "false -> true", 0]
+      - [329, "delete", 0]
+lib/lrama/states/splitter.rb:
+  digest: "8ceb564703a812f3"
+  mutations:
+    "Without a split what follows has nothing to do.":
+      - [75, "false -> true", 0]
+      - [90, "false -> true", 0]
+lib/lrama/states/splitter/always_lookaheads.rb:
+  digest: "d70a6ca43e19edcd"
+  mutations:
+    "It only leaves early. The rest does nothing in this case.":
+      - [52, "delete", 0]
+      - [141, "delete", 0]
+      - [169, "delete", 0]
+      - [171, "delete", 0]
+      - [189, "delete", 0]
+      - [205, "delete", 0]
+      - [229, "& -> |", 0]
+      - [229, "delete", 0]
+      - [237, "delete", 0]
+      - [251, "delete", 0]
+    "Only items after a symbol are asked, and their states have predecessors with the item before it.":
+      - [81, "delete", 0]
+      - [123, "delete", 0]
+      - [129, "delete", 0]
+      - [154, "delete", 0]
+      - [184, "delete", 0]
+    "It only computes the same value again.":
+      - [98, "|| -> &&", 0]
+      - [158, "& -> |", 0]
+      - [188, "& -> |", 0]
+    "It only ends fewer lanes early. internal_spec.rb checks that splitting does not need this.":
+      - [195, "!= -> ==", 0]
+      - [195, "if -> unless", 0]
+      - [197, ">= -> >", 0]
+      - [197, "|| -> &&", 0]
+      - [232, "if -> unless", 0]
+      - [251, "== -> !=", 0]
+      - [251, "if -> unless", 0]
+      - [256, "> -> >=", 0]
+      - [269, "|| -> &&", 0]
+      - [276, "if -> unless", 0]
+      - [292, "|| -> &&", 0]
+      - [311, "|| -> &&", 0]
+      - [317, "delete", 0]
+      - [317, "unless -> if", 0]
+      - [331, "== -> !=", 0]
+      - [331, "if -> unless", 0]
+lib/lrama/states/splitter/annotation_lists.rb:
+  digest: "0973b3f56c707fac"
+  mutations:
+    "It only computes complete filters which are the same.":
+      - [61, "false -> true", 0]
+    "It only leaves early. The rest does nothing in this case.":
+      - [70, "delete", 0]
+      - [70, "false -> true", 0]
+      - [86, "delete", 0]
+      - [92, "delete", 0]
+      - [112, "delete", 0]
+      - [143, "delete", 0]
+      - [149, "delete", 0]
+      - [330, "delete", 0]
+      - [368, "delete", 0]
+      - [383, "delete", 0]
+      - [387, "delete", 0]
+      - [391, "delete", 0]
+      - [434, "false -> true", 0]
+      - [437, "<= -> <", 0]
+      - [454, "delete", 0]
+    "States with two or more reductions have all lookahead sets.":
+      - [106, "delete", 0]
+      - [121, "delete", 0]
+    "The value at the boundary does not occur.":
+      - [168, "< -> <=", 0]
+      - [227, "> -> >=", 0]
+      - [249, "< -> <=", 0]
+      - [347, ">= -> >", 0]
+    "Equal rules have the same items, lookaheads and annotations, so that either item gives the same value.":
+      - [249, "|| -> &&", 0]
+    "It only takes the general path, which gives the same value.":
+      - [266, "& -> |", 0]
+      - [325, "& -> |", 0]
+    "Another annotation always marks these lookaheads as partial, because both items also reach a conflict of their own. internal_spec.rb checks the mark.":
+      - [367, "!= -> ==", 0]
+      - [367, "if -> unless", 0]
+      - [367, "true -> false", 0]
+      - [367, "!= -> ==", 1]
+      - [441, "!= -> ==", 0]
+      - [441, "if -> unless", 0]
+    "It marks more lookaheads as partial, and they are computed again with the same result.":
+      - [367, "& -> |", 0]
+      - [367, "&& -> ||", 0]
+      - [441, "& -> |", 0]
+lib/lrama/states/splitter/inadequacy_manifestation.rb:
+  digest: "e41dad50578aa0ed"
+  mutations:
+    "The value at the boundary does not occur.":
+      - [47, "< -> <=", 0]
+      - [93, "< -> <=", 0]
+      - [97, "> -> >=", 0]
+    "It only leaves early. The rest does nothing in this case.":
+      - [51, "delete", 0]
+      - [87, "delete", 0]
+    "It only takes the general path, which gives the same value.":
+      - [87, "& -> |", 0]
+lib/lrama/states/splitter/isocores.rb:
+  digest: "bf855621512ee3b4"
+  mutations:
+    "It only leaves early. The rest does nothing in this case.":
+      - [47, "delete", 0]
+      - [115, "delete", 0]
+      - [131, "delete", 0]
+    "It only takes the general path, which gives the same value.":
+      - [69, "> -> >=", 0]
+      - [86, "> -> >=", 0]
+    "Isocores never become compatible, so that the loop finds the same one. internal_spec.rb checks that they disagree.":
+      - [115, "== -> !=", 0]
+lib/lrama/states/splitter/lalr_automaton.rb:
+  digest: "bfd320dd7e770fcb"
+  mutations:
+    "It only computes the same value again.":
+      - [76, "delete", 0]
+      - [95, "delete", 0]
+    "The value at the boundary does not occur.":
+      - [102, "< -> <=", 0]
+      - [162, ">= -> >", 1]
+      - [170, ">= -> >", 0]
+    "It only takes the general path, which gives the same value.":
+      - [129, "if -> unless", 0]
+    "It only leaves early. The rest does nothing in this case.":
+      - [152, "delete", 0]
+      - [194, "delete", 0]
+      - [198, "delete", 0]
+    "The rules are compared again afterwards.":
+      - [187, "|| -> &&", 0]
+    "Equal rules have the same items, lookaheads and annotations, so that either item gives the same value.":
+      - [194, "if -> unless", 0]
+      - [198, "if -> unless", 0]
+      - [202, "&& -> ||", 0]
+      - [202, "== -> !=", 0]
+      - [202, "if -> unless", 0]
+lib/lrama/states/splitter/lanes.rb:
+  digest: "a712b07e725ccefd"
+  mutations:
+    "It only leaves early. The rest does nothing in this case.":
+      - [43, "delete", 0]
+      - [47, "delete", 0]
+    "It only computes the same value again.":
+      - [81, "| -> &", 0]
+lib/lrama/states/splitter/lookahead_set_filters.rb:
+  digest: "124b87d876c8f0b3"
+  mutations:
+    "It only takes the general path, which gives the same value.":
+      - [70, "!= -> ==", 0]
+      - [70, "if -> unless", 0]
+      - [120, "& -> |", 0]
+    "It only leaves early. The rest does nothing in this case.":
+      - [73, "false -> true", 0]
+      - [177, "delete", 0]
+      - [224, "delete", 0]
+      - [250, "& -> |", 0]
+      - [250, "delete", 0]
+      - [261, "false -> true", 0]
+      - [304, "delete", 0]
+      - [304, "false -> true", 0]
+      - [329, "delete", 0]
+      - [329, "|| -> &&", 0]
+      - [349, "delete", 0]
+    "The value at the boundary does not occur.":
+      - [96, ">= -> >", 0]
+    "It only computes the same value again.":
+      - [166, "delete", 0]
+    "The item of $accept has no annotation.":
+      - [205, "delete", 0]
+    "Each token is computed on its own, so that more tokens change nothing.":
+      - [209, "& -> |", 0]
+      - [229, "& -> |", 0]
+    "States with lanes have slots.":
+      - [320, "delete", 0]
+lib/lrama/states/splitter/lookaheads_recomputed.rb:
+  digest: "a1eab7bd2bd8dc99"
+  mutations:
+    "It only leaves early. The rest does nothing in this case.":
+      - [45, "delete", 0]
+      - [91, ">= -> >", 0]
+      - [91, "delete", 0]
+    "It only computes the same value again.":
+      - [46, "delete", 0]
+    "Lookaheads are merged only into a state which was reached before, so that the current transition did not create it.":
+      - [62, "> -> >=", 1]
+      - [97, "<= -> <", 0]
+lib/lrama/states/splitter/reduction_lookaheads.rb:
+  digest: "bed4dafac40aeb7b"
+  mutations:
+    "It only leaves early. The rest does nothing in this case.":
+      - [79, "delete", 0]
+      - [112, "delete", 0]
+      - [112, "|| -> &&", 0]
+      - [193, "delete", 0]
+    "It only computes the same value again.":
+      - [159, "true -> false", 0]
+    "$accept has no lookaheads to compute.":
+      - [179, "delete", 0]
+      - [179, "|| -> &&", 0]
+lib/lrama/states/splitter/transitions.rb:
+  digest: "903ab2d041a51aa6"
+  mutations:
+    "It only leaves early. The rest does nothing in this case.":
+      - [51, "&& -> ||", 0]
