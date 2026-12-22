@@ -248,6 +248,14 @@ RSpec.describe IELRVerify do
 
       expect(described_class.new(grammar, tables, view(tables, final: 1))).not_to be_same
     end
+
+    it "finds a difference behind states which only a later reduction exposes" do
+      results = generate("lalr" => [File.read(fixture_path("ielr/random_12904.y")), "lalr"], "ielr" => [File.read(fixture_path("ielr/random_12904.y")), "ielr"])
+      grammar = results["ielr"][0]
+      lalr, ielr = %w[lalr ielr].map { |type| IELRVerify::CTables.new(results[type][1], grammar) }
+
+      expect(described_class.new(grammar, lalr, ielr)).not_to be_same
+    end
   end
 
   describe IELRVerify::Witness do
