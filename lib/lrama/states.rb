@@ -1285,8 +1285,9 @@ module Lrama
         s.lookaheads_recomputed = true
         s.item_lookahead_set = propagating_lookaheads
       else
-        merge_lookaheads(s, propagating_lookaheads)
+        # Merging can reach this transition again, so redirect it first.
         state.update_transition(transition, s) if state.items_to_state[transition.to_items].id != s.id
+        merge_lookaheads(s, propagating_lookaheads)
       end
     end
 
