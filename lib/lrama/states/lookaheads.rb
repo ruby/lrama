@@ -63,6 +63,8 @@ module Lrama
       #   @closures: Array[State::SharedClosure]
 
       attr_reader :values #: Array[Bitmap::bitmap]
+      # Shared closures of the states.
+      attr_reader :closures #: Array[State::SharedClosure]
 
       # States must be numbered by their position.
       #
@@ -211,6 +213,19 @@ module Lrama
         @reads[state.id]
       end
 
+      # Terms which always follow the transition by the nonterminal in every state
+      # of the closure: the union of the read sets of the transitions which only
+      # closure items take.
+      #
+      # @rbs (State::SharedClosure sc, Integer nterm) -> Bitmap::bitmap
+      def closure_reads(sc, nterm)
+        li = sc.nterm_index[nterm]
+        return 0 unless li
+
+        resolve_reach(sc) unless sc.reach
+        (sc.reads || raise)[li]
+      end
+
       # Nonterminals which the nonterminal transition reaches by the edges
       # inside the state, as a bitmap of symbol numbers, and the union of
       # the read sets of the transitions which only closure items take.
@@ -244,66 +259,16 @@ module Lrama
           node_count += state.kernels.size
 
           sc = state.shared_closure
-          own_syms = state.own_syms
-          bits = 0
-          successors = nil #: Array[Integer]?
           if sc
             unless sc.owner.equal?(self)
               sc.prepare_look_ahead(self, term_count, nullable)
               closures << sc
             end
             sc.states << state
-            bits = sc.term_bits
           end
 
-          if own_syms.empty?
-            successors = sc.nullable_dests if sc
-          else
-            own_dests = state.own_dests
-            # They are used only with the closure.
-            # @type var impure: Array[bool]
-            # @type var c_index: Hash[Integer, Integer]
-            if sc
-              impure = sc.impure
-              c_index = sc.index
-            end
-            overridden = false
-            i = 0
-            size = own_syms.size
-            while i < size
-              n = own_syms[i]
-              if sc && (ci = c_index[n])
-                impure[ci] = true
-                overridden = true if nullable[n]
-              end
-              if n < term_count
-                bits |= 1 << n
-              elsif nullable[n]
-                list = successors || [] #: Array[Integer]
-                list << own_dests[i].id
-                successors = list
-              end
-              i += 1
-            end
-            if sc
-              if overridden
-                list = successors || [] #: Array[Integer]
-                successors = list
-                c_syms = sc.syms
-                c_dests = sc.dests
-                sc.nullable_indexes.each do |ci|
-                  successors << (c_dests[ci] || raise).id unless own_syms.include?(c_syms[ci])
-                end
-              elsif successors
-                successors.concat(sc.nullable_dests)
-              else
-                successors = sc.nullable_dests
-              end
-            end
-          end
-
-          state.term_bits = bits
-          reads[id] = bits
+          successors = read_successors(state, sc)
+          reads[id] = state.term_bits
           read_relation[id] = successors unless successors.nil? || successors.empty?
         end
         @kernel_nodes = kernel_nodes
@@ -364,6 +329,48 @@ module Lrama
             i += 1
           end
         end
+      end
+
+      # Directly readable terminals and destinations reached via nullable
+      # nonterminals. Own transitions override the shared closure.
+      #
+      # @rbs (State state, State::SharedClosure? sc) -> Array[Integer]?
+      def read_successors(state, sc)
+        bits = sc ? sc.term_bits : 0
+        own_syms = state.own_syms
+        if own_syms.empty?
+          state.term_bits = bits
+          return sc&.nullable_dests
+        end
+
+        successors = nil #: Array[Integer]?
+        own_dests = state.own_dests
+        overridden = false
+        i = 0
+        while i < own_syms.size
+          n = own_syms[i]
+          if sc && (ci = sc.index[n])
+            sc.impure[ci] = true
+            overridden = true if @nullable[n]
+          end
+          if n < @term_count
+            bits |= 1 << n
+          elsif @nullable[n]
+            list = successors || [] #: Array[Integer]
+            list << own_dests[i].id
+            successors = list
+          end
+          i += 1
+        end
+        state.term_bits = bits
+        return successors unless sc
+        return sc.nullable_dests unless successors
+        return successors.concat(sc.nullable_dests) unless overridden
+
+        sc.nullable_indexes.each do |ci|
+          successors << (sc.dests[ci] || raise).id unless own_syms.include?(sc.syms[ci])
+        end
+        successors
       end
 
       # @rbs (State::SharedClosure sc) -> void

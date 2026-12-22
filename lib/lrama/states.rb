@@ -6,7 +6,6 @@ require "set"
 require_relative "tracer/duration"
 require_relative "state/item"
 require_relative "states/lookaheads"
-require_relative "states/split_check"
 
 module Lrama
   # States is passed to a template file
@@ -14,6 +13,9 @@ module Lrama
   # "Efficient Computation of LALR(1) Look-Ahead Sets"
   #   https://dl.acm.org/doi/pdf/10.1145/69622.357187
   class States
+    autoload :SplitCheck, File.expand_path("states/split_check", File.dirname(__FILE__))
+    autoload :Splitter, File.expand_path("states/splitter", File.dirname(__FILE__))
+
     # TODO: rbs-inline 0.11.0 doesn't support instance variables.
     #       Move these type declarations above instance variable definitions, once it's supported.
     #       see: https://github.com/soutaro/rbs-inline/pull/149
@@ -37,6 +39,11 @@ module Lrama
     #   @follow_sets: Hash[State::Action::Goto, Bitmap::bitmap]
     #   @la: Hash[state_id, Hash[rule_id, Bitmap::bitmap]]
     #   @bitmap_to_terms_cache: Hash[Bitmap::bitmap, Array[Grammar::Symbol]]
+    #   @lr0_creators: Array[Integer]
+    #   @lalr_reductions: Hash[State, Array[State::Action::Reduce]]
+    #   @phase_3_lookaheads: Array[[Array[Bitmap::bitmap], Array[Bitmap::bitmap]]?]
+    #   @ielr_redirects: Array[[Integer, Integer]]?
+    #   @split_look_aheads: [Array[untyped], Hash[Integer, Array[Bitmap::bitmap]]]?
     #   @initial_items_by_id: Array[State::Item]
     #   @nterm_closure_bits: Array[Bitmap::bitmap]
     #   @look_ahead_relation_states: Array[State]?
@@ -137,55 +144,64 @@ module Lrama
         renumber_states(@states)
       end
       report_duration(:clear_conflicts) { clear_conflicts }
-      if report_duration(:check_ielr_split) { splitless_ielr? }
-        # No state is split, so IELR is the same as LALR.
-        # The tables of IELR are computed when they are referred.
-        @ielr_tables_deferred = true
-        @states.each { |state| state.ielr_tables = self }
-      else
-        compute_ielr_tables
+      splitter = Splitter.new(@states, lalr_lookaheads, @grammar, @lr0_creators, nterm_closure_bits)
+      if report_duration(:split_states) { splitter.split }
+        # Phase 4
+        @nterm_transitions = nil
+        @split_look_aheads = [unsplit_look_aheads(splitter), splitter.look_aheads]
+        report_duration(:clear_look_ahead_sets) { clear_look_ahead_sets }
+        report_duration(:compute_look_ahead_sets) { compute_look_ahead_sets }
       end
+      @ielr_redirects = splitter.redirects
+      @phase_3_lookaheads = splitter.phase_3_lookaheads
+      @lalr_reductions = splitter.lalr_reductions
+      @states.each { |state| state.ielr_tables = self }
       # Phase 5
       report_duration(:compute_conflicts) { compute_conflicts(:ielr) }
       finalize_states
     end
 
-    # Computes the tables of IELR which States#compute_ielr skipped.
+    # Reports need the full contribution matrices, including split-stable tokens
+    # omitted by Splitter. Recover them on the existing graph without splitting again.
     #
     # @rbs () -> void
     def resolve_ielr_tables
-      return unless @ielr_tables_deferred
+      redirects = @ielr_redirects
+      return unless redirects
 
-      @ielr_tables_deferred = false
+      @ielr_redirects = nil
       states = states_in_creation_order
       states.each { |state| state.ielr_tables = nil }
-      counts = [states.size, @states.size]
-      compute_ielr_tables
-      raise "[BUG] IELR split a state unexpectedly" unless counts == [states.size, @states.size]
-    end
-
-    # @rbs () -> void
-    def compute_ielr_tables
-      # Phase 1
-      report_duration(:compute_predecessors) { compute_predecessors }
-      lookaheads = @lookaheads
-      if lookaheads && compact_states?
-        report_duration(:compute_goto_tables) { compute_goto_tables(lookaheads) }
-      else
-        report_duration(:compute_follow_kernel_items) { compute_follow_kernel_items }
-        always_follows = report_duration(:compute_always_follows) { compute_always_follows }
-        report_duration(:compute_goto_follows) { compute_goto_follows(always_follows) }
+      lalr_states = states.reject(&:split_state?)
+      lookaheads = @lookaheads || Lookaheads.new(states.sort_by(&:id), terms.size, symbols.map { |sym| sym.nullable ? true : false })
+      compute_predecessors(lalr_states)
+      compute_goto_tables(lookaheads, lalr_states)
+      # A proven splitless grammar has historically exposed the resolved
+      # actions. Only callers inspecting those actions need the proof.
+      unless @lalr_reductions.empty? || (redirects.empty? && splitless_ielr?(lookaheads))
+        @lalr_reductions.each { |state, reductions| state.compute_inadequacy_list(reductions) }
       end
-      # Phase 2
-      report_duration(:compute_inadequacy_annotations) { compute_inadequacy_annotations }
-      # Phase 3
-      states = states_in_creation_order
-      states_count_before_split = states.count
-      report_duration(:split_states) { split_states }
-      # Phase 4
-      if states.count != states_count_before_split
-        report_duration(:clear_look_ahead_sets) { clear_look_ahead_sets }
-        report_duration(:compute_look_ahead_sets) { compute_look_ahead_sets }
+      compute_inadequacy_annotations(@lalr_reductions.keys)
+      @lalr_reductions.clear
+      compute_filtered_lookaheads(states)
+      return if redirects.empty?
+
+      # A copy inherits its original's transitions. Only explicit redirects
+      # add predecessors, including redirects back to the LALR isocore.
+      redirects.each do |source, target|
+        states[target].append_predecessor(states[source])
+      end
+      # goto_follows retains the LALR goto even when the transition changed.
+      lalr_states.each do |state|
+        next unless state.nterm_transitions.any? { |goto| goto.to_state.split_state? }
+
+        original = {}.compare_by_identity #: Hash[State::Action::Goto, Bitmap::bitmap]
+        state.goto_follows.each do |goto, bits|
+          dest = goto.to_state
+          goto = State::Action::Goto.new(state, goto.next_sym, dest.kernels, dest.lalr_isocore) if dest.split_state?
+          original[goto] = bits
+        end
+        state.goto_follows = original
       end
     end
 
@@ -194,11 +210,11 @@ module Lrama
     # of compute_follow_kernel_items, compute_always_follows and
     # compute_goto_follows, which solve digraphs over all gotos.
     #
-    # @rbs (Lookaheads lookaheads) -> void
-    def compute_goto_tables(lookaheads)
+    # @rbs (Lookaheads lookaheads, ?Array[State] lalr_states) -> void
+    def compute_goto_tables(lookaheads, lalr_states = states_in_creation_order)
       gotos = [] #: Array[State::Action::Goto]
       nodes = [] #: Array[Integer]
-      states_in_creation_order.each do |state|
+      lalr_states.each do |state|
         kernels = state.kernels
         kernel_count = kernels.count
         state.nterm_transitions.each do |goto|
@@ -208,25 +224,31 @@ module Lrama
           bools = Bitmap.to_bool_array(kernel_bits, kernel_count)
           state.follow_kernel_items[goto] = kernels.zip(bools).to_h.compare_by_identity
           gotos << goto
-          nodes << lookaheads.goto_node(state, nterm)
+          state.ielr_isocores.each { |isocore| nodes << lookaheads.goto_node(isocore, nterm) }
         end
       end
 
+      # Definition 3.24 (goto_follows) uses the union over all contexts of the LALR goto.
       lookaheads.solve(nodes)
-      gotos.each_with_index do |goto, i|
-        goto.from_state.goto_follows[goto] = lookaheads.value(nodes[i])
+      i = 0
+      gotos.each do |goto|
+        state = goto.from_state
+        bits = 0
+        state.ielr_isocores.size.times do
+          bits |= lookaheads.value(nodes[i])
+          i += 1
+        end
+        state.goto_follows[goto] = bits
       end
     end
 
     # Whether IELR is proved to split no state. See SplitCheck.
     #
-    # @rbs () -> bool
-    def splitless_ielr?
-      return false unless compact_states?
+    # @rbs (?Lookaheads? lookaheads) -> bool
+    def splitless_ielr?(lookaheads = nil)
+      return false unless lookaheads || compact_states?
 
-      # Lookahead sets of LALR are also the base of IELR.
-      lookaheads = (@lookaheads ||= Lookaheads.new(@states, terms.size, symbols.map { |sym| sym.nullable ? true : false }))
-      SplitCheck.new(@states, lookaheads, symbols, terms.size).splitless?
+      SplitCheck.new(states_in_creation_order, lookaheads || lalr_lookaheads, symbols, terms.size).splitless?
     end
 
     # @rbs () -> Integer
@@ -379,6 +401,11 @@ module Lrama
 
     private
 
+    # @rbs () -> Lookaheads
+    def lalr_lookaheads
+      @lookaheads ||= Lookaheads.new(@states, terms.size, symbols.map { |sym| sym.nullable ? true : false })
+    end
+
     # LR(0) states are created in breadth-first order. The transitions of a
     # state are visited in symbol number order like Bison.
     #
@@ -443,6 +470,8 @@ module Lrama
 
       initial_item = @initial_items_by_id[@grammar.rules.first.id]
       states_created[initial_item.uid + 1] = append_lr0_state(symbols.first, [initial_item], tracer)
+      # ID of the state whose transition created each state.
+      creators = [0]
 
       closure_slots = [] #: Array[Array[State::Item]?]
       slots = {} #: Hash[Integer, Array[State::Item]]
@@ -484,7 +513,10 @@ module Lrama
         end
 
         own_dests = resolve_lr0_transitions(sc, own_syms, own_to_items, radix) do |key, items|
-          states_created[key] ||= append_lr0_state(items[0].previous_sym, items, tracer)
+          states_created[key] ||= begin
+            creators << state.id
+            append_lr0_state(items[0].previous_sym, items, tracer)
+          end
         end
 
         # Each reduction carries state-specific lookaheads.
@@ -493,6 +525,7 @@ module Lrama
         end
         state.setup_core(sc, own_syms, own_to_items, own_dests, (reduces || empty).freeze)
       end
+      @lr0_creators = creators
     end
 
     # @rbs (Grammar::Symbol symbol, Array[State::Item] items, Tracer? tracer) -> State
@@ -511,9 +544,9 @@ module Lrama
       still_unresolved = nil
       i = 0
       u = 0
-      k_size = own_syms.size
+      own_size = own_syms.size
       u_size = unresolved.size
-      while i < k_size || u < u_size
+      while i < own_size || u < u_size
         sym = own_syms[i]
         pending = unresolved[u]
         if pending && (!sym || pending < sym)
@@ -623,11 +656,51 @@ module Lrama
     def compute_look_ahead_sets
       @look_ahead_relations_computed = false
       @lookaheads = nil
-      if compact_states?
+      if (look_aheads = @split_look_aheads)
+        @split_look_aheads = nil
+        report_duration(:compute_item_lookaheads) { assign_split_look_aheads(look_aheads[0], look_aheads[1]) }
+      elsif compact_states?
         report_duration(:compute_item_lookaheads) { compute_item_lookaheads }
       else
         @look_ahead_relations_computed = true
         compute_look_ahead_relations(true)
+      end
+    end
+
+    # Reductions of the states which have no isocore after IELR split states,
+    # with their lookahead sets of LALR: a reduction and its bitmap by turns.
+    # Splitting other states does not change them.
+    #
+    # @rbs (Splitter splitter) -> Array[untyped]
+    def unsplit_look_aheads(splitter)
+      saved = [] #: Array[untyped]
+      @states.each do |state|
+        next if splitter.split_state?(state.id)
+
+        state.reduces.each do |reduce|
+          bits = reduce.look_ahead_bits
+          saved << reduce << bits if bits
+        end
+      end
+      saved
+    end
+
+    # Sets the lookahead sets which Splitter computed for the states which have
+    # isocores, and the ones which were kept for the other states.
+    #
+    # @rbs (Array[untyped] saved, Hash[Integer, Array[Bitmap::bitmap]] look_aheads) -> void
+    def assign_split_look_aheads(saved, look_aheads)
+      i = 0
+      size = saved.size
+      while i < size
+        saved[i].set_look_ahead_bits(saved[i + 1], self)
+        i += 2
+      end
+      look_aheads.each do |id, list|
+        reduces = @states[id].reduces
+        list.each_with_index do |bits, index|
+          reduces[index].set_look_ahead_bits(bits, self) unless bits == 0
+        end
       end
     end
 
@@ -1092,11 +1165,11 @@ module Lrama
 
     # Definition 3.15 (Predecessors)
     #
-    # @rbs () -> void
-    def compute_predecessors
-      states_in_creation_order.each do |state|
+    # @rbs (?Array[State] lalr_states) -> void
+    def compute_predecessors(lalr_states = states_in_creation_order)
+      lalr_states.each do |state|
         state.transitions.each do |transition|
-          transition.to_state.append_predecessor(state)
+          transition.to_state.lalr_isocore.append_predecessor(state)
         end
       end
     end
@@ -1190,19 +1263,71 @@ module Lrama
       relations
     end
 
-    # @rbs () -> void
-    def split_states
-      states_in_creation_order.each do |state|
-        state.transitions.each do |transition|
-          compute_state(state, transition, transition.to_state)
+    # Section 3.8.1 (Phase 3 orphans). The final transitions can neither
+    # recover lookaheads from a redirected edge nor tell when propagation
+    # stopped. Only recompute tokens which Phase 3 did not compute in full.
+    #
+    # @rbs (Array[State] states) -> Array[State::lookahead_set?]
+    def initialize_filtered_lookaheads(states)
+      remaining = [] #: Array[State::lookahead_set?]
+      states.each_with_index do |state, index|
+        next if index == 0
+
+        sets = {}.compare_by_identity #: State::lookahead_set
+        if (saved = @phase_3_lookaheads[index])
+          complete, values = saved
+          filters = state.lookahead_set_filters.dup
+          state.kernels.each_with_index do |item, i|
+            sets[item] = values[i] & filters[item]
+            filters[item] &= ~complete[i]
+          end
+          remaining[state.id] = filters if filters.any? { |_, bits| bits != 0 }
+        else
+          state.kernels.each { |item| sets[item] = 0 }
+          remaining[state.id] = state.lookahead_set_filters unless state.annotation_list.empty?
         end
+        state.item_lookahead_set = sets
+        state.lookaheads_recomputed = true
       end
-      @nterm_transitions = nil
+      @phase_3_lookaheads.clear
+      remaining
     end
 
-    # @rbs () -> void
-    def compute_inadequacy_annotations
-      states = states_in_creation_order
+    # Definitions 3.38 (lookahead_set_filters), 3.40 (propagate_lookaheads) and
+    # 3.46 (merge_lookaheads). Filters apply at each transition.
+    #
+    # @rbs (Array[State] states) -> void
+    def compute_filtered_lookaheads(states)
+      remaining = initialize_filtered_lookaheads(states)
+      queue = states.dup
+      queued = Array.new(states.size, true) #: Array[bool]
+      while (state = queue.shift)
+        queued[state.id] = false
+        state.transitions.each do |transition|
+          target = transition.to_state
+          filters = remaining[target.id]
+          next unless filters
+
+          sets = target.item_lookahead_set
+          changed = false
+          state.propagate_lookaheads(target, filters).each do |item, bits|
+            next if (bits & ~sets[item]) == 0
+
+            sets[item] |= bits
+            changed = true
+          end
+          next unless changed && !queued[target.id]
+
+          queued[target.id] = true
+          queue << target
+        end
+      end
+    end
+
+    # Definition 3.29 (annotation_lists)
+    #
+    # @rbs (?Array[State] states) -> void
+    def compute_inadequacy_annotations(states = states_in_creation_order)
       states.each do |state|
         state.annotate_manifestation
       end
@@ -1227,67 +1352,6 @@ module Lrama
           changed = curr.annotate_predecessor(pred, annotations, indexes)
           queue << pred if changed && queued.add?(pred.id)
         end
-      end
-    end
-
-    # @rbs (State state, State::lookahead_set filtered_lookaheads) -> void
-    def merge_lookaheads(state, filtered_lookaheads)
-      return if state.kernels.all? {|item| (filtered_lookaheads[item] & ~state.item_lookahead_set[item]) == 0 }
-
-      state.item_lookahead_set = state.item_lookahead_set.merge(filtered_lookaheads) {|_, v1, v2| v1 | v2 }
-      state.transitions.each do |transition|
-        # The main splitting loop will initialize the remaining successors.
-        break unless transition.to_state.lookaheads_recomputed
-        compute_state(state, transition, transition.to_state)
-      end
-    end
-
-    # @rbs (State state, State::Action::Shift | State::Action::Goto transition, State next_state) -> void
-    def compute_state(state, transition, next_state)
-      if next_state.lalr_isocore.annotation_list.empty?
-        unless next_state.lookaheads_recomputed
-          next_state.lookaheads_recomputed = true
-          sets = {} #: State::lookahead_set
-          sets.compare_by_identity
-          next_state.kernels.each {|kernel| sets[kernel] = 0 }
-          next_state.item_lookahead_set = sets
-        end
-        return
-      end
-
-      propagating_lookaheads = state.propagate_lookaheads(next_state)
-      # @type var incoming_contributions: State::dominant_contributions
-      incoming_contributions = {}
-      s = next_state.ielr_isocores.find {|st| st.is_compatible?(propagating_lookaheads, incoming_contributions) }
-
-      if s.nil?
-        s = next_state.lalr_isocore
-        if s.core?
-          new_state = s.core_copy(@states.count)
-        else
-          new_state = State.new(@states.count, s.accessing_symbol, s.kernels)
-          new_state.closure = s.closure
-          new_state.compute_transitions_and_reduces
-          s.transitions.each do |transition|
-            new_state.set_items_to_state(transition.to_items, transition.to_state)
-          end
-        end
-        @states << new_state
-        new_state.lalr_isocore = s
-        s.ielr_isocores << new_state
-        s.ielr_isocores.each do |st|
-          st.ielr_isocores = s.ielr_isocores
-        end
-        new_state.lookaheads_recomputed = true
-        new_state.item_lookahead_set = propagating_lookaheads
-        state.update_transition(transition, new_state)
-      elsif(!s.lookaheads_recomputed)
-        s.lookaheads_recomputed = true
-        s.item_lookahead_set = propagating_lookaheads
-      else
-        # Merging can reach this transition again, so redirect it first.
-        state.update_transition(transition, s) if state.items_to_state[transition.to_items].id != s.id
-        merge_lookaheads(s, propagating_lookaheads)
       end
     end
 
@@ -1321,10 +1385,13 @@ module Lrama
 
     # @rbs () -> void
     def clear_look_ahead_sets
+      # They are frozen by the reductions.
+      look_ahead = [] #: Array[Grammar::Symbol]
+      sources = {} #: Hash[Grammar::Symbol, Array[State::Action::Goto]]
       @states.each do |state|
         state.reduces.each do |reduce|
-          reduce.look_ahead = []
-          reduce.look_ahead_sources = {}
+          reduce.look_ahead = look_ahead
+          reduce.look_ahead_sources = sources
         end
       end
       @direct_read_sets.clear

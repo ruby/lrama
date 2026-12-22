@@ -14,7 +14,7 @@ module IELRDifferential
     FileUtils.mkdir_p(File.dirname(directory))
     Dir.mkdir(directory)
     File.binwrite(File.join(directory, "grammar.y"), grammar)
-    reports = counterexamples ? "all" : "states,itemsets,lookaheads,solved,rules,terms,verbose"
+    reports = counterexamples ? "all" : "states,itemsets,lookaheads,solved,rules,terms,verbose,ielr"
     command = [RbConfig.ruby, File.join(checkout, "exe/lrama"), "-o", "parser.c",
                "--report=#{reports}", "--report-file=parser.output", "grammar.y"]
     # bundle exec must not make either revision load the working tree's library.

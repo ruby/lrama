@@ -75,6 +75,9 @@ module Lrama
 
       attr_reader values: Array[Bitmap::bitmap]
 
+      # Shared closures of the states.
+      attr_reader closures: Array[State::SharedClosure]
+
       # States must be numbered by their position.
       #
       # @rbs (Array[State] states, Integer term_count, Array[bool] nullable) -> void
@@ -130,6 +133,13 @@ module Lrama
       # @rbs (State state) -> Bitmap::bitmap
       def read_set: (State state) -> Bitmap::bitmap
 
+      # Terms which always follow the transition by the nonterminal in every state
+      # of the closure: the union of the read sets of the transitions which only
+      # closure items take.
+      #
+      # @rbs (State::SharedClosure sc, Integer nterm) -> Bitmap::bitmap
+      def closure_reads: (State::SharedClosure sc, Integer nterm) -> Bitmap::bitmap
+
       # Nonterminals which the nonterminal transition reaches by the edges
       # inside the state, as a bitmap of symbol numbers, and the union of
       # the read sets of the transitions which only closure items take.
@@ -141,6 +151,12 @@ module Lrama
 
       # @rbs () -> void
       def build: () -> void
+
+      # Directly readable terminals and destinations reached via nullable
+      # nonterminals. Own transitions override the shared closure.
+      #
+      # @rbs (State state, State::SharedClosure? sc) -> Array[Integer]?
+      def read_successors: (State state, State::SharedClosure? sc) -> Array[Integer]?
 
       # @rbs (State::SharedClosure sc) -> void
       def build_closure_nodes: (State::SharedClosure sc) -> void

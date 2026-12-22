@@ -1,0 +1,52 @@
+# Generated from lib/lrama/states/splitter/lanes.rb with RBS::Inline
+
+module Lrama
+  class States
+    class Splitter
+      # Section 3.4. Group tokens by state and contributing kernel items.
+      class Lanes
+        @node_ids: Array[Hash[Integer, Integer]?]
+
+        @node_states: Array[Integer]
+
+        @node_contributions: Array[Integer]
+
+        @reach: Array[Bitmap::bitmap]
+
+        @pending: Array[Bitmap::bitmap]
+
+        @queue: Array[Integer]
+
+        @lane_done: Array[Hash[Integer, Bitmap::bitmap]?]
+
+        @always: AlwaysLookaheads
+
+        # @rbs (AlwaysLookaheads always) -> void
+        def initialize: (AlwaysLookaheads always) -> void
+
+        # @rbs () -> bool
+        def empty?: () -> bool
+
+        # Adds tokens to the lane of the kernel items of the state.
+        #
+        # @rbs (Integer state_id, Integer contributions, Bitmap::bitmap tokens) -> void
+        def add_tokens: (Integer state_id, Integer contributions, Bitmap::bitmap tokens) -> void
+
+        # Definition 3.29. Clear the pending set before visiting predecessors
+        # so a cycle can queue this lane again with newly reached tokens.
+        #
+        # @rbs () { (Integer, Integer, Bitmap::bitmap) -> void } -> void
+        def each_pending: () { (Integer, Integer, Bitmap::bitmap) -> void } -> void
+
+        # Items after the first symbol of rules with the same left-hand side
+        # propagate through the same goto in each predecessor.
+        #
+        # @rbs (Integer id, Integer nterm, Bitmap::bitmap tokens) -> Bitmap::bitmap
+        def unpropagated_tokens: (Integer id, Integer nterm, Bitmap::bitmap tokens) -> Bitmap::bitmap
+
+        # @rbs () { (Integer, Integer, Bitmap::bitmap) -> void } -> void
+        def each: () { (Integer, Integer, Bitmap::bitmap) -> void } -> void
+      end
+    end
+  end
+end

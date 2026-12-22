@@ -43,6 +43,8 @@ RSpec.describe Lrama::State::InadequacyAnnotation do
        ["empty: %empty %prec 'b';", "direct: 'a' %prec LOW;"], []],
       ['unresolved reduction before a higher-precedence reduction', "%precedence 'b'\n%precedence HIGH",
        ["empty: %empty;", "direct: 'a' %prec HIGH;"], ['empty']],
+      ['unresolved reduction before a left-associative reduction', "%left 'b'",
+       ["empty: %empty;", "direct: 'a' %prec 'b';"], ['empty']],
       ['equal precedence before a higher-precedence reduction', "%precedence 'b'\n%precedence HIGH",
        ["empty: %empty %prec 'b';", "direct: 'a' %prec HIGH;"], ['empty']],
       ['lower-precedence reduction before a higher-precedence reduction', "%precedence LOW\n%precedence 'b'\n%precedence HIGH",
@@ -74,6 +76,13 @@ RSpec.describe Lrama::State::InadequacyAnnotation do
 
         expect(result.map { |action| action.is_a?(Lrama::State::Action::Shift) ? 'shift' : action.rule.lhs.name }).to eq(expected)
         expect(annotation.actions).to eq(original_actions)
+
+        # The splitter has its own resolution, whose first action is the shift.
+        reduces = actions.grep(Lrama::State::Action::Reduce)
+        manifestation = Lrama::States::Splitter::InadequacyManifestation.new(0, token.number, token.precedence, true, reduces.map(&:rule))
+        index = manifestation.resolve_conflict((1 << actions.size) - 1)
+        names = ['shift', *reduces.map { |reduce| reduce.rule.lhs.name }]
+        expect(index == -1 ? [] : [names[index]]).to eq(expected)
       end
     end
 

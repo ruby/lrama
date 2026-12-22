@@ -3,7 +3,6 @@
 
 require "set"
 require_relative "state/action"
-require_relative "state/inadequacy_annotation"
 require_relative "state/item"
 require_relative "state/reduce_reduce_conflict"
 require_relative "state/resolved_conflict"
@@ -12,6 +11,9 @@ require_relative "state/shift_reduce_conflict"
 
 module Lrama
   class State
+    # Full annotations are only needed when inspecting IELR states.
+    autoload :InadequacyAnnotation, File.expand_path("state/inadequacy_annotation", File.dirname(__FILE__))
+
     # TODO: rbs-inline 0.11.0 doesn't support instance variables.
     #       Move these type declarations above instance variable definitions, once it's supported.
     #       see: https://github.com/soutaro/rbs-inline/pull/149
@@ -100,9 +102,9 @@ module Lrama
     def setup_core(shared_closure, own_syms, own_to_items, own_dests, reduces)
       @core = true
       @shared_closure = shared_closure
-      @own_syms = own_syms
-      @own_to_items = own_to_items
-      @own_dests = own_dests
+      @own_syms = own_syms.freeze
+      @own_to_items = own_to_items.freeze
+      @own_dests = own_dests.freeze
       @reduces = reduces
       @items = nil
       @items_to_state = nil
@@ -148,8 +150,7 @@ module Lrama
       @items ||= @kernels + closure
     end
 
-    # States skips the tables of IELR when it proves that no state is split.
-    # They are computed when one of them is referred.
+    # Compute the full IELR tables on first access.
     attr_writer :ielr_tables #: States?
 
     # @rbs () -> Array[InadequacyAnnotation]
@@ -348,6 +349,20 @@ module Lrama
       end
     end
 
+    # @rbs (Array[Integer] own_syms, Array[Array[Item]] own_to_items, Array[State] own_dests) -> void
+    def replace_core_transitions(own_syms, own_to_items, own_dests)
+      @own_syms = own_syms.freeze
+      @own_to_items = own_to_items.freeze
+      @own_dests = own_dests.freeze
+      @items_to_state = nil
+      @_transitions = nil
+      @transitions = nil
+      @nterm_transitions = nil
+      @term_transitions = nil
+      @transitions_by_symbol_number = nil
+      @lane_items = nil
+    end
+
     # @rbs (State other) -> bool
     def ==(other)
       self.id == other.id
@@ -406,12 +421,14 @@ module Lrama
     # Only IELR annotation propagation needs predecessor/successor pairs.
     # @rbs () -> Hash[State, Array[[Item, Item]]]
     def lane_items
+      @ielr_tables&.resolve_ielr_tables
       @lane_items ||= begin
         lanes = {} #: Hash[State, Array[[Item, Item]]]
         unless items_to_state.empty?
           items.each do |item|
             next if item.end_of_rule?
-            destination = transitions_by_symbol_number.fetch(item.next_sym.number).to_state
+            # Definition 3.32 follows lanes on the original LALR graph.
+            destination = transitions_by_symbol_number.fetch(item.next_sym.number).to_state.lalr_isocore
             (lanes[destination] ||= []) << [item, item.new_by_next_position]
           end
         end
@@ -628,9 +645,8 @@ module Lrama
 
     # Definition 3.40 (propagate_lookaheads)
     #
-    # @rbs (State next_state) -> lookahead_set
-    def propagate_lookaheads(next_state)
-      filters = next_state.lookahead_set_filters
+    # @rbs (State next_state, ?lookahead_set filters) -> lookahead_set
+    def propagate_lookaheads(next_state, filters = next_state.lookahead_set_filters)
       sets = {} #: lookahead_set
       sets.compare_by_identity
       next_state.kernels.each {|next_kernel|
@@ -698,15 +714,28 @@ module Lrama
     #
     # @rbs () -> Hash[Grammar::Symbol, Array[Action::Shift | Action::Reduce]]
     def inadequacy_list
-      return @inadequacy_list if @inadequacy_list
+      @ielr_tables&.resolve_ielr_tables
+      @inadequacy_list || compute_inadequacy_list
+    end
 
+    # Definition 3.27 (inadequacy_lists). A redirected shift still contributed
+    # to the conflict at its original LALR destination.
+    #
+    # @rbs (?Array[Action::Reduce]? lalr_reductions) -> Hash[Grammar::Symbol, Array[Action::Shift | Action::Reduce]]
+    def compute_inadequacy_list(lalr_reductions = nil)
       inadequacy_list = {}
 
       term_transitions.each do |shift|
-        inadequacy_list[shift.next_sym] ||= []
-        inadequacy_list[shift.next_sym] << shift.dup
+        dest = shift.to_state
+        action =
+          if lalr_reductions && dest.split_state?
+            Action::Shift.new(self, shift.next_sym, shift.to_items, dest.lalr_isocore)
+          else
+            shift.dup
+          end
+        inadequacy_list[shift.next_sym] = [action]
       end
-      reduces.each do |reduce|
+      (lalr_reductions || reduces).each do |reduce|
         next if reduce.look_ahead.nil?
 
         reduce.look_ahead.each do |token|
@@ -752,54 +781,58 @@ module Lrama
     #
     # @rbs (State predecessor, ?Array[InadequacyAnnotation] annotations, ?annotation_indexes indexes) -> bool
     def annotate_predecessor(predecessor, annotations = annotation_list, indexes = {})
-      always_contributions = {} #: Hash[Grammar::Symbol, Hash[Item, bool]]
+      # The same token can reach several actions through the same kernel.
+      lhs = [] #: Array[Hash[Grammar::Symbol, Hash[Item, bool]]?]
       propagating_list = []
-      annotations.each {|annotation|
-        always_by_kernel = always_contributions[annotation.token] ||= {}.compare_by_identity
-        contribution_matrix = {}
+      annotations.each do |annotation|
+        token = annotation.token
         propagates = false
-        annotation.contribution_matrix.each {|action, contributions|
-          if contributions.nil?
-            contribution_matrix[action] = nil
-          elsif Bitmap.any?(contributions) {|index|
-            kernel = kernels[index]
-            kernel.position == 1 && always_by_kernel.fetch(kernel) {
-              always_by_kernel[kernel] = predecessor.lhs_contributions(kernel.lhs, annotation.token).empty?
-            }
-          }
-            contribution_matrix[action] = nil
-          else
-            cs = 0
-            predecessor.lane_items[self].each {|pred_kernel, kernel|
-              next unless contributions[kernel_indices.fetch(kernel)] == 1
+        matrix = annotation.contribution_matrix.transform_values do |contributions|
+          next unless contributions
 
-              if kernel.position == 1
-                # Enclosing rules can contribute through kernels outside this transition lane.
-                predecessor.lhs_contributions(kernel.lhs, annotation.token).each do |contributing_kernel, contributes|
-                  cs |= (1 << predecessor.kernel_indices.fetch(contributing_kernel)) if contributes
-                end
-              else
-                pred_index = predecessor.kernel_indices[pred_kernel]
-                next unless pred_index
-                cs |= (1 << pred_index) if predecessor.item_lookahead_set[pred_kernel][annotation.token.number] == 1
-              end
-            }
-            propagates = true if cs != 0
-            contribution_matrix[action] = cs
-          end
-        }
+          bits = predecessor_contributions(predecessor, contributions, token, lhs)
+          propagates = true if bits && bits != 0
+          bits
+        end
 
         # Observation 3.33 (Simple Split-Stable Dominance)
-        #
-        # If all of contributions in the contribution_matrix are
-        # always contribution or never contribution, we can stop annotate propagations
-        # to the predecessor state.
+        # Propagation stops when every action is either always or never possible.
         next unless propagates
 
-        propagated = InadequacyAnnotation.new(annotation.state, annotation.token, annotation.actions, contribution_matrix)
+        propagated = InadequacyAnnotation.new(annotation.state, token, annotation.actions, matrix)
         propagating_list << propagated unless propagated.split_stable?
-      }
+      end
       predecessor.append_annotation_list(propagating_list, indexes)
+    end
+
+    # Definition 3.32 (annotate_predecessor). A token that always follows
+    # a contributing first-position item makes this action unconditional.
+    #
+    # @rbs (State predecessor, Bitmap::bitmap contributions, Grammar::Symbol token, Array[Hash[Grammar::Symbol, Hash[Item, bool]]?] lhs) -> Bitmap::bitmap?
+    def predecessor_contributions(predecessor, contributions, token, lhs)
+      return 0 if contributions == 0
+      return nil if Bitmap.any?(contributions) do |index|
+        kernel = kernels[index]
+        next false unless kernel.position == 1
+        by_token = lhs[index] ||= {}
+        (by_token[token] ||= predecessor.lhs_contributions(kernel.lhs, token)).empty?
+      end
+
+      bits = 0
+      predecessor.lane_items[self].each do |pred_kernel, kernel|
+        index = kernel_indices.fetch(kernel)
+        next if contributions[index] == 0
+
+        if kernel.position == 1
+          # Enclosing rules can contribute through kernels outside this lane.
+          (lhs[index] || raise).fetch(token).each do |item, contributes|
+            bits |= 1 << predecessor.kernel_indices.fetch(item) if contributes
+          end
+        elsif (pred_index = predecessor.kernel_indices[pred_kernel])
+          bits |= 1 << pred_index if predecessor.item_lookahead_set[pred_kernel][token.number] == 1
+        end
+      end
+      bits
     end
 
     # @rbs (Array[InadequacyAnnotation] propagating_list, ?annotation_indexes indexes) -> bool

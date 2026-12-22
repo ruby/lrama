@@ -299,6 +299,18 @@ RSpec.describe Lrama::Command do
       end
     end
 
+    it "builds the automaton once when the IELR report needs the split annotations" do
+      Dir.mktmpdir do |dir|
+        report = File.join(dir, "parser.output")
+        command = Lrama::Command.new(["-o", File.join(dir, "parser.c"), "--report=ielr", "--report-file=#{report}",
+                                      "-Dlr.type=ielr", fixture_path("integration/ielr.y")])
+        allow(Lrama::States).to receive(:new).and_call_original
+        command.run
+        expect(File.read(report)).to include("Why it split")
+        expect(Lrama::States).to have_received(:new).once
+      end
+    end
+
     it "generates a parser and all reports for duplicate rules on the same line" do
       Dir.mktmpdir do |dir|
         outfile = File.join(dir, "parse.c")

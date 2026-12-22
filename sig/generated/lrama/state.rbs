@@ -137,8 +137,7 @@ module Lrama
     # @rbs () -> Array[Item]
     def items: () -> Array[Item]
 
-    # States skips the tables of IELR when it proves that no state is split.
-    # They are computed when one of them is referred.
+    # Compute the full IELR tables on first access.
     attr_writer ielr_tables: States?
 
     # @rbs () -> Array[InadequacyAnnotation]
@@ -193,6 +192,9 @@ module Lrama
     #
     # @rbs (Integer sym_number, Array[Item] to_items, State next_state) -> void
     def core_redirect: (Integer sym_number, Array[Item] to_items, State next_state) -> void
+
+    # @rbs (Array[Integer] own_syms, Array[Array[Item]] own_to_items, Array[State] own_dests) -> void
+    def replace_core_transitions: (Array[Integer] own_syms, Array[Array[Item]] own_to_items, Array[State] own_dests) -> void
 
     # @rbs (State other) -> bool
     def ==: (State other) -> bool
@@ -292,8 +294,8 @@ module Lrama
 
     # Definition 3.40 (propagate_lookaheads)
     #
-    # @rbs (State next_state) -> lookahead_set
-    def propagate_lookaheads: (State next_state) -> lookahead_set
+    # @rbs (State next_state, ?lookahead_set filters) -> lookahead_set
+    def propagate_lookaheads: (State next_state, ?lookahead_set filters) -> lookahead_set
 
     # Definition 3.43 (is_compatible)
     #
@@ -310,6 +312,12 @@ module Lrama
     # @rbs () -> Hash[Grammar::Symbol, Array[Action::Shift | Action::Reduce]]
     def inadequacy_list: () -> Hash[Grammar::Symbol, Array[Action::Shift | Action::Reduce]]
 
+    # Definition 3.27 (inadequacy_lists). A redirected shift still contributed
+    # to the conflict at its original LALR destination.
+    #
+    # @rbs (?Array[Action::Reduce]? lalr_reductions) -> Hash[Grammar::Symbol, Array[Action::Shift | Action::Reduce]]
+    def compute_inadequacy_list: (?Array[Action::Reduce]? lalr_reductions) -> Hash[Grammar::Symbol, Array[Action::Shift | Action::Reduce]]
+
     # Definition 3.30 (annotate_manifestation)
     #
     # @rbs () -> void
@@ -319,6 +327,12 @@ module Lrama
     #
     # @rbs (State predecessor, ?Array[InadequacyAnnotation] annotations, ?annotation_indexes indexes) -> bool
     def annotate_predecessor: (State predecessor, ?Array[InadequacyAnnotation] annotations, ?annotation_indexes indexes) -> bool
+
+    # Definition 3.32 (annotate_predecessor). A token that always follows
+    # a contributing first-position item makes this action unconditional.
+    #
+    # @rbs (State predecessor, Bitmap::bitmap contributions, Grammar::Symbol token, Array[Hash[Grammar::Symbol, Hash[Item, bool]]?] lhs) -> Bitmap::bitmap?
+    def predecessor_contributions: (State predecessor, Bitmap::bitmap contributions, Grammar::Symbol token, Array[Hash[Grammar::Symbol, Hash[Item, bool]]?] lhs) -> Bitmap::bitmap?
 
     # @rbs (Array[InadequacyAnnotation] propagating_list, ?annotation_indexes indexes) -> bool
     def append_annotation_list: (Array[InadequacyAnnotation] propagating_list, ?annotation_indexes indexes) -> bool

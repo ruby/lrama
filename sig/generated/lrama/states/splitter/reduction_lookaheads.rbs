@@ -1,0 +1,69 @@
+# Generated from lib/lrama/states/splitter/reduction_lookaheads.rb with RBS::Inline
+
+module Lrama
+  class States
+    class Splitter
+      # Section 3.6 (Phase 4). Solve only reductions affected by splitting.
+      class ReductionLookaheads
+        @bases: Array[Integer?]
+
+        @values: Array[Bitmap::bitmap]
+
+        @relation: Array[Array[Integer]?]
+
+        @built: Array[bool]
+
+        @states: Array[State]
+
+        @lookaheads: Lookaheads
+
+        @accept_number: Integer
+
+        @lalr_isocores: Array[Integer]
+
+        @lalr: LalrAutomaton
+
+        @isocores: Isocores
+
+        # @rbs (LalrAutomaton lalr, Isocores isocores) -> void
+        def initialize: (LalrAutomaton lalr, Isocores isocores) -> void
+
+        # Section 3.6 (Phase 4, Compute reduction lookaheads)
+        #
+        # Computes the lookahead sets of LALR of the states which have isocores, on
+        # the automaton whose states are split.
+        #
+        # The lookahead set of a kernel item of a state is the union of the ones
+        # which its predecessors give (see Lookaheads). The contexts in which the
+        # parser reaches a state of LALR are divided among its isocores, and
+        # nothing changes for a state without isocores: its lookahead sets are
+        # the union for the same contexts as before. So only the lookahead sets of
+        # the states with isocores are solved, as a Digraph of their kernel
+        # items, and the ones of other states are constants.
+        #
+        # @rbs () -> Hash[Integer, Array[Bitmap::bitmap]]
+        def compute: () -> Hash[Integer, Array[Bitmap::bitmap]]
+
+        private
+
+        # Section 3.6. An empty reduction depends on the kernel items that
+        # contribute to the goto follow set for its left-hand side.
+        #
+        # @rbs (Array[Integer?] bases) -> Array[Integer]
+        def reduction_lookahead_nodes: (Array[Integer?] bases) -> Array[Integer]
+
+        # Section 3.6. Read the completed kernel item or the goto follow set.
+        #
+        # @rbs (State isocore, State::Item item, Integer base, Array[Bitmap::bitmap] values) -> Bitmap::bitmap
+        def reduction_lookahead: (State isocore, State::Item item, Integer base, Array[Bitmap::bitmap] values) -> Bitmap::bitmap
+
+        # Sets the edges and the constant part of the lookahead set of the kernel
+        # item of a state with isocores. Kernel items after the first symbol of
+        # rules of the same left-hand side have the same ones, and are set at once.
+        #
+        # @rbs (Integer id, Integer index, Array[Integer] sources) -> void
+        def build_look_ahead_nodes: (Integer id, Integer index, Array[Integer] sources) -> void
+      end
+    end
+  end
+end

@@ -1,0 +1,112 @@
+# Generated from lib/lrama/states/splitter/lookahead_set_filters.rb with RBS::Inline
+
+module Lrama
+  class States
+    class Splitter
+      # Definitions 3.38–3.43. Compare contexts using only the slots that can affect an action.
+      class LookaheadSetFilters
+        @states: Array[State]
+
+        @accept_number: Integer
+
+        @annotation_lists: Array[Array[[ InadequacyManifestation, contribution_matrix ]]?]
+
+        @constants: Array[Array[Bitmap::bitmap]?]
+
+        @slot_of: Array[Array[Integer]?]
+
+        @slot_keys: Array[Array[Integer]?]
+
+        @slot_masks: Array[Array[Bitmap::bitmap]?]
+
+        @lane_slots: Array[Array[Integer]?]
+
+        @lane_tokens: Array[Array[Bitmap::bitmap]?]
+
+        @partial_lookaheads: bool
+
+        @lalr: LalrAutomaton
+
+        attr_reader lookahead_set_filters: Array[Array[Bitmap::bitmap]?]
+
+        # @rbs (LalrAutomaton lalr) -> void
+        def initialize: (LalrAutomaton lalr) -> void
+
+        # Definition 3.38 (lookahead_set_filters)
+        #
+        # Precompute the slots used by is_compatible? (Definition 3.43).
+        # Returns false if no state has an annotation which depends on the context.
+        #
+        # Kernel items after the first symbol of rules of the same left-hand side get
+        # the same lookahead set from a predecessor, the follow set of the transition
+        # by the nonterminal, so they share a "slot" of lookahead sets.
+        #
+        # @rbs (AnnotationLists annotations) -> bool
+        def compute: (AnnotationLists annotations) -> bool
+
+        # Definition 3.40 (propagate_lookaheads)
+        #
+        # Compute the successor's filtered lookahead sets, one per slot.
+        #
+        # @rbs (Array[Bitmap::bitmap]? item_lookahead_sets, Integer source_isocore, Integer lalr_isocore, Array[Bitmap::bitmap] incoming) -> void
+        def propagate_lookaheads: (Array[Bitmap::bitmap]? item_lookahead_sets, Integer source_isocore, Integer lalr_isocore, Array[Bitmap::bitmap] incoming) -> void
+
+        # Definition 3.43 (is_compatible)
+        #
+        # @rbs (Array[Bitmap::bitmap] item_lookahead_sets, Integer lalr_isocore, Array[Bitmap::bitmap] incoming) -> bool
+        def is_compatible?: (Array[Bitmap::bitmap] item_lookahead_sets, Integer lalr_isocore, Array[Bitmap::bitmap] incoming) -> bool
+
+        # Lookahead sets of the kernel items of a state of the core, from the ones of slots.
+        #
+        # @rbs (Integer lalr_isocore, Array[Bitmap::bitmap] item_lookahead_sets) -> Array[Bitmap::bitmap]
+        def kernel_lookahead_sets: (Integer lalr_isocore, Array[Bitmap::bitmap] item_lookahead_sets) -> Array[Bitmap::bitmap]
+
+        # The tokens of lookahead_set_filters which the lookahead sets of Phase 3 have
+        # in full: the predecessor items which they come from track them too, always
+        # have them or never have them. See AnnotationLists#partial_lookaheads.
+        # Splitting does not depend on the other tokens, but reports show them.
+        #
+        # @rbs () -> Array[Array[Bitmap::bitmap]?]
+        def complete_lookahead_set_filters: () -> Array[Array[Bitmap::bitmap]?]
+
+        private
+
+        # The tokens of `tokens` which reach the kernel item in full from every predecessor.
+        #
+        # @rbs (Array[Array[Bitmap::bitmap]?] complete, Integer state_id, State::Item kernel, Bitmap::bitmap tokens) -> Bitmap::bitmap
+        def complete_incoming_tokens: (Array[Array[Bitmap::bitmap]?] complete, Integer state_id, State::Item kernel, Bitmap::bitmap tokens) -> Bitmap::bitmap
+
+        # @rbs (Array[Array[Bitmap::bitmap]?] complete, State pred, Integer follow_kernel_items, Bitmap::bitmap tokens) -> Bitmap::bitmap
+        def complete_follow_tokens: (Array[Array[Bitmap::bitmap]?] complete, State pred, Integer follow_kernel_items, Bitmap::bitmap tokens) -> Bitmap::bitmap
+
+        # The tokens of `tokens` which the lookahead set of the kernel item of the
+        # predecessor has in full in Phase 3, or never has.
+        #
+        # @rbs (Array[Array[Bitmap::bitmap]?] complete, State pred, Integer index, Bitmap::bitmap tokens) -> Bitmap::bitmap
+        def complete_kernel_tokens: (Array[Array[Bitmap::bitmap]?] complete, State pred, Integer index, Bitmap::bitmap tokens) -> Bitmap::bitmap
+
+        # @rbs (Array[Array[Bitmap::bitmap]?] lookahead_set_filters) -> bool
+        def compute_slots: (Array[Array[Bitmap::bitmap]?] lookahead_set_filters) -> bool
+
+        # @rbs (AnnotationLists annotations) -> void
+        def compute_lane_slots: (AnnotationLists annotations) -> void
+
+        # Definition 3.39 (compute_goto_follow_set)
+        #
+        # @rbs (GotoFollows info, Array[Bitmap::bitmap]? item_lookahead_sets, Integer source_isocore, Array[Bitmap::bitmap]? tracked) -> Bitmap::bitmap
+        def compute_goto_follow_set: (GotoFollows info, Array[Bitmap::bitmap]? item_lookahead_sets, Integer source_isocore, Array[Bitmap::bitmap]? tracked) -> Bitmap::bitmap
+
+        # The lookahead set of the kernel item of the state, as far as it is tracked,
+        # with the tokens which are always in it.
+        #
+        # @rbs (Array[Bitmap::bitmap]? item_lookahead_sets, Integer lalr_isocore, Integer index) -> Bitmap::bitmap
+        def kernel_lookaheads: (Array[Bitmap::bitmap]? item_lookahead_sets, Integer lalr_isocore, Integer index) -> Bitmap::bitmap
+
+        # A lane with multiple contributing slots takes their union in each context.
+        #
+        # @rbs (Integer slots, Array[Bitmap::bitmap] item_lookahead_sets, Array[Bitmap::bitmap] incoming) -> Bitmap::bitmap
+        def lane_lookahead_difference: (Integer slots, Array[Bitmap::bitmap] item_lookahead_sets, Array[Bitmap::bitmap] incoming) -> Bitmap::bitmap
+      end
+    end
+  end
+end
