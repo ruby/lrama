@@ -1,0 +1,60 @@
+name: ielr-differential
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/ielr-differential.yaml
+      - lib/lrama/states.rb
+      - lib/lrama/states/**
+      - lib/lrama/state.rb
+      - lib/lrama/state/**
+      - lib/lrama/digraph.rb
+      - lib/lrama/bitmap.rb
+      - lib/lrama/context.rb
+      - template/bison/yacc.c
+      - spec/ielr/**
+      - spec/fixtures/ielr/**
+  schedule:
+    - cron: '23 18 * * 6'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: '3.4'
+      # HEAD is the merge of the pull request, and its first parent is the base branch.
+      - name: Compare with the base branch
+        run: |
+          ruby spec/ielr/differential.rb HEAD^1 HEAD --count=1000 \
+            --allow=TEXT_ONLY,RENUMBERED,CHANGED_PROVED,FIXED --report-md=ielr.md
+      - if: always()
+        run: |
+          if [ -f ielr.md ]; then cat ielr.md >> "$GITHUB_STEP_SUMMARY"; fi
+  weekly:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: '3.4'
+      - name: Verify with new seeds
+        run: |
+          seed=$((GITHUB_RUN_NUMBER * 100000))
+          echo "seed=$seed" >> "$GITHUB_STEP_SUMMARY"
+          ruby spec/ielr/verify.rb --rev=HEAD --count=20000 --seed="$seed" --report-md=ielr.md
+      - if: always()
+        run: |
+          if [ -f ielr.md ]; then cat ielr.md >> "$GITHUB_STEP_SUMMARY"; fi
