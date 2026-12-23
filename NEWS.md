@@ -1,6 +1,6 @@
 # NEWS for Lrama
 
-## Unreleased
+## Lrama 0.8.1 (2026-12-23)
 
 ### Faster IELR state splitting
 
