@@ -15,6 +15,8 @@ go to the wrong state and the parser could reject a valid sentence. States that
 become unreachable by the split are removed, so their conflicts are no longer
 counted.
 
+https://github.com/ruby/lrama/pull/966
+
 ### Faster reductions in generated parsers
 
 The generated parser finds the state to go to after a reduction with fewer
@@ -23,6 +25,8 @@ rule (`yyrbase` and `yyrgoto` replace `yypgoto` and `yydefgoto`), and a default
 reduction reads the length of its rule and its gotos from tables indexed by
 the state (`yydlen`, `yydbase`, `yydgoto`) along with the rule number.
 The parser does the same shifts and reductions and prints the same trace.
+
+https://github.com/ruby/lrama/pull/954
 
 ### Support `%define lr.eliminate-unit-rules`
 
@@ -45,6 +49,8 @@ in a file there and loads it in the next run (CRuby only). Most of the time to
 start the command is spent in compiling them. The file is loaded as code, so a
 directory which belongs to another user or which everyone can write to is not
 used.
+
+https://github.com/ruby/lrama/pull/955
 
 ### Typed inline actions
 
@@ -70,6 +76,8 @@ Inlining can delay an action until the enclosing rule reduces.
 When a midrule action depends on a computed inline value or location, Lrama can introduce an extra reduction to make that result available.
 Alternatives that share the same saved result also share its reduction.
 That reduction can affect parser conflicts, and `-W` reports where Lrama inserted it.
+
+https://github.com/ruby/lrama/pull/771
 
 ### Allow suffixes in parameterized rule arguments
 
@@ -107,6 +115,8 @@ The generated parser uses the same numbers for lexer tokens and parser symbols
 and omits the token translation table. Grammars in this mode must use named
 tokens or string aliases in place of character literals.
 
+https://github.com/ruby/lrama/pull/770
+
 ### Support `%define api.prefix`
 
 You can change the default prefix `yy` by using `%define api.prefix`.
@@ -141,6 +151,8 @@ error. The generated parser passes the error context followed by any
 to `yyerror`, return the result of Lrama's `yyreport_syntax_error_verbose`
 with the same arguments.
 
+https://github.com/ruby/lrama/pull/893
+
 ### Diagnose syntax errors with stack patterns (experimental)
 
 `lrama --error-messages=FILE grammar.y` embeds a matcher for patterns over the
@@ -151,6 +163,9 @@ produces inputs that reach missing diagnostics. Use `--error-messages-strict`
 to require complete coverage and detect redundant clauses during generation.
 The [calculator example](sample/calc.errors) and [usage guide](doc/syntax_diagnostic.md)
 show how to write and test a specification.
+
+https://github.com/ruby/lrama/pull/893
+https://github.com/ruby/lrama/pull/894
 
 ### Support `YY_BEFORE_SHIFT` macro
 
@@ -172,6 +187,8 @@ accept it. Use `--assert` to check expected results marked with `+`, `-`,
 or `~` for acceptance, rejection, or incomplete input.
 To generate a parser from a grammar named `interpret`, use `lrama ./interpret`.
 
+https://github.com/ruby/lrama/pull/903
+
 ### Generate random sentences with `lrama random-sentence`
 
 `lrama random-sentence grammar.y` prints token sequences derived from the
@@ -188,6 +205,8 @@ aliases, character literals, and a JSON `--token-map`.
 To generate a parser from a grammar named `random-sentence`, use
 `lrama ./random-sentence`.
 
+https://github.com/ruby/lrama/pull/911
+
 ### Print expanded grammars with `--only-preprocess`
 
 `lrama --only-preprocess grammar.y > expanded.y` expands parameterized and inline
@@ -197,11 +216,17 @@ Lrama references or its C skeleton. Use `lrama diff --exit-code grammar.y expand
 to compare the default `full` output with the original automaton.
 `--only-preprocess=bare` omits actions so you can inspect the rule structure.
 
+https://github.com/ruby/lrama/pull/901
+https://github.com/ruby/lrama/pull/902
+
 ### Compare parser automata with `lrama diff`
 
 `lrama diff old.y new.y` reports changes to states, transitions, reductions
 and conflicts. It can compare LALR and IELR for the same grammar, or compare
 a grammar against a JSON snapshot saved with `--graph-snapshot=FILE`.
+
+https://github.com/ruby/lrama/pull/888
+https://github.com/ruby/lrama/pull/890
 
 ### Support `--report=ielr` option
 
