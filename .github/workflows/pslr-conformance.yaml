@@ -1,0 +1,41 @@
+name: pslr-conformance
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/pslr-conformance.yaml
+      - lib/**
+      - template/**
+      - spec/pslr-conformance/**
+  schedule:
+    - cron: '41 17 * * 6'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: '3.3'
+      - name: Check the checks
+        run: ruby spec/pslr-conformance/bin/pslr-conformance selftest
+      # A pull request always sees the same grammars. The weekly run looks at new ones.
+      - name: Check Lrama
+        run: |
+          seed=0
+          random=200
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            seed=$((GITHUB_RUN_NUMBER * 100000))
+            random=3000
+          fi
+          ruby spec/pslr-conformance/bin/pslr-conformance check --lrama=. \
+            --seed="$seed" --random="$random" --report=pslr.md
+      - if: always()
+        run: |
+          if [ -f pslr.md ]; then cat pslr.md >> "$GITHUB_STEP_SUMMARY"; fi

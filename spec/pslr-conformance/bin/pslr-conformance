@@ -1,0 +1,194 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "optparse"
+require "shellwords"
+
+if Gem::Version.new(RUBY_VERSION) < Gem::Version.new("3.2")
+  # Older versions need exponential time for some patterns of the reference.
+  warn "error: Ruby 3.2 or later is needed (this is #{RUBY_VERSION})"
+  exit 2
+end
+
+require_relative "../lib/pslr_conformance/listing"
+require_relative "../lib/pslr_conformance/report"
+require_relative "../lib/pslr_conformance/selftest"
+require_relative "../lib/pslr_conformance/shrinker"
+
+Encoding.default_external = Encoding::UTF_8
+
+module PslrConformance
+  # Exit codes: 0 everything holds, 1 something does not or is unknown, 2 wrong usage
+  module CLI
+    USAGE = <<~TEXT
+      Usage: ruby bin/pslr-conformance COMMAND [options]
+
+        selftest                   check the checks themselves
+        check GENERATOR [FILE...]  check a generator. Without files, use cases/ and random grammars
+        shrink GENERATOR FILE      make a failing grammar smaller
+        explain FILE INPUT         show token by token how the reference reads an input
+        random NAME                print a random grammar, such as random-12 or patterns-12
+        list [NAME]                print a ledger as Markdown: requirements (default),
+                                   checks, clauses, grammars, coverage or mutants
+
+      GENERATOR is one of:
+        --lrama=DIR                source directory of Lrama
+        --command="PROGRAM ARGS"   any generator (see adapters/command.rb)
+        --sample[=MUTANT]          the sample generator. MUTANT is a name in catalog/mutants.yml
+
+    TEXT
+
+    def self.main(argv)
+      options = { random: nil, patterns: nil, seed: 0, limit: 1500, define: [], except: [] }
+      parser = OptionParser.new do |o|
+        o.banner = USAGE
+        o.on("--lrama=DIR") { |v| options[:generator] = [:lrama, v] }
+        o.on("--command=PROGRAM") { |v| options[:generator] = [:command, v] }
+        o.on("--sample[=MUTANT]") { |v| options[:generator] = [:sample, v] }
+        o.on("--define=KEY=VALUE", "pass to -D of Lrama (repeatable)") { |v| options[:define] << v }
+        o.on("--random=N", Integer, "number of random grammars (default: 200 for check, 100 for selftest)") { |v| options[:random] = v }
+        o.on("--patterns=N", Integer, "number of grammars with random patterns, too (default: 50)") { |v| options[:patterns] = v }
+        o.on("--seed=N", Integer, "first number (default: 0)") { |v| options[:seed] = v }
+        o.on("--only=LEX,PREC", Array, "check only requirements which start like this") { |v| options[:only] = v }
+        o.on("--except=LR-08", Array, "leave out requirements, which are reported as excluded") { |v| options[:except] = v }
+        o.on("--limit=N", Integer, "limit of listed short inputs (default: 1500)") { |v| options[:limit] = v }
+        o.on("--report=FILE", "write the result as Markdown") { |v| options[:report] = v }
+        o.on("--keep=DIR", "directory in which generated files are kept") { |v| options[:keep] = v }
+      end
+      arguments = parser.parse(argv)
+      case command = arguments.shift
+      when "selftest" then Selftest.new(random: options[:random] || 100, patterns: options[:patterns] || 50, seed: options[:seed]).run ? 0 : 1
+      when "check" then check(options, arguments)
+      when "shrink" then shrink(options, arguments[0] || raise(ArgumentError, "name a grammar"))
+      when "explain" then explain(*arguments)
+      when "random"
+        puts RandomGrammar.named(arguments[0].to_s).text
+        0
+      when "list"
+        puts Listing.new.table(arguments[0] || "requirements")
+        0
+      else
+        puts parser.help
+        command.nil? || command == "help" ? 0 : 2
+      end
+    rescue OptionParser::ParseError, ArgumentError, Spec::Error, Regex::Error, SystemCallError => e
+      warn "error: #{e.message}"
+      2
+    end
+
+    def self.adapter(options)
+      kind, value = options[:generator]
+      case kind
+      when :lrama
+        require_relative "../adapters/lrama"
+        Adapters::Lrama.new(root: value, defines: options[:define], keep: options[:keep] && File.expand_path(options[:keep]))
+      when :command
+        require_relative "../adapters/command"
+        Adapters::Command.new(value.shellsplit, keep: options[:keep] && File.expand_path(options[:keep]))
+      when :sample
+        raise ArgumentError, "no mutant #{value}" if value && !Selftest.known_mutations.include?(value)
+        Adapters::Sample.new(mutation: value&.to_sym)
+      else raise ArgumentError, "name a generator with --lrama, --command or --sample"
+      end
+    end
+
+    def self.check(options, paths)
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      except = options[:except]
+      suite = Suite.new(adapter(options), limit: options[:limit], except: except)
+      wrong = except - suite.catalog.requirements.keys
+      raise ArgumentError, "no requirement #{wrong.join(', ')}" if wrong.any?
+      cases = (paths.empty? ? Cases.all : Cases.all(paths)).reject { |c| c.requirements.any? && (c.requirements - except).empty? }
+      return check_only(suite, cases, options[:only]) if options[:only]
+      show = lambda do |entry|
+        suite.failures([entry]).first(5).each { |f| puts "#{entry.name}: #{f.check}: #{f.message}" }
+      end
+      cases.each { |one| suite.add(one, &show) }
+      counts = %i[random patterns].map { |k| options[k] || (paths.empty? ? { random: 200, patterns: 50 }[k] : 0) }
+      seeds = options[:seed]
+      specs = Enumerator.new do |list|
+        counts[0].times { |i| list << RandomGrammar.generate(seeds + i) }
+        counts[1].times { |i| list << RandomGrammar.patterns(seeds + i) }
+      end
+      specs.each { |spec| suite.add(Cases::Case.new(spec.name, spec, [], nil, nil, []), limit: options[:limit] / 5, &show) }
+      seconds = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).round
+      notes = { "Fixed grammars" => cases.size, "Random grammars" => "#{counts[0]} (from #{seeds})",
+                "Grammars with random patterns" => "#{counts[1]} (from #{seeds})", "Time" => "#{seconds}s" }
+      report = Report.new(suite, title: options[:generator][1] || "the sample generator", notes: notes)
+      File.write(options[:report], report.to_s) if options[:report]
+      return finish_partial(suite) unless paths.empty?
+      totals = suite.verdicts.group_by(&:status).transform_values(&:size)
+      puts "requirements: #{Report::STATUS.reject { |k, _| k == :excluded && except.empty? }.map { |k, name| "#{name} #{totals.fetch(k, 0)}" }.join(', ')}"
+      suite.verdicts.reject { |v| v.status == :pass }.each { |v| puts "  #{v.requirement} #{Report::STATUS[v.status]}: #{v.reason}" }
+      extra = suite.failures(suite.entries.select { |e| e.requirements.empty? }).size
+      puts "random grammars: #{counts.sum}, differences: #{extra} (#{seconds}s)"
+      puts suite.conforms? ? "conforms" : "does not conform, or unknown"
+      suite.conforms? ? 0 : 1
+    end
+
+    # Looks only at the checks of some requirements, while the others can not hold yet.
+    def self.check_only(suite, cases, prefixes)
+      ids = suite.catalog.requirements.keys.select { |id| id.start_with?(*prefixes) }
+      raise ArgumentError, "no requirement starts with #{prefixes.join(',')}" if ids.empty?
+      cases.select { |c| (c.requirements & ids).any? }.each { |c| suite.add(c) }
+      verdicts = suite.verdicts.select { |v| ids.include?(v.requirement) }
+      verdicts.each { |v| puts "#{v.requirement} #{Report::STATUS[v.status]}#{": #{v.reason}" unless v.status == :pass}" }
+      verdicts.all? { |v| v.status == :pass } ? 0 : 1
+    end
+
+    def self.finish_partial(suite)
+      suite.entries.each { |e| puts "#{e.name}: #{suite.failures([e]).empty? ? 'pass' : 'fail'}" }
+      suite.failures.empty? ? 0 : 1
+    end
+
+    def self.shrink(options, path)
+      adapter = adapter(options)
+      failing = lambda do |spec|
+        Checker.new(spec, adapter.generate(spec), limit: 300).failures.map(&:check).uniq
+      end
+      spec = Spec.new(File.read(path, encoding: "UTF-8"), name: File.basename(path, ".y"))
+      wanted = failing.call(spec)
+      raise ArgumentError, "this grammar passes" if wanted.empty?
+      small, count = Shrinker.new(spec) { |s| (failing.call(s) & wanted).any? }.run
+      warn "tried #{count} grammars (#{wanted.join(', ')})"
+      puts small.text
+      0
+    end
+
+    # What the reference does with an input, token by token
+    def self.explain(path, input = "")
+      spec = Spec.new(File.read(path, encoding: "UTF-8"), name: File.basename(path, ".y"))
+      canonical = Canonical.new(spec)
+      Exploration.new(canonical).reading.keys.map(&:first).uniq.each do |state|
+        canonical.decision(state).conflicts.each { |c| puts "unresolved conflict (state #{state}): #{c}" }
+      end
+      input = input.gsub(/\\(n|t|r|0|x\h\h|\\)/) { |s| { "\\n" => "\n", "\\t" => "\t", "\\r" => "\r", "\\0" => "\0", "\\\\" => "\\" }[s] || s[2..-1].hex.chr }
+      machine = ReferenceMachine.new(canonical)
+      names = spec.tokens.map(&:name)
+      machine.on_read = lambda do |state, rest, position|
+        accepted = canonical.scanned(state)
+        puts "position #{position}, state #{state}: acc = #{accepted.join(' ')}"
+        canonical.scanner.matches(rest, names).each do |length, token|
+          puts "    #{rest.byteslice(0, length).inspect} #{token}#{' (not accepted in this state)' unless accepted.include?(token)}"
+        end
+      end
+      printer = Object.new
+      printer.define_singleton_method(:<<) do |(kind, *rest)|
+        case kind
+        when "T" then puts "  token #{rest[0]} #{[rest[1]].pack('H*').inspect}"
+        when "L" then puts "  layout #{rest[0]} #{[rest[1]].pack('H*').inspect}"
+        when "R" then puts "  reduce #{spec.rules[rest[0]]}"
+        when "E" then puts "  syntax error at #{rest[0]}, expected: #{rest[1].join(' ')}"
+        when "A" then puts "  accept"
+        end
+      end
+      machine.run(input, printer)
+      0
+    rescue ReferenceMachine::Conflict => e
+      puts "  undecided from here because of an unresolved conflict: #{e.message}"
+      1
+    end
+  end
+end
+
+exit PslrConformance::CLI.main(ARGV) if $PROGRAM_NAME == __FILE__

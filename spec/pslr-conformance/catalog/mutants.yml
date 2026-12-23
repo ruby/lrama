@@ -1,0 +1,96 @@
+# Mistakes which are put into the sample generator (lib/pslr_conformance/model.rb) on
+# purpose. The grammars and checks of the named requirements alone must notice them.
+nullable_pattern: { text: Accepts a pattern which matches the empty string, requirements: [LEX-02] }
+range_excludes_end: { text: Leaves out the last character of a range, requirements: [LEX-01] }
+dot_matches_newline: { text: "`.` matches a newline, too", requirements: [LEX-01] }
+ascii_only: { text: Stops scanning at bytes from 0x80, requirements: [LEX-04] }
+missing_pattern_accepted: { text: Goes on with a token which has no pattern, requirements: [LEX-05] }
+nul_ends_input: { text: Takes NUL for the end of the input, requirements: [LEX-04] }
+fsa_keeps_one_token: { text: Keeps only the token declared first in a scanner state, requirements: [LEX-03] }
+
+left_wins_identity: { text: "`<-` selects the left token", requirements: [PREC-01] }
+longest_one_way: { text: Applies `-~` only in the direction in which it is written, requirements: [PREC-02] }
+tilde_without_identity: { text: Forgets that `<~` decides matches of the same text, requirements: [PREC-03] }
+tilde_without_length: { text: Forgets that `<~` decides matches of different lengths, requirements: [PREC-03] }
+token_length_is_longest: { text: Takes `-<` for the longest match, requirements: [PREC-04] }
+shift_operator_without_identity: { text: Forgets that `<<` decides matches of the same text, requirements: [PREC-05] }
+shift_operator_without_length: { text: Forgets that `<<` decides matches of different lengths, requirements: [PREC-05] }
+shortest_one_way: { text: Applies `-s` only in the direction in which it is written, requirements: [PREC-06] }
+shortest_without_identity: { text: Forgets that `<s` decides matches of the same text, requirements: [PREC-07] }
+shortest_without_length: { text: Forgets that `<s` decides matches of different lengths, requirements: [PREC-07] }
+no_default_autolength: { text: Leaves different lengths of one token unresolved, requirements: [PREC-08] }
+autolength_always_longest: { text: Ignores `A -s A` and always takes the longest match, requirements: [PREC-08] }
+transitive_identity: { text: Makes the precedence for the same text transitive, requirements: [PREC-09] }
+declaration_order: { text: Resolves matches of the same text by declaration order, requirements: [PREC-10] }
+default_longest: { text: Resolves different lengths by the longest match, requirements: [PREC-10] }
+cycle_has_winner: { text: Selects one of two tokens which are declared to win against each other, requirements: [PREC-11] }
+last_contradiction_wins: { text: Uses the last of several contradicting declarations about lengths, requirements: [PREC-11] }
+yyall_without_literals: { text: Leaves literal tokens out of `yyall`, requirements: [PREC-12] }
+symbol_set_first_only: { text: Uses only the first token of a `%symbol-set`, requirements: [PREC-12] }
+self_pair: { text: Accepts `A <~ A`, requirements: [PREC-13] }
+
+compares_only_with_best: { text: Compares a longer match only with the best one so far, requirements: [RES-01] }
+stores_shorter_winner: { text: "Stores a winning shorter match at the position of the longer one, too", requirements: [RES-02] }
+one_loser_is_enough: { text: Selects a shorter match which wins against only one of the longer ones, requirements: [RES-02] }
+keeps_best_after_conflict: { text: Uses the previous best match after an unresolved conflict, requirements: [RES-03] }
+silent_conflicts: { text: Goes on with unresolved conflicts, requirements: [RES-04] }
+only_identity_conflicts: { text: Does not report unresolved conflicts between different lengths, requirements: [RES-04] }
+unreachable_states_too: { text: Fails for conflicts in unreachable states, requirements: [RES-04] }
+memo_without_profile: { text: "Looks at a scanner state only once, whatever the path to it", requirements: [RES-01, RES-05] }
+repeats_reports: { text: Reports a profile once for each scanner state, requirements: [RES-05] }
+reports_without_match: { text: Reports inputs beyond an unresolved conflict which match nothing, requirements: [RES-05] }
+unresolved_is_no_match: { text: Merges states as if an input with only an unresolved conflict had no match, requirements: [RES-07] }
+useless_rules_unreported: { text: Does not report a useless `%lex-prec`, requirements: [RES-06] }
+
+row_of_start_state: { text: Always scans with the row of the start state, requirements: [SCAN-01] }
+always_replaces: { text: Always takes the later match, requirements: [SCAN-02] }
+stops_at_first_match: { text: Stops scanning at the first match, requirements: [SCAN-02] }
+end_is_undefined: { text: Takes the end of the input for a character which matches nothing, requirements: [SCAN-03] }
+consumes_walk: { text: Advances by the length which was read and not by that of the selected match, requirements: [SCAN-04] }
+stale_state: { text: Scans with the previous parser state, requirements: [SCAN-05] }
+scans_before_reducing: { text: Reads a token in states which only reduce, requirements: [SCAN-05] }
+
+acc_only_shifts: { text: Leaves the lookaheads of reductions out of acc, requirements: [ACC-01] }
+acc_with_nonassoc_errors: { text: Puts tokens which `%nonassoc` turns into errors into acc, requirements: [ACC-02] }
+acc_from_compressed_table: { text: Takes acc from the tables after default reductions were made, requirements: [ACC-03] }
+
+ties_not_transitive: { text: Ties are not transitive, requirements: [TIE-01] }
+ties_one_way: { text: Applies ties only in the direction in which they are written, requirements: [TIE-01] }
+no_ties: { text: Ignores `%lex-tie`, requirements: [TIE-02] }
+token_set_ties_everything: { text: Applies a tie of a token and a set to pairs which do not conflict, requirements: [TIE-03] }
+last_tie_declaration_wins: { text: "Uses the last tie declaration for a pair, however specific the others are", requirements: [TIE-05] }
+set_ties_everything: { text: Applies a tie of sets to pairs which do not conflict, requirements: [TIE-03] }
+tie_candidates_unreported: { text: Does not report tie candidates, requirements: [TIE-04] }
+no_tie_one_way: { text: Applies `%lex-no-tie` only in the direction in which it is written, requirements: [TIE-05] }
+no_tie_transitive: { text: Makes `%lex-no-tie` transitive, requirements: [TIE-05] }
+no_tie_contradiction_accepted: { text: Accepts `%lex-no-tie` for a pair which is tied by transitivity, requirements: [TIE-06] }
+no_tie_ignored: { text: Reports candidates in spite of `%lex-no-tie`, requirements: [TIE-05] }
+
+ignores_parser_conflicts: { text: Merges without looking for different parser actions, requirements: [LR-01] }
+nonassoc_error_becomes_shift: { text: Turns an error of `%nonassoc` back into a shift, requirements: [LR-02] }
+ignores_scanner: { text: Merges without looking for different scanner results (plain IELR(1)), requirements: [LR-03] }
+lalr_merging: { text: Always merges states with the same core (LALR(1)), requirements: [LR-01, LR-03] }
+local_compatibility: { text: Merges without looking at the states which follow, requirements: [LR-01, LR-04] }
+missing_match_is_incompatible: { text: Splits states only because acc differs, requirements: [LR-05] }
+never_merges: { text: Never merges (canonical LR(1)), requirements: [LR-05, LR-06] }
+merging_ignores_ties: { text: Checks the condition for merging with acc without ties and layout, requirements: [LR-07] }
+canonical_without_lac: { text: Does not check the lookahead with tables of canonical LR(1), requirements: [LR-08] }
+canonical_option_ignored: { text: Ignores the option for canonical LR(1), requirements: [LR-08] }
+
+fallback_first: { text: Always selects from all tokens, requirements: [ERR-01] }
+no_fallback: { text: Reads one erroneous character as soon as no token of the parser state matches, requirements: [ERR-02] }
+fallback_ignores_rules: { text: Ignores `%lex-prec` in a selection from all tokens, requirements: [ERR-02] }
+fallback_last_declared: { text: Selects the token declared last from all tokens, requirements: [ERR-03] }
+undefined_takes_rest: { text: Makes one token of everything from a character which matches nothing to the end, requirements: [ERR-04] }
+no_lac: { text: Does not check the lookahead, requirements: [ERR-05] }
+expected_from_row: { text: Takes the expected tokens only from the row of the current state, requirements: [ERR-06] }
+actions_in_exploration: { text: Runs rule actions in the exploratory parse, requirements: [ERR-07] }
+
+layout_not_accepted: { text: Does not add layout tokens to acc, requirements: [LAY-01] }
+layout_returned: { text: Gives layout tokens to the parser, requirements: [LAY-02] }
+layout_always_wins: { text: "Layout wins every conflict, whatever is declared", requirements: [LAY-03] }
+layout_keeps_last: { text: Passes on only the last text of consecutive layout, requirements: [LAY-04] }
+layout_not_cleared: { text: "Gives layout to the token after the next one, too", requirements: [LAY-04] }
+layout_lost_at_end: { text: Drops layout at the end of the input, requirements: [LAY-05] }
+token_action_twice: { text: Runs a token action twice, requirements: [ACT-01] }
+token_value_overwritten: { text: Gives the value of the lookahead to the rule actions, requirements: [ACT-02] }
