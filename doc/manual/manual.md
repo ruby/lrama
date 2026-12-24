@@ -15,7 +15,9 @@ The features that Lrama adds to the Bison format are:
 - an error-tolerant parser mode based on a subset of Corchuelo et al.'s repair algorithm ([Error handling](#error-handling));
 - parser hooks such as `%after-shift` ([Parser hooks](#parser-hooks));
 - HTML syntax diagrams ([Syntax diagrams](#syntax-diagrams));
-- printing the expanded grammar and comparing two parser automata ([Comparing automata](#comparing-automata)).
+- printing the expanded grammar and comparing two parser automata ([Comparing automata](#comparing-automata));
+- running a grammar on token sequences, and generating such sequences, without writing a lexer ([Using Lrama as an interpreter](#using-lrama-as-an-interpreter), [Generating random sentences](#generating-random-sentences));
+- syntax error messages selected by patterns over the parser stack ([Syntax error diagnostics](#syntax-error-diagnostics)).
 
 ## Installation
 
@@ -131,9 +133,21 @@ Other samples in `sample/` are `parse.y` (the minimal file layout), `json.y` (st
 lrama [options] FILE
 lrama [options] - FILE
 lrama diff [options] OLD NEW
+lrama interpret [options] GRAMMAR [SENTENCE_FILE]
+lrama random-sentence [options] GRAMMAR
+lrama interpret-error [options] GRAMMAR
+lrama check-errors -s FILE [options] GRAMMAR
+lrama list-errors [options] GRAMMAR
 ```
 
-The first form reads the grammar from `FILE`. The second form reads the grammar from standard input; `FILE` is still required, and Lrama uses it in diagnostics and to derive default output paths. The third form compares two parser automata; see [Comparing automata](#comparing-automata). To process a grammar file named `diff`, write `lrama ./diff`.
+The first form reads the grammar from `FILE`. The second form reads the grammar from standard input; `FILE` is still required, and Lrama uses it in diagnostics and to derive default output paths. The other forms are subcommands, which do not generate a parser:
+
+- `diff` compares two parser automata; see [Comparing automata](#comparing-automata).
+- `interpret` parses token sequences; see [Using Lrama as an interpreter](#using-lrama-as-an-interpreter).
+- `random-sentence` produces token sequences; see [Generating random sentences](#generating-random-sentences).
+- `interpret-error`, `check-errors` and `list-errors` help to write syntax error messages; see [Syntax error diagnostics](#syntax-error-diagnostics).
+
+To process a grammar file that has the name of a subcommand, such as `diff`, write `lrama ./diff`.
 
 From a source checkout, replace `lrama` with `bundle exec ruby exe/lrama`.
 
@@ -155,10 +169,14 @@ From a source checkout, replace `lrama` with `bundle exec ruby exe/lrama`.
 | `--report-file=FILE` | Write the report to `FILE`. When a report is requested without this option, the report goes to the grammar file with its extension replaced by `.output`. |
 | `--graph-snapshot[=FILE]` | Also write the automaton as a JSON snapshot. The default path is the grammar file with its extension replaced by `.graph.json`. See [Comparing automata](#comparing-automata). |
 | `--only-preprocess[=MODE]` | Print the expanded grammar to standard output and exit. `MODE` is `full` (the default) or `bare`. See [Printing the expanded grammar](#printing-the-expanded-grammar). |
+| `--error-messages=FILE` | Embed the syntax error diagnostics specified in `FILE` in the parser. See [Syntax error diagnostics](#syntax-error-diagnostics). |
+| `--error-messages-report=FILE` | Write a Markdown report on the syntax errors that the diagnostics do not cover. Requires `--error-messages`. |
+| `--error-messages-strict` | Fail, without writing the parser, if the diagnostics leave an error uncovered or contain a redundant clause. Requires `--error-messages`. |
+| `--timeout=SECONDS` | The time limit of the coverage analysis done by the two previous options, or `unlimited`. The default is 30 seconds. |
 | `--diagram[=FILE]` | Also write an HTML syntax diagram, to `diagram.html` by default. See [Syntax diagrams](#syntax-diagrams). |
 | `--trace=TRACES` | Print traces of the generation process to standard error. `TRACES` is a comma-separated list of the words in [Traces](#traces). |
 | `--profile=PROFILES` | Profile the generation process. `PROFILES` is a comma-separated list of the words in [Profiling](#profiling). |
-| `-W`, `--warnings` | Report warnings. See [Warnings](#warnings). |
+| `-W[CATEGORY]`, `--warnings[=CATEGORY]` | Report warnings. `CATEGORY` is a comma-separated list of the words in [Warnings](#warnings). The default is `all`. |
 | `-V`, `--version` | Print the version and exit. |
 | `-h`, `--help` | Print the option summary and exit. |
 
@@ -172,6 +190,16 @@ From a source checkout, replace `lrama` with `bundle exec ruby exe/lrama`.
 | Graph snapshot | grammar file with extension `.graph.json` |
 | Syntax diagram | `diagram.html` |
 
+### Environment variables
+
+When the environment variable `LRAMA_ISEQ_CACHE` names a directory, the `lrama` command keeps the compiled code of its own source files, and of the libraries it requires, in a file in that directory, and loads this file at the next run. This saves most of the time that the command needs to start, which matters to a build that runs Lrama often:
+
+```shell
+$ LRAMA_ISEQ_CACHE=~/.cache/lrama lrama grammar.y
+```
+
+The directory is created if it does not exist, but its parent must exist. A source file is compiled again when its size or modification time changes. Because the cache is loaded as code, Lrama ignores a directory that belongs to another user or that everyone can write to. The variable has an effect on CRuby only.
+
 ### Exit status and errors
 
 Lrama exits with a non-zero status and prints a message when the command line or the grammar is invalid. Command-line errors include:
@@ -181,6 +209,7 @@ Lrama exits with a non-zero status and prints a message when the command line or
 | `File should be specified` | No grammar file was given. |
 | `File name for STDIN should be specified` | `-` was given without a file name after it. |
 | `Invalid report option "..."` | A word in `--report` is not a report keyword. |
+| `Invalid warning option "..."` | A word in `--warnings` is not a warning category. |
 | `Invalid trace option "..."` | A word in `--trace` is not a supported trace keyword. |
 | `Invalid profile option "..."` | A word in `--profile` is not a profile keyword. |
 
@@ -242,11 +271,11 @@ Lrama copies prologue blocks into the generated parser in declaration order. Blo
 | `%start` | `%start symbol` | Selects the start symbol. The default is the left-hand side of the first rule. Lrama rejects more than one `%start`. |
 | `%union` | `%union { ... }` | Each block adds members to `YYSTYPE`. See [Semantic values](#semantic-values). |
 | `%expect` | `%expect N` | Declares the expected number of shift/reduce conflicts. See [Conflicts](#conflicts). |
-| `%define` | `%define name [value]`, `%define name { value }` | Sets a variable. Examples include `lr.type` (see [IELR(1)](#ielr1)) and `api.token.raw`. |
+| `%define` | `%define name [value]`, `%define name { value }` | Sets a variable. See [Variables](#variables). |
 | `%locations` | `%locations` | Enables location tracking. |
-| `%lex-param` | `%lex-param { type name }` | Adds a parameter to `yylex`. |
-| `%parse-param` | `%parse-param { type name }` | Adds a parameter to `yyparse` and `yyerror`. |
-| `%param` | `%param { type name }` | Accepted, but has no effect on the generated parser. Use `%lex-param` and `%parse-param`. |
+| `%lex-param` | `%lex-param { type name } ...` | Adds parameters to `yylex`. See [Interface](#interface). |
+| `%parse-param` | `%parse-param { type name } ...` | Adds parameters to `yyparse` and `yyerror`. |
+| `%param` | `%param { type name } ...` | Adds the same parameters to `yylex`, `yyparse` and `yyerror`. |
 | `%code` | `%code ID { ... }` | The default skeleton places `top` before the first prologue, `requires` before the token declarations, and `provides` after the parser declaration. Other qualifiers are an error. |
 | `%initial-action` | `%initial-action { ... }` | Code run at the start of `yyparse`, before the first token is read. |
 | `%destructor` | `%destructor { ... } symbol-or-tag ...` | Code run when the parser discards a semantic value. |
@@ -258,6 +287,23 @@ Lrama copies prologue blocks into the generated parser in declaration order. Blo
 | `%require` | `%require "VERSION"` | Accepted and ignored. `-W` reports that it has no effect. |
 
 In `%destructor`, `%printer` and `%error-token`, a `<tag>` applies the code to every symbol with that tag.
+
+### Variables
+
+`%define` sets one of the variables below. The option `-D` sets the same variables from the command line.
+
+| Variable | Values | Meaning |
+| --- | --- | --- |
+| `api.prefix` | a C identifier | The prefix of the parser's public names. The default is `yy`. See below. |
+| `api.pure` | `true`, `full` | Accepted for compatibility with Bison. The parser is always pure. |
+| `api.token.raw` | `true`, `false` | Use the parser's symbol numbers as token numbers. See below. |
+| `lr.type` | `lalr`, `ielr` | The table construction algorithm. See [IELR(1)](#ielr1). |
+| `lr.keep-unreachable-state` | `true`, `false` | Keep the states that cannot be reached. See [Unreachable states](#unreachable-states). |
+| `lr.eliminate-unit-rules` | `true`, `false` | Skip reductions by unit rules. See [Eliminating unit rules](#eliminating-unit-rules). |
+| `parse.error` | `verbose`, `custom` | How the parser reports a syntax error. See [Reporting syntax errors](#reporting-syntax-errors). |
+| `parse.error.snapshot-aliases` | `true`, `false` | Protect the values captured by [syntax error diagnostics](#syntax-error-diagnostics) from actions that keep pointers into the parser stack. |
+
+The default value of each Boolean variable is `false`. With the default skeleton, Lrama warns about a variable that it does not know and about a value that it does not support, then ignores them.
 
 `%define api.prefix {zz}` replaces the default `yy` prefix in the generated parser's public interface.
 Call `zzparse` and provide `zzlex` and `zzerror`. The header declares `ZZSTYPE`, `ZZLTYPE` and the built-in token constants such as `ZZEOF`.
@@ -331,7 +377,7 @@ A parameterized rule takes symbols as arguments:
 entry: pair(key, value) ;
 ```
 
-Each use with distinct arguments creates one ordinary nonterminal, here `pair_key_value`, with the parameters replaced by the arguments. Arguments can themselves be uses of parameterized rules, as in `pair(key, list(value))`.
+Each use with distinct arguments creates one ordinary nonterminal, here `pair_key_value`, with the parameters replaced by the arguments. Arguments can themselves be uses of parameterized rules, as in `pair(key, list(value))`, or carry a suffix, as in `pair(key, value*)`; see [Suffix operators](#suffix-operators).
 
 A parameterized rule is declared with `%rule` in the declarations section. Its result can be typed with a tag after the parameter list:
 
@@ -350,6 +396,12 @@ Three suffixes instantiate rules from the standard library:
 | `X?` | `option(X)` |
 | `X*` | `list(X)` |
 | `X+` | `nonempty_list(X)` |
+
+A suffix can appear wherever a symbol can, including in any argument of a parameterized rule. The following rule recognizes a parenthesized, possibly empty sequence of numbers; it is the same as `delimited('(', list(number), ')')`:
+
+```bison
+program: delimited('(', number*, ')') ;
+```
 
 A suffixed symbol and a parameterized-rule use may be followed by a name and a tag, in that order. The tag becomes the type of the generated nonterminal:
 
@@ -411,7 +463,7 @@ The output begins with a comment that names the source grammar and lists the gen
 | `full` | A complete grammar that Lrama can read again: prologue, declarations, expanded rules with their actions, and epilogue. Inline actions are rewritten into plain C. Values given with `-D` are written as `%define` lines. Bison 3.8 can read the output unless the expansion needed Lrama-specific code. |
 | `bare` | The rule structure only, without actions and C code. Use it to read what the expansion produced. Removing midrule actions can change the automaton, so compare automata with `full` output. |
 
-`--only-preprocess` cannot be combined with options that write other files (`-o`, `-d`, `-H`, `-v`, `--report`, `--report-file`, `--diagram`, `--graph-snapshot`) or with `--trace`. With `-W`, Lrama warns when the expansion changes the relative order of a midrule action, since that can change how reduce/reduce conflicts are resolved.
+`--only-preprocess` cannot be combined with options that write other files (`-o`, `-d`, `-H`, `-v`, `--report`, `--report-file`, `--diagram`, `--graph-snapshot`), with the `--error-messages` options, or with `--trace`. With `-W`, Lrama warns when the expansion changes the relative order of a midrule action, since that can change how reduce/reduce conflicts are resolved.
 
 To check that the expanded grammar has the same automaton as the original:
 
@@ -455,7 +507,36 @@ and exits with a failure status without writing the parser. Without `%expect`, c
 
 ### Investigating conflicts
 
-Generate a report with the states, lookaheads and counterexamples:
+The quickest way to see why a conflict exists is to ask for counterexamples. `-Wcounterexamples`, or `-Wcex` for short, prints them along with the conflict warnings. Consider this grammar, which does not say whether `+` associates to the left or to the right:
+
+```bison
+%token NUM
+%%
+expr: expr '+' expr | NUM ;
+```
+
+Lrama finds one conflict and shows an input that has two derivations:
+
+```console
+$ lrama -Wcounterexamples expr.y
+warning: shift/reduce conflicts: 1 found
+
+warning: shift/reduce conflict on token '+' [-Wcounterexamples]
+  Example: expr '+' expr • '+' expr
+  Shift derivation
+    0:  expr                                         "end of file"
+        1:  expr                            '+' expr
+            1: expr '+' expr
+                        1: expr  • '+' expr
+  Reduce derivation
+    0:  expr                              "end of file"
+        1:  expr                 '+' expr
+            1: expr '+' expr  •
+```
+
+The `•` marks the point where the parser has to choose. If it shifts `+`, the second `+` belongs to the right operand of the first; if it reduces, the first sum becomes the left operand of the second. Declaring `%left '+'` selects the latter and removes the conflict.
+
+For a larger grammar, generate a report with the states, lookaheads and counterexamples:
 
 ```shell
 $ lrama --report=states,lookaheads,solved,counterexamples --report-file=grammar.output grammar.y
@@ -549,6 +630,17 @@ Lrama accepts some other Bison trace names but does nothing for them.
 
 ### Warnings
 
+The argument of `-W` selects what is reported:
+
+| Word | Effect |
+| --- | --- |
+| `all` | Enable all the warnings listed below. Same as `-W` without an argument. Counterexamples are not included. |
+| `counterexamples`, `cex` | Report conflicts together with counterexamples. See [Investigating conflicts](#investigating-conflicts). |
+| `no-counterexamples`, `no-cex` | Do not show counterexamples. |
+| `none` | Disable all warnings, including those reported without `-W`. |
+
+The words are processed from left to right, so `-Wall,cex` enables all warnings and the counterexamples.
+
 `-W` enables these warnings:
 
 | Warning | Meaning |
@@ -571,10 +663,168 @@ These are reported even without `-W`:
 | `symbol X redeclared` | A token is declared twice. |
 | `symbol "x" used more than once as a literal string` | Two tokens share an alias. |
 | `symbol X given more than one literal string` | A token has two aliases. |
+| `unused %define variable 'X'` | Lrama does not know the variable. See [Variables](#variables). |
+| `unsupported value for %define X: V` | Lrama knows the variable but not the value. |
 
 ### Profiling
 
 `--profile=call-stack` profiles the generation with the `stackprof` gem, and `--profile=memory` with the `memory_profiler` gem. The gems must be installed separately. These options exist for work on Lrama itself; see [Profiling](development/profiling_md.html).
+
+## Using Lrama as an interpreter
+
+`lrama interpret` does not generate a parser. Instead, it reads sentences, parses each of them according to the grammar, and displays an outcome. It uses the same parser tables as the generated parser, but needs neither a lexer nor a C compiler, and it does not run semantic actions.
+
+```shell
+$ lrama interpret grammar.y
+$ lrama interpret grammar.y sentences.txt
+```
+
+The first command reads the sentences from standard input, the second from a file. `-D` sets a `%define` variable; for instance, `-Dlr.type=ielr` selects the IELR(1) tables.
+
+### Sentences
+
+A sentence is a line that contains zero or more terminal symbols, separated by whitespace. A terminal is written as it is in the grammar: by its name, as a character literal, or by its quoted alias. For instance, here are three sentences for the grammar `sample/calc.y`:
+
+```text
+NUM '+' NUM LF
+NUM '+' '+' LF
+list: NUM LF
+```
+
+The last sentence names the start symbol explicitly. This is permitted, but only for the start symbol of the grammar. Empty lines and lines that start with `#` are ignored; write `%empty` for the empty sentence.
+
+Terminals must be given under their symbolic names. Writing `1+2` in place of `NUM '+' NUM` is not possible, since Lrama has no lexer for this notation.
+
+### Outcomes
+
+The outcome of a sentence is one of the following:
+
+- `ACCEPT`: the sentence was parsed successfully, and a generated parser would return 0.
+- `REJECT`: the parser found a syntax error. Lrama shows the position of the unexpected token, the states on the parser stack from bottom to top, and the tokens that were expected.
+- `INCOMPLETE`: the sentence ended before the parser could accept it, but no token was wrong. This outcome exists only with `--no-eof`.
+
+Lrama normally supplies the end of input after the last token of a sentence. With `--no-eof` it does not, which makes it possible to distinguish an unfinished sentence from a wrong one. In the following session, the lines that the user types are shown together with the output:
+
+```console
+$ lrama interpret sample/calc.y
+NUM '+' NUM LF
+ACCEPT
+NUM '+' '+' LF
+REJECT at token 3: unexpected '+'
+  stack: 0 1 6 9
+  expected: NUM '('
+NUM '+'
+REJECT at token 3: unexpected "end of file"
+  stack: 0 1 6 9
+  expected: NUM '('
+```
+
+With `--no-eof`, the outcome of the last sentence is `INCOMPLETE`.
+
+The interpreter stops at the first syntax error. It does not simulate error recovery, and a sentence that contains the token `error` is rejected at that token.
+
+With `--format=json`, each outcome is one JSON object on a line of its own, for use by other tools.
+
+### Inspecting the derivation
+
+With `--show-cst`, each `ACCEPT` is followed by the concrete syntax tree of the sentence. A leaf of the tree is a terminal. A node is written `[lhs: ...]`, where `lhs` is a nonterminal and the dots stand for its children. This offers an easy way of debugging a grammar. For instance, to check that addition is left-associative, as requested by `%left '+' '-'`, submit a sentence with two additions:
+
+```console
+$ lrama interpret --show-cst sample/calc.y
+NUM '+' NUM '+' NUM LF
+ACCEPT
+[list: [list:] [expr: [expr: [expr: NUM] '+' [expr: NUM]] '+' [expr: NUM]] LF]
+```
+
+The tree leans to the left, as desired. The nonterminals that Lrama creates for midrule actions are omitted unless `--show-midrule` is given.
+
+`--trace` logs each shift and reduction to standard error. The state numbers are those of the `--report=states` report.
+
+### Checking expected outcomes
+
+With `--assert`, each sentence begins with its expected outcome: `+` for `ACCEPT`, `-` for `REJECT`, or `~` for `INCOMPLETE`, which requires `--no-eof`. Lrama prints only the sentences whose outcome differs, followed by a summary. A file of such sentences is a regression test for a grammar. `sample/calc.sentences` contains:
+
+```text
+# Calculator regression sentences.
++ NUM '+' NUM LF
++ NUM '*' NUM '+' NUM LF
+- NUM '+' '+' LF
+```
+
+```console
+$ lrama interpret --assert sample/calc.y sample/calc.sentences
+3 sentences, 3 passed, 0 failed
+```
+
+`lrama interpret` exits with 0 once it has read all sentences, even if some of them are rejected. With `--assert`, it exits with 1 if an outcome differs from the expected one. It exits with 2 on an error, such as an unknown token.
+
+## Generating random sentences
+
+`lrama random-sentence` does the opposite of the interpreter: it prints sentences derived from the grammar, one per line, in the notation described in [Sentences](#sentences).
+
+```console
+$ lrama random-sentence --seed=1 --count=3 sample/calc.y
+seed: 1
+generated: 3, accepted: 3, rejected: 0
+LF LF LF
+%empty
+NUM LF LF LF
+```
+
+The sentences are written to standard output. The first two lines are written to standard error; they give the seed, with which the same sentences can be generated again, and statistics.
+
+| Option | Meaning |
+| --- | --- |
+| `--count=N` | The number of sentences. The default is 1. |
+| `--length=N` | The target maximum number of tokens in a sentence. The default is 10. A sentence can be longer if the grammar requires it. |
+| `--seed=N` | The random seed. |
+| `--start=SYMBOL` | Generate from this nonterminal instead of the start symbol. The sentences are not validated. |
+| `--no-validate` | Do not check the sentences with the parser tables. |
+| `--keep-rejected` | Also print the sentences that the parser rejects, marked with `# rejected`. |
+| `--max-attempts=N` | Give up after generating `N` sentences. The default is ten times `--count`. |
+| `--concrete` | Print tokens as text instead of symbolic names. |
+| `--token-map=FILE` | A JSON object that gives the text of tokens, for `--concrete`. |
+| `-D NAME[=VALUE]`, `--define=NAME[=VALUE]` | Set a `%define` variable. |
+| `-h`, `--help` | Print the option summary and exit. |
+
+The sentences are not uniformly distributed over the language.
+
+### Rejected sentences
+
+A sentence that the grammar derives is not necessarily accepted by the parser, because precedence declarations and `%nonassoc` remove some derivations. For this reason, Lrama runs each sentence through the parser tables and, by default, replaces the ones that are rejected. It then reports the states and lookahead tokens that caused the rejections. Consider a grammar with a non-associative operator:
+
+```bison
+%token A
+%nonassoc '<'
+%%
+e: e '<' e | A ;
+```
+
+```console
+$ lrama random-sentence --seed=5 --count=4 --length=12 --keep-rejected less.y
+seed: 5
+generated: 4, accepted: 3, rejected: 1
+rejections:
+  state 5, lookahead '<': 1
+A
+A '<' A '<' A '<' A    # rejected
+A '<' A
+A '<' A
+```
+
+An unexpected rejection is a sign that a conflict was resolved in a way that you did not intend.
+
+### Concrete sentences
+
+With `--concrete`, a token is printed as its string alias, or as the character itself for a character literal. Any other token needs an entry in the token map, whose values are strings or arrays of strings to choose from:
+
+```json
+{ "NUM": ["1", "42"], "LF": "\n" }
+```
+
+This produces input for the generated parser. Lrama puts a space between two tokens, except after a newline.
+
+`lrama random-sentence` exits with 0 on success, with 1 if it gave up before it had printed enough sentences, and with 2 on an error.
 
 ## Comparing automata
 
@@ -670,7 +920,7 @@ int yyerror(YYLTYPE *llocp, const char *msg);
 
 The parser is pure (reentrant): `yylex` receives pointers to the semantic value and location to fill in, rather than writing global variables. The location arguments are passed when location tracking is enabled. The return value of `yyerror` is ignored.
 
-`%lex-param` and `%parse-param` add parameters:
+`%lex-param` adds parameters to `yylex`, and `%parse-param` adds parameters to `yyparse` and `yyerror`:
 
 ```bison
 %lex-param   { struct lexer *lex }
@@ -686,6 +936,14 @@ yyerror(&yylloc, p, msg);
 ```
 
 `yyerror` receives the `%parse-param` arguments between the location and the message.
+
+A declaration may contain several parameters, each in its own braces. `%param` adds its parameters to all three functions, so that they do not have to be declared twice:
+
+```bison
+%param {int *result} {void *scanner}
+```
+
+This declaration is equivalent to a `%lex-param` and a `%parse-param` with the same two parameters.
 
 ### Semantic values
 
@@ -759,11 +1017,73 @@ The functions are called with these arguments, followed by the names declared wi
 
 CRuby uses the hooks to maintain its own parser-side stacks. `$:n` references in actions give the parser stack index of a symbol for the same purpose.
 
+### Eliminating unit rules
+
+A unit rule is a rule with a single symbol on its right-hand side, such as `expr: term ;`. If such a rule has no action, reducing by it has no effect other than to change the state of the parser. A grammar that encodes precedence in a chain of nonterminals can spend much of its time in these reductions. The following declaration makes the parser skip them:
+
+```bison
+%define lr.eliminate-unit-rules true
+```
+
+The parser accepts the same language and computes the same semantic values. However, `%before-reduce` and `%after-reduce` are not called for a reduction that is skipped. Do not enable this option if your hooks need to see every reduction.
+
+The option has no effect on a parser generated with `--error-messages`, because the patterns described in [Syntax error diagnostics](#syntax-error-diagnostics) refer to the states that it would skip.
+
 ### Skeletons
 
 The generated parser is rendered from an ERB template called a skeleton. The default is `template/bison/yacc.c`, and the header comes from `template/bison/yacc.h`. `-S FILE` selects another skeleton. A skeleton reads Lrama's internal output context, so a custom skeleton is tied to the Lrama version it was written for.
 
 ## Error handling
+
+### Reporting syntax errors
+
+When the parser finds a syntax error, it calls `yyerror` with a message that names the unexpected token and, if there are at most four of them, the expected tokens:
+
+```text
+syntax error, unexpected '+', expecting number
+```
+
+To build the message yourself, declare
+
+```bison
+%define parse.error custom
+```
+
+and define the function `yyreport_syntax_error` in the epilogue. The parser then calls this function in place of `yyerror`. Its first argument is the context of the error; the `%parse-param` arguments follow. These functions inspect the context:
+
+| Function | Result |
+| --- | --- |
+| `yypcontext_token(ctx)` | The unexpected token, as a `yysymbol_kind_t`. It is `YYSYMBOL_YYEMPTY` if there is no lookahead token. |
+| `yypcontext_location(ctx)` | A pointer to the location of the unexpected token. |
+| `yypcontext_expected_tokens(ctx, arg, n)` | Stores at most `n` expected tokens in the array `arg` and returns their number. Returns 0 if there are more than `n`. If `arg` is null, returns the number of expected tokens. |
+| `yysymbol_name(kind)` | The name of a symbol, as a string. |
+
+For instance, this function prints the line number and the expected tokens:
+
+```c
+static int
+yyreport_syntax_error(const yypcontext_t *ctx)
+{
+    yysymbol_kind_t expected[5];
+    int n = yypcontext_expected_tokens(ctx, expected, 5);
+    int i;
+
+    fprintf(stderr, "%d: unexpected %s",
+            yypcontext_location(ctx)->first_line,
+            yysymbol_name(yypcontext_token(ctx)));
+    for (i = 0; i < n; i++)
+        fprintf(stderr, "%s %s", i == 0 ? ", expected" : " or",
+                yysymbol_name(expected[i]));
+    fputc('\n', stderr);
+    return 0;
+}
+```
+
+The function returns 0, or `YYENOMEM` if it ran out of memory, in which case the parser stops. To fall back to the usual message, return the result of `yyreport_syntax_error_verbose`, which takes the same arguments and calls `yyerror`.
+
+Define the function as `static`, since the parser declares it so. The parser still calls `yyerror` for errors other than syntax errors, such as memory exhaustion.
+
+A message that depends on more than the expected tokens is easier to write as a pattern; see [Syntax error diagnostics](#syntax-error-diagnostics).
 
 ### The error token
 
@@ -790,7 +1110,95 @@ An inserted token needs a semantic value. `%error-token` gives the code that pro
 } NUM
 ```
 
+A parser that maintains its own data next to the parser stack may need to know whether a token comes from the input or was inserted. If the prologue defines the macro `YY_BEFORE_SHIFT`, the parser invokes it each time it shifts a token, before it calls the `%after-shift` hook. The arguments are the names declared with `%parse-param`, followed by 1 for an inserted token and 0 for a token returned by `yylex`:
+
+```bison
+%{
+#define YY_BEFORE_SHIFT(p, inserted) before_shift(p, inserted)
+%}
+%parse-param { struct parser *p }
+```
+
+Without `%parse-param`, the first argument is empty, so the macro still takes two parameters. The macro is also invoked in a parser generated without `-e`; the last argument is then always 0.
+
 `spec/fixtures/integration/error_recovery.y` is a complete example.
+
+## Syntax error diagnostics
+
+A message that lists the expected tokens is correct, but it rarely tells the user what went wrong. A better message depends on what the parser has recognized so far. Lrama allows you to describe such situations as patterns over the parser stack, in a separate file, and to attach a C action to each of them. The idea and the pattern language come from [LRgrep](https://github.com/let-def/lrgrep).
+
+This feature is experimental. This chapter gives an overview. See [Syntax diagnostics](syntax_diagnostic_md.html) for the full pattern language and the details of the generated code.
+
+### Writing a specification
+
+The calculator does not have a power operator. A user who knows another language may still write `7**2`, and then only learns that the parser expected a number or `'('`. The file `sample/calc.errors` handles this case and a similar one:
+
+```text
+rule operators = parse error
+| base=expr; '*' @ '*'
+    { fprintf(stderr, "cannot raise %d to a power with '**'\n", $base); }
+| '/' @ '/'
+    { fputs("use a single '/' for integer division\n", stderr); }
+|
+    { if (yyreport_syntax_error_verbose(yyctx) == YYENOMEM) return YYENOMEM; }
+```
+
+A rule consists of clauses, which are tried in order. In a clause, the pattern before `@` describes the top of the parser stack, and the symbols after `@` are the unexpected tokens to which the clause applies. The first clause therefore matches when the stack ends with an `expr` and a `*`, and the unexpected token is another `*`. It binds the name `base` to the `expr`, so the action can refer to its semantic value as `$base`. The last clause has an empty pattern; it matches every other error and prints the usual message.
+
+For each rule, Lrama generates a function whose name is `yysyntax_diagnostic_` followed by the name of the rule. It returns 1 if a clause handled the error, 0 if none did, and a negative value if memory ran out. Call it from `yyreport_syntax_error`, which can be written in the epilogue of the grammar or at the end of the specification:
+
+```text
+%{
+static int
+yyreport_syntax_error(const yypcontext_t *ctx)
+{
+    return yysyntax_diagnostic_operators(ctx) < 0 ? YYENOMEM : 0;
+}
+%}
+```
+
+`--error-messages` embeds the specification in the parser. It implies `%define parse.error custom`:
+
+```console
+$ lrama --error-messages=sample/calc.errors -o calc.c sample/calc.y
+$ cc calc.c -o calc
+$ echo '(3+4)**2' | ./calc
+Enter the formula:
+cannot raise 7 to a power with '**'
+```
+
+### Trying a specification
+
+`lrama interpret-error` reads sentences from standard input, in the notation described in [Sentences](#sentences), and displays the unexpected token and the parser stack. With `-s`, it also displays the clauses that match, in the order in which they are tried, and the stack positions of the names they bind:
+
+```console
+$ lrama interpret-error -s sample/calc.errors sample/calc.y
+NUM '*' '*' NUM LF
+token 3: unexpected '*'
+stack: 0 1 6 11
+operators clause 1 base=2..2
+operators clause 3
+```
+
+### Checking coverage
+
+A specification should cover every syntax error, and each of its clauses should be useful. `lrama list-errors` lists the errors that no clause handles, or all errors if `-s` is omitted. Each entry shows a pattern that you can use as a starting point. With `--sentences`, it also shows a shortest sentence that causes the error:
+
+```shell
+$ lrama list-errors --sentences -s sample/calc.errors sample/calc.y
+```
+
+`lrama check-errors` checks a specification without listing the errors. It reports how many are uncovered, and which clauses can never apply because earlier clauses match first. With `--strict`, both commands exit with 1 if they find such a problem; this is the form to use in a test:
+
+```shell
+$ lrama check-errors --strict -s sample/calc.errors sample/calc.y
+```
+
+To make the same check while generating the parser, pass `--error-messages-strict`. `--error-messages-report=FILE` writes the list to a file.
+
+The analysis can take a long time for a large grammar. It stops after 30 seconds by default, and the result is then incomplete, which `--strict` treats as a failure. `--timeout=SECONDS` changes the limit, and `--timeout=unlimited` removes it.
+
+The clauses depend on the parser tables. Pass the same `-D` and `--locations` options to these commands as to the command that generates the parser.
 
 ## Building with Lrama
 
@@ -811,7 +1219,7 @@ CRuby builds `parse.c` from `parse.y` with the Lrama bundled in its source tree,
 
 ### Context-dependent lexing
 
-Many languages, Ruby among them, need the lexer to know something about the parser state: whether a newline ends a statement, whether a word is a keyword, and so on. Keep such state in a structure passed to both `yylex` and `yyparse` with `%lex-param` and `%parse-param`, and set it in actions. Prefer distinct tokens over a single token whose meaning depends on hidden state; distinct tokens also make conflict reports easier to read.
+Many languages, Ruby among them, need the lexer to know something about the parser state: whether a newline ends a statement, whether a word is a keyword, and so on. Keep such state in a structure passed to both `yylex` and `yyparse` with `%param`, and set it in actions. Prefer distinct tokens over a single token whose meaning depends on hidden state; distinct tokens also make conflict reports easier to read.
 
 ## Comparison with Bison
 
@@ -828,8 +1236,11 @@ Lrama reads the Bison grammar format and generates a Bison-style C parser, but i
 | Precedence, `%prec`, `%expect` | Supported. |
 | Named references, `$<tag>n` | Supported. |
 | `%destructor`, `%printer`, `%initial-action`, `%code` | Supported. |
-| `%lex-param`, `%parse-param` | Supported. |
-| `%param`, `%require` | Accepted, no effect. |
+| `%lex-param`, `%parse-param`, `%param` | Supported. |
+| `%define api.prefix`, `%define api.token.raw` | Supported. |
+| `%define parse.error` | `verbose`, which is the default, and `custom`. |
+| `-Wcounterexamples` | Supported. |
+| `%require` | Accepted, no effect. |
 | Multiple `%start` | Rejected. |
 | LALR(1), IELR(1) | Supported. |
 | Canonical LR(1) | Not supported. |
@@ -838,7 +1249,10 @@ Lrama reads the Bison grammar format and generates a Bison-style C parser, but i
 | Parameterized rules, `%inline`, suffixes `? * +` | Lrama extension. |
 | Parser hooks, `$:n` | Lrama extension. |
 | Error-tolerant parser (`-e`), `%error-token` | Lrama extension. |
-| Syntax diagrams, `lrama diff`, `--only-preprocess` | Lrama extension. |
+| `%define lr.eliminate-unit-rules` | Lrama extension. |
+| Syntax error diagnostics (`--error-messages`) | Lrama extension. |
+| Syntax diagrams, `--only-preprocess` | Lrama extension. |
+| `lrama diff`, `lrama interpret`, `lrama random-sentence` | Lrama extension. |
 
 To move a grammar from Bison to Lrama, generate the parser with `-W`, compare the conflict counts with `%expect`, compare the `.output` reports of both tools, and run the project's parser tests, including tests of syntax errors.
 
