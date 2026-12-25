@@ -71,40 +71,37 @@ RSpec.describe "generated runtime" do
   end
 
   %w[ielr canonical-lr].each do |tables|
-    %w[full none].each do |lac|
-      it "scans before a conflict-resolved reduction with #{tables} tables and LAC #{lac}" do
-        with_parser(<<~GRAMMAR) do |parser|
-          %define lr.type pslr
-          %define pslr.tables #{tables}
-          %define parse.lac #{lac}
-          %define api.pslr.lexer generated
-          %expect 0
-          %code provides { #include <stdio.h> }
-          %token-pattern A /a/ B /b/ T /b/
-          %token-action B { putchar('B'); }
-          %token-action T { putchar('T'); }
-          %lex-no-tie B T
-          %lex-prec B <- T
-          %precedence A
-          %nonassoc T
-          %precedence B
-          %%
-          s: f T | A n T | A n B | A m T | A z | B n T | B m A | B z;
-          m: A;
-          n: A %prec B;
-          z: A T;
-          f: A n %prec T;
-          %%
-          int main(int argc, char **argv) {
-            if (argc != 2) return 2;
-            yypslr_set_input(argv[1], 3);
-            return yyparse();
-          }
-        GRAMMAR
-          { "aab" => [1, "T"], "bab" => [0, "BT"], "baa" => [0, "B"] }.each do |input, expected|
-            out, err, status = Open3.capture3(parser, input)
-            expect([status.exitstatus, out]).to eq(expected), "#{input}: #{err}"
-          end
+    it "scans before a conflict-resolved reduction with #{tables} tables" do
+      with_parser(<<~GRAMMAR) do |parser|
+        %define lr.type pslr
+        %define pslr.tables #{tables}
+        %define api.pslr.lexer generated
+        %expect 0
+        %code provides { #include <stdio.h> }
+        %token-pattern A /a/ B /b/ T /b/
+        %token-action B { putchar('B'); }
+        %token-action T { putchar('T'); }
+        %lex-no-tie B T
+        %lex-prec B <- T
+        %precedence A
+        %nonassoc T
+        %precedence B
+        %%
+        s: f T | A n T | A n B | A m T | A z | B n T | B m A | B z;
+        m: A;
+        n: A %prec B;
+        z: A T;
+        f: A n %prec T;
+        %%
+        int main(int argc, char **argv) {
+          if (argc != 2) return 2;
+          yypslr_set_input(argv[1], 3);
+          return yyparse();
+        }
+      GRAMMAR
+        { "aab" => [1, "T"], "bab" => [0, "BT"], "baa" => [0, "B"] }.each do |input, expected|
+          out, err, status = Open3.capture3(parser, input)
+          expect([status.exitstatus, out]).to eq(expected), "#{input}: #{err}"
         end
       end
     end
@@ -261,7 +258,7 @@ RSpec.describe "generated runtime" do
   end
 
   ["lalr", "pslr"].each do |type|
-    it "uses heap storage for LAC with #{type} and an alloca parser stack" do
+    it "uses an alloca parser stack with #{type}" do
       lexer = type == "pslr" ? "%define api.pslr.lexer generated" : <<~GRAMMAR
         %code provides {
           static int yylex(YYSTYPE *value)
@@ -275,7 +272,6 @@ RSpec.describe "generated runtime" do
       with_parser(<<~GRAMMAR, flags: ["-DYYSTACK_USE_ALLOCA=1"]) do |parser|
         %code provides { #include <string.h> }
         %define lr.type #{type}
-        %define parse.lac full
         #{lexer}
         %token-pattern A /a/
         %%
@@ -292,9 +288,8 @@ RSpec.describe "generated runtime" do
     end
 
     [false, true].each do |custom_copy|
-      it "supports yyoverflow with #{type} LAC#{custom_copy ? ' and a custom YYCOPY' : ''}" do
+      it "supports yyoverflow with #{type}#{custom_copy ? ' and a custom YYCOPY' : ''}" do
         lexer = type == "pslr" ? "%define api.pslr.lexer generated" : <<~GRAMMAR
-          %define parse.lac full
           %code provides {
             static int yylex(YYSTYPE *value)
             {

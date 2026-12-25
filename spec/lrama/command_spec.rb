@@ -87,8 +87,7 @@ RSpec.describe Lrama::Command do
 
       expect(status).to be_success
       expect(err).to include("input.y:1:", "unsupported value for %define lr.type: canonical-lr",
-                             "unused %define variable 'lr.typo'")
-      expect(err).not_to include("parse.lac")
+                             "unused %define variable 'lr.typo'", "unused %define variable 'parse.lac'")
     end
 
     it "accepts the definitions for a PSLR parser" do
@@ -97,7 +96,6 @@ RSpec.describe Lrama::Command do
         %define pslr.tables ielr
         %define api.pslr.lexer generated
         %define api.pslr.state-member current_state
-        %define parse.lac full
         %token-pattern A /a/
         %%
         s: A;
@@ -414,7 +412,7 @@ RSpec.describe Lrama::Command do
 
         expect(command.run).to be_nil
         expect(File).to exist(outfile)
-        expect(File.read(outfile)).to include("yy_static_decide", "yy_pseudo_scan")
+        expect(File.read(outfile)).to include("yy_pseudo_scan")
       end
 
       it "records the parser type in the graph snapshot" do
@@ -423,21 +421,6 @@ RSpec.describe Lrama::Command do
           described_class.new(["--graph-snapshot=#{path}", "-o", outfile, fixture_path("command/pslr_pure_reduce.y")]).run
           expect(Lrama::Automaton::Snapshot.load(File.read(path)).meta.lr_type).to eq(:pslr)
         end
-      end
-
-      it "diagnoses a bounded reduction loop before writing output" do
-        allow(STDIN).to receive(:read).and_return(<<~GRAMMAR)
-          %define lr.type pslr
-          %precedence 't'
-          %precedence HIGH
-          %%
-          s: n 't';
-          n: n %prec HIGH | %empty;
-        GRAMMAR
-        command = described_class.new(["-o", outfile, "-", "cycle.y"])
-        expect { expect { command.run }.to raise_error(SystemExit) }.
-          to output(/nonterminating lookahead at state 0 for "end of file"/).to_stderr_from_any_process
-        expect(File).not_to exist(outfile)
       end
     end
 

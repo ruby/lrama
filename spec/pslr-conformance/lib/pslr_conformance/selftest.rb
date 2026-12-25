@@ -30,6 +30,7 @@ module PslrConformance
       step("two ways to compute the reference agree") { agreement }
       step("sample generator passes") { sample }
       step("checks notice the mutants") { mutants }
+      step("checks without LAC allow late errors only after merging or %nonassoc") { without_lac }
       @errors.empty?
     end
 
@@ -118,6 +119,19 @@ module PslrConformance
       suite.failures.each { |f| @errors << "#{f.grammar}: #{f.check}: #{f.message}" }
       suite.verdicts.reject { |v| v.status == :pass }.each { |v| @errors << "#{v.requirement} does not pass: #{v.reason}" }
       "#{suite.entries.size} grammars"
+    end
+
+    # The sample generator reduces by default in every state. Without LAC, its errors are
+    # late in all grammars, but the checks may accept that only in some of them.
+    def without_lac
+      suite = Suite.new(Adapters::Sample.new(mutation: :no_lac), catalog: @catalog, lac: false)
+      specs = (0...@random).map { |i| RandomGrammar.generate(@seed + i) }
+      specs.each { |spec| suite.add(Cases::Case.new(spec.name, spec, [], nil, nil, []), limit: 300) }
+      noticed, accepted = suite.entries.partition { |e| suite.failures([e]).any? }
+      @errors << "late errors are never noticed" if noticed.empty?
+      kinds = suite.failures.map(&:check).uniq - %i[error canonical]
+      @errors << "other checks fail: #{kinds.join(', ')}" if kinds.any?
+      "noticed in #{noticed.size} of #{noticed.size + accepted.size} grammars"
     end
 
     # For each requirement of a mutant, the grammars and checks of that requirement alone

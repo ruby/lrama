@@ -21,7 +21,6 @@ RSpec.describe "PSLR layout storage" do
   [false, true].each do |actions|
     it "accepts layout beyond the initial buffer #{actions ? 'with' : 'without'} token actions" do
       with_parser(<<~GRAMMAR) do |parser|
-        %define parse.lac none
         %code provides {
           #include <stdio.h>
           #define YYSTACK_USE_ALLOCA 1
@@ -94,7 +93,6 @@ RSpec.describe "PSLR layout storage" do
 
   it "preserves accumulated text on allocation failure and releases grown storage on clear" do
     with_parser(<<~GRAMMAR) do |parser|
-      %define parse.lac none
       %code provides {
         #include <limits.h>
         #define YYPSLR_LAYOUT_BUFFER_SIZE 4

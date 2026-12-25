@@ -34,7 +34,7 @@ jobs:
             seed=$((GITHUB_RUN_NUMBER * 100000))
             random=3000
           fi
-          ruby spec/pslr-conformance/bin/pslr-conformance check --lrama=. \
+          ruby spec/pslr-conformance/bin/pslr-conformance check --lrama=. --without-lac \
             --seed="$seed" --random="$random" --report=pslr.md
       - if: always()
         run: |

@@ -20,7 +20,6 @@ This adds the following PSLR-related grammar directives and integration points:
 - `YYLAYOUT*` token patterns are recognized in every parser state and discarded by PSLR-aware lexers
 - `%define api.pslr.lexer generated` enables pure mode: the generated parser owns lexical analysis completely
 - `%define api.pslr.state-member` names the parser-state field to be shared with the lexer when using the generated helper macros (bridge mode)
-- `%define parse.lac` controls lookahead correction (`full` by default for PSLR parsers, available to LALR/IELR parsers too)
 - `%define pslr.tables canonical-lr` switches state splitting to canonical LR(1) compatibility for debugging merged conflict reports
 - `%define pslr.max-states` and `%define pslr.max-state-ratio` are Lrama-specific safety guards for state growth
 - `--report=pslr` renders split metrics, unresolved-conflict witnesses, useless `%lex-prec` rules, and lexical tie
@@ -163,14 +162,12 @@ scanner profile. `%lex-prec` rules that never participate in a normal-row resolu
 The inadequacy count measures scanner compatibility at transitions. A zero count alone does not establish
 equivalence with canonical LR.
 
-PSLR parsers enable lookahead correction (`%define parse.lac full`) by default. Lrama compiles shiftability
-checks into finite-state tables for both the fetched token and expected-token queries. Generated PSLR
-parsers never run speculative reductions. They cache context IDs by parser stack depth or read existing
-stack frames through a precomputed transition table. An unconditional default reduction can still run
-its action before the next lexer call. The generator reports a nonterminating lookahead if a required
-cell contains a bounded reduction cycle. This can reject a grammar even when a particular input never
-visits the cycle. LALR and IELR parsers use the same tables only when
-`%define parse.lac full` is explicitly requested.
+PSLR parsers have no lookahead correction (LAC). They select the same tokens, accept the same inputs and
+report a syntax error at the same token as canonical LR(1). Before a default reduction, a PSLR parser checks
+that the current state accepts the token, so that a default never runs an action on a rejected token.
+In states which were merged and next to conflicts resolved by `%nonassoc`, actions of reductions may still
+run before a syntax error is reported, and the list of expected tokens may differ.
+`%define pslr.tables canonical-lr` avoids the effects of merging.
 
 PSLR support is still experimental. Scoped lexical declarations, lexical nonterminals, and `%lex` are not
 implemented yet. If you find any bugs, please report them.

@@ -554,26 +554,6 @@ module Lrama
       end.map(&:name)
     end
 
-    # LAC checks a token already read by the lexer before running reductions
-    # and computes expected tokens from the same parser stack.
-    # @rbs () -> String
-    def parse_lac
-      value = @define['parse.lac']
-      return (pslr_defined? ? 'full' : 'none') if value.nil? || value.empty?
-
-      value
-    end
-
-    # @rbs () -> bool
-    def parse_lac_full?
-      parse_lac == 'full'
-    end
-
-    # @rbs () -> bool
-    def parse_lac_explicit_none?
-      @define['parse.lac'] == 'none'
-    end
-
     # @rbs () -> Array[Grammar::TokenPattern]
     def layout_token_patterns
       @token_patterns.select(&:layout?)
@@ -836,7 +816,6 @@ module Lrama
 
     # @rbs () -> void
     def validate_pslr_configuration!
-      validate_parse_lac!
       validate_pslr_lexer!
       validate_pslr_tables!
 
@@ -852,15 +831,6 @@ module Lrama
 
       pslr_max_states
       pslr_max_state_ratio
-    end
-
-    # @rbs () -> void
-    def validate_parse_lac!
-      value = @define['parse.lac']
-      return if value.nil? || value.empty?
-      return if %w[full none].include?(value)
-
-      raise %(%define parse.lac must be "full" or "none", got "#{value}".)
     end
 
     # @rbs () -> void

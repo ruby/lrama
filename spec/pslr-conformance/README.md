@@ -7,7 +7,8 @@ Composite Languages](https://open.clemson.edu/all_dissertations/519) (2010).
 A reference implementation computes the definitions of the dissertation directly and shares
 no code with Lrama. Lrama conforms when both of these hold:
 
-1. All 61 requirements in `catalog/requirements.yml` pass their checks.
+1. All requirements in `catalog/requirements.yml` pass their checks, except the three which
+   need an exploratory parse.
 2. Random grammars show no difference from the reference. A difference which no requirement
    explains means that a requirement or a grammar is missing.
 
@@ -23,13 +24,13 @@ Run the commands in the root of the repository:
 ruby spec/pslr-conformance/bin/pslr-conformance selftest
 
 # Check Lrama with the fixed grammars and 250 random grammars
-ruby spec/pslr-conformance/bin/pslr-conformance check --lrama=. --report=pslr.md
+ruby spec/pslr-conformance/bin/pslr-conformance check --lrama=. --without-lac --report=pslr.md
 
 # Check more random grammars before a judgment about conformance
-ruby spec/pslr-conformance/bin/pslr-conformance check --lrama=. --random=1500
+ruby spec/pslr-conformance/bin/pslr-conformance check --lrama=. --without-lac --random=1500
 
 # Check some requirements only
-ruby spec/pslr-conformance/bin/pslr-conformance check --lrama=. --only=RES,LR-03
+ruby spec/pslr-conformance/bin/pslr-conformance check --lrama=. --without-lac --only=RES,LR-03
 ```
 
 A requirement has one of these results:
@@ -37,7 +38,10 @@ A requirement has one of these results:
 - `pass`: all of its checks passed.
 - `fail`: Lrama differs from the reference.
 - `unknown`: the adapter does not return what a check needs. This never counts as a pass.
-- `excluded`: `--except` leaves the requirement out.
+- `excluded`: `--except` or `--without-lac` leaves the requirement out.
+
+Lrama has no exploratory parse (LAC, section 3.5.2) on purpose. `--without-lac` leaves out
+ERR-05, ERR-06 and ERR-07, which need one. Decision D-15 says what must hold instead.
 
 Exit codes are:
 
@@ -53,7 +57,7 @@ checks 3,000 random grammars with new numbers.
 ```sh
 cd spec/pslr-conformance
 ruby bin/pslr-conformance random random-1092 > failing.y
-ruby bin/pslr-conformance shrink --lrama=../.. failing.y > small.y
+ruby bin/pslr-conformance shrink --lrama=../.. --without-lac failing.y > small.y
 ruby bin/pslr-conformance explain small.y 'abc'
 ```
 
@@ -158,6 +162,7 @@ needs a test of its own.
 | D-12 | Is the input read as characters or bytes? | Bytes |
 | D-13 | What does a `%token-action` for a layout token do? | Not checked |
 | D-14 | Do the tables have the parser states which became unreachable because precedence removed a shift? | Tables with all of them and tables without them pass |
+| D-15 | What must hold without an exploratory parse (`--without-lac`)? | The tokens and the offset of an error stay the same. Reductions may happen between the last token and its error, and the expected tokens may differ, but only if states may have been merged or the grammar uses `%nonassoc`. Any other grammar must behave as with LAC |
 
 ## Limits
 

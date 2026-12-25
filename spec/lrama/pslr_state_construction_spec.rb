@@ -178,36 +178,32 @@ RSpec.describe Lrama::States, "PSLR state construction" do
     expect(states.scanner_accepts_table.table.keys.map(&:first)).to include(after_prefix.id)
   end
 
-  %w[full none].each do |lac|
-    it "excludes gotos whose only lookahead selects a shift over the default reduction with LAC #{lac}" do
-      states = states_for(<<~GRAMMAR)
-        %define lr.type pslr
-        %define parse.lac #{lac}
-        %token-pattern X /x/
-        %token-pattern T /t/
-        %token-pattern Y /y/
-        %token-pattern Z /z/
-        %token-pattern A /a/
-        %token-pattern B /a/
-        %right T
-        %%
-        start: short T suffix | shifted | Y short Z | Y shifted;
-        shifted: X T;
-        short: X %prec T;
-        suffix: A | B;
-      GRAMMAR
-      states.compute
-      states.compute_pslr
+  it "excludes gotos whose only lookahead selects a shift over the reduction" do
+    states = states_for(<<~GRAMMAR)
+      %define lr.type pslr
+      %token-pattern X /x/
+      %token-pattern T /t/
+      %token-pattern Y /y/
+      %token-pattern Z /z/
+      %token-pattern A /a/
+      %token-pattern B /a/
+      %right T
+      %%
+      start: short T suffix | shifted | Y short Z | Y shifted;
+      shifted: X T;
+      short: X %prec T;
+      suffix: A | B;
+    GRAMMAR
+    states.compute
+    states.compute_pslr
 
-      expect(states.scanner_accepts_table.conflicts).to be_empty
-    end
+    expect(states.scanner_accepts_table.conflicts).to be_empty
   end
 
   [false, true].each do |clears_before_shift|
     it "checks lookahead changes #{clears_before_shift ? 'before' : 'after'} the next shift when pruning gotos" do
       states = states_for(<<~GRAMMAR)
         %define lr.type pslr
-        %define parse.lac none
         %token-pattern X /x/ T /t/ Y /y/ Z /z/ A /a/ B /a/
         %right T
         %%

@@ -110,7 +110,7 @@ module Lrama
           next if [nil, "true", "full"].include?(value)
         when "parse.error"
           next if %w[verbose custom].include?(value)
-        when "api.prefix", "api.token.raw", "lr.eliminate-unit-rules", "parse.trace", "parse.error.snapshot-aliases", "parse.lac",
+        when "api.prefix", "api.token.raw", "lr.eliminate-unit-rules", "parse.trace", "parse.error.snapshot-aliases",
              "api.pslr.lexer", "api.pslr.state-member", "pslr.max-states", "pslr.max-state-ratio", "pslr.tables"
           next
         else
@@ -156,7 +156,7 @@ module Lrama
         error_reporting: error_reporting,
       ).render
       File.binwrite(@options.outfile, out.string)
-    rescue ParseError, StaticLookahead::GenerationError => e
+    rescue ParseError => e
       raise if @options.debug
       abort format_error_message(e.message)
     rescue ErrorReporting::Error, SystemCallError => e

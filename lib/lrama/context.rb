@@ -25,6 +25,23 @@ module Lrama
       compute_tables
     end
 
+    # The tokens which each state accepts, as bits. It is zero for a state which
+    # reduces without reading a token.
+    #
+    # @rbs () -> Array[Bitmap::bitmap]
+    def accepted_token_bits
+      @states.states.map do |state|
+        next 0 if yypact[state.id] == yypact_ninf
+
+        bits = state.term_bits & ~state.not_selected_shifts
+        state.reduces.each { |reduce| bits |= reduce.selected_look_ahead_bits }
+        state.resolved_conflicts.each do |conflict|
+          bits &= ~(1 << conflict.symbol.number) if conflict.which == :error
+        end
+        bits
+      end
+    end
+
     # enum yytokentype
     def yytokentype
       @states.terms.select(&:c_identifier?).map do |term|
@@ -214,11 +231,6 @@ module Lrama
       end
 
       return a
-    end
-
-    # @rbs (State::Action::Goto edge) -> State
-    def goto_destination(edge)
-      follow_eliminated_unit_rules(edge.from_state, edge.to_state)
     end
 
     private

@@ -393,7 +393,7 @@ typedef int yy_state_fast_t;
 #  endif
 # endif
 
-   /* Static lookahead and error recovery need heap allocation even with alloca stacks.  */
+   /* Error recovery needs heap allocation even with alloca stacks.  */
 #  if (defined __cplusplus && ! defined EXIT_SUCCESS \
        && ! ((defined YYMALLOC || defined malloc) \
              && (defined YYFREE || defined free)))
@@ -584,6 +584,10 @@ static const <%= output.int_type_for(output.context.yydefact) %> yydefact[] =
 {
 <%= output.int_array_to_string(output.context.yydefact) %>
 };
+<%- if output.pslr_enabled? -%>
+
+<%= output.accepted_tokens_table %>
+<%- end -%>
 
 /* YYTABLE[YYPACT[STATE-NUM]] -- What to do in state STATE-NUM.  If
    positive, shift that token.  If negative, reduce the rule whose
@@ -701,7 +705,7 @@ static const <%= output.int_type_for(save_depths) %> yysyntaxdiag_depth[] =
 enum { YYENOMEM = -2 };
 
 #define yyerrok         (yyerrstatus = 0)
-#define yyclearin       (yychar = YYEMPTY<%= output.static_lookahead? ? ", yychecked_token = YYEMPTY" : "" %>)
+#define yyclearin       (yychar = YYEMPTY)
 
 #define YYACCEPT        goto yyacceptlab
 #define YYABORT         goto yyabortlab
@@ -715,9 +719,6 @@ enum { YYENOMEM = -2 };
   do                                                              \
     if (yychar == YYEMPTY)                                        \
       {                                                           \
-<%- if output.static_lookahead? -%>
-        yychecked_token = YYEMPTY;                                \
-<%- end -%>
         yychar = (Token);                                         \
         yylval = (Value);                                         \
         YYPOPSTACK (yylen);                                       \
@@ -976,9 +977,6 @@ int yydebug;
 # define YYMAXDEPTH 10000
 #endif
 
-<%- if output.static_lookahead? -%>
-<%= output.static_lookahead_code %>
-<%- end -%>
 
 <%- if journal -%>
 <%= output.render_partial("bison/_syntax_diagnostic_journal.c") %>
@@ -986,7 +984,6 @@ int yydebug;
 /* Context of a parse error.  */
 typedef struct
 {
-  yy_state_t *yyss;
   yy_state_t *yyssp;
   yysymbol_kind_t yytoken;
   YYLTYPE *yylloc;
@@ -1000,9 +997,6 @@ typedef struct
 <%- end -%>
 <%- if snapshot_aliases -%>
   const yysyntaxdiag_journal *aliases;
-<%- end -%>
-<%- if output.static_lookahead? -%>
-  const yy_context_id *ids;
 <%- end -%>
 } yypcontext_t;
 <%- if output.parse_error_custom? -%>
@@ -1037,16 +1031,11 @@ yypcontext_expected_tokens (const yypcontext_t *yyctx,
 {
   /* Actual size of YYARG. */
   int yycount = 0;
-<%- if output.static_lookahead? -%>
+<%- if output.pslr_enabled? -%>
   int yyx;
-  int yydecision;
   for (yyx = 0; yyx < YYNTOKENS; ++yyx)
-    if (yyx != YYSYMBOL_YYerror
-        && (yydecision = yy_static_decide (yyctx->yyss, yyctx->yyssp,
-                                          YY_CAST (yysymbol_kind_t, yyx), yyctx->ids)))
+    if (yyx != YYSYMBOL_YYerror && yyaccepts (*yyctx->yyssp, yyx))
       {
-        if (yydecision == YYENOMEM)
-          return YYENOMEM;
         if (!yyarg)
           ++yycount;
         else if (yycount == yyargn)
@@ -1054,9 +1043,6 @@ yypcontext_expected_tokens (const yypcontext_t *yyctx,
         else
           yyarg[yycount++] = YY_CAST (yysymbol_kind_t, yyx);
       }
-  if (yyarg && yycount == 0 && 0 < yyargn)
-    yyarg[0] = YYSYMBOL_YYEMPTY;
-  return yycount;
 <%- else -%>
   int yyn = yypact[+*yyctx->yyssp];
   if (!yypact_value_is_default (yyn))
@@ -1081,10 +1067,10 @@ yypcontext_expected_tokens (const yypcontext_t *yyctx,
               yyarg[yycount++] = YY_CAST (yysymbol_kind_t, yyx);
           }
     }
+<%- end -%>
   if (yyarg && yycount == 0 && 0 < yyargn)
     yyarg[0] = YYSYMBOL_YYEMPTY;
   return yycount;
-<%- end -%>
 }
 
 
@@ -1688,15 +1674,10 @@ yyrecover (yy_state_t *yyss, yy_state_t *yyssp, int yychar,
   yy_repairs *head = yy_new_repair (yyss, yyssp, YY_NULLPTR, 0<%= output.user_args %>);
   yy_repairs *current, *tail = head;
   int count = 1;
-  int yyrc;
+  int yyrc = 0;
 
   if (!head)
     return YYENOMEM;
-  /* Static lookahead can detect an error before the parser performs default reductions.  */
-  yyrc = yy_process_repairs (head, YYSYMBOL_YYEMPTY<%= output.user_args %>);
-  if (yyrc != 1)
-    goto done;
-
   for (current = head; current; current = current->next)
     {
       int yystate = *current->state;
@@ -1841,9 +1822,6 @@ YYLTYPE yylloc = yyloc_default;
     yy_state_t yyssa[YYINITDEPTH];
     yy_state_t *yyss = yyssa;
     yy_state_t *yyssp = yyss;
-<%- if output.static_lookahead? -%>
-    yy_context_id yyids[YY_STATIC_CACHE];
-<%- end -%>
 
     /* The semantic value stack: array, bottom, top.  */
     YYSTYPE yyvsa[YYINITDEPTH];
@@ -1860,10 +1838,6 @@ YYLTYPE yylloc = yyloc_default;
   int yyresult;
   /* Lookahead symbol kind.  */
   yysymbol_kind_t yytoken = YYSYMBOL_YYEMPTY;
-<%- if output.static_lookahead? -%>
-  /* A successful lookahead check remains valid through ordinary reductions.  */
-  int yychecked_token = YYEMPTY;
-<%- end -%>
   /* The variables used to return semantic value and location from the
      action routines.  */
   YYSTYPE yyval;
@@ -1939,9 +1913,6 @@ yysetstate:
   YY_ASSERT (0 <= yystate && yystate < YYNSTATES);
   YY_IGNORE_USELESS_CAST_BEGIN
   *yyssp = YY_CAST (yy_state_t, yystate);
-<%- if output.static_lookahead? -%>
-  yy_static_save (yyids, yyssp - yyss, yystate);
-<%- end -%>
   YY_IGNORE_USELESS_CAST_END
 <%- if snapshot_aliases -%>
   if (yyexposed_high >= yyssp - yyss)
@@ -2045,19 +2016,11 @@ yybackup:
 
   /* First try to decide what to do without reference to lookahead token.  */
   yyn = yypact[yystate];
-<%- if output.static_lookahead? -%>
-  if (yypact_value_is_default (yyn) && yychar == YYEMPTY)
-<%- else -%>
   if (yypact_value_is_default (yyn))
-<%- end -%>
     goto yydefault;
 
   /* Not known => get a lookahead token if don't already have one.  */
 
-<%- if output.static_lookahead? -%>
-  if (yychar == YYEMPTY)
-    yychecked_token = YYEMPTY;
-<%- end -%>
 <%- if output.error_recovery -%>
   /* Finish a scheduled repair even if an action disabled further recovery.  */
   if (yychar == YYEMPTY && rep_terms)
@@ -2122,25 +2085,21 @@ yybackup:
       YY_SYMBOL_PRINT ("Next token is", yytoken, &yylval, &yylloc<%= output.user_args %>);
     }
 
-<%- if output.static_lookahead? -%>
-  if (yychecked_token != yychar)
-    {
-      int yydecision = yy_static_decide (yyss, yyssp, yytoken, yyids);
-      if (yydecision == YYENOMEM)
-        YYNOMEM;
-      if (!yydecision)
-        goto yyerrlab;
-      yychecked_token = yychar;
-    }
-  if (yypact_value_is_default (yyn))
-    goto yydefault;
-<%- end -%>
 
   /* If the proper action on seeing token YYTOKEN is to reduce or to
      detect an error, take that action.  */
   yyn += yytoken;
   if (yyn < 0 || YYLAST < yyn || yycheck[yyn] != yytoken)
+<%- if output.pslr_enabled? -%>
+    {
+      /* Do not run the action of a default reduction before an error.  */
+      if (!yyaccepts (yystate, yytoken))
+        goto yyerrlab;
+      goto yydefault;
+    }
+<%- else -%>
     goto yydefault;
+<%- end -%>
   yyn = yytable[yyn];
   if (yyn <= 0)
     {
@@ -2182,9 +2141,6 @@ yybackup:
 <%- end -%>
   /* Discard the shifted token.  */
   yychar = YYEMPTY;
-<%- if output.static_lookahead? -%>
-  yychecked_token = YYEMPTY;
-<%- end -%>
   goto yynewstate;
 
 
@@ -2225,8 +2181,8 @@ yyreduce:
           goto yysetstate;
         }
 #endif
-<%- if output.pslr_enabled? || output.static_lookahead? -%>
-      /* A state replacement also changes the scanner and lookahead context.  */
+<%- if output.pslr_enabled? -%>
+      /* A state replacement also changes the scanner context.  */
       goto yysetstate;
 <%- else -%>
       YY_IGNORE_USELESS_CAST_BEGIN
@@ -2317,9 +2273,6 @@ yyreduce:
 | yyerrlab -- here on detecting error.  |
 `--------------------------------------*/
 yyerrlab:
-<%- if output.static_lookahead? -%>
-  yychecked_token = YYEMPTY;
-<%- end -%>
   /* Make sure we have latest lookahead translation.  See comments at
      user semantic actions for why this is necessary.  */
   yytoken = yychar == YYEMPTY ? YYSYMBOL_YYEMPTY : YYTRANSLATE (yychar);
@@ -2329,7 +2282,7 @@ yyerrlab:
       ++yynerrs;
       {
         yypcontext_t yyctx
-          = {yyss, yyssp, yytoken, &yylloc<%= ", yylastshift" if shifted_state_only %><%= ", &yyjournal, yyss, yyvs, yyls" if journal %><%= ", &yyaliases" if snapshot_aliases %><%= ", yyids" if output.static_lookahead? %>};
+          = {yyssp, yytoken, &yylloc<%= ", yylastshift" if shifted_state_only %><%= ", &yyjournal, yyss, yyvs, yyls" if journal %><%= ", &yyaliases" if snapshot_aliases %>};
 <%- if output.parse_error_custom? -%>
         int yystatus = yyreport_syntax_error (&yyctx<%= output.user_args %>);
         /* Bison custom reporters return 2 on memory exhaustion.  */
@@ -2413,9 +2366,6 @@ yyerrorlab:
 | yyerrlab1 -- common code for both syntax error and YYERROR.  |
 `-------------------------------------------------------------*/
 yyerrlab1:
-<%- if output.static_lookahead? -%>
-  yychecked_token = YYEMPTY;
-<%- end -%>
 <%- if output.error_recovery -%>
   if (rep_terms)
     {

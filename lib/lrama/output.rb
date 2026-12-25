@@ -641,6 +641,40 @@ module Lrama
       @context.states.token_patterns.size
     end
 
+    # The rows without repetition, and the index of the row for each entry.
+    def share_rows(rows)
+      indexes = {}
+      [rows.map {|row| indexes[row] ||= indexes.size }, indexes.keys]
+    end
+
+    def int_table_code(name, values)
+      "static const #{int_type_for(values)} #{name}[] =\n{\n#{int_array_to_string(values)}\n};"
+    end
+
+    def int_matrix_code(name, dimensions, rows)
+      lines = ["static const #{int_type_for(rows.flat_map(&:minmax))} #{name}#{dimensions} = {"]
+      rows.each {|row| lines << "  {#{row.join(', ')}}," }
+      lines << "};"
+      lines.join("\n")
+    end
+
+    # Tokens which a state accepts. A default reduction may only run on one of them.
+    def accepted_tokens_table
+      size = (@context.yyntokens + 7) / 8
+      rows = @context.accepted_token_bits.map {|bits| bits.digits(256).fill(0, bits.digits(256).size...size) }
+      row_indexes, rows = share_rows(rows)
+      [
+        "/* YYACCEPTROW[STATE-NUM] -- Row of YYACCEPT for state STATE-NUM.  */",
+        int_table_code("yyacceptrow", row_indexes),
+        "",
+        "/* YYACCEPT -- One bit for each token which a state accepts.  */",
+        int_matrix_code("yyaccept", "[][#{size}]", rows),
+        "",
+        "#define yyaccepts(State, Token) \\",
+        "  (yyaccept[yyacceptrow[State]][(Token) >> 3] >> ((Token) & 7) & 1)",
+      ].join("\n")
+    end
+
     def pslr_token_id(token_pattern)
       @context.states.find_symbol_by_s_value!(token_pattern.name).token_id
     end
@@ -655,17 +689,12 @@ module Lrama
       lines << "#define YY_SCANNER_NUM_STATES #{scanner_fsa.states.size}"
       lines << "#define YY_SCANNER_INVALID_STATE (-1)"
       lines << ""
-      lines << "static const int yy_scanner_transition[YY_SCANNER_NUM_STATES][256] = {"
-
-      scanner_fsa.states.each_with_index do |state, idx|
+      rows = scanner_fsa.states.map do |state|
         transitions = Array.new(256, -1)
-        state.transitions.each do |char, target_id|
-          transitions[char.ord] = target_id
-        end
-        lines << "  /* state #{idx} */ {#{transitions.join(', ')}}#{idx < scanner_fsa.states.size - 1 ? ',' : ''}"
+        state.transitions.each {|char, target_id| transitions[char.ord] = target_id }
+        transitions
       end
-
-      lines << "};"
+      lines << int_matrix_code("yy_scanner_transition", "[YY_SCANNER_NUM_STATES][256]", rows)
       lines.join("\n")
     end
 
@@ -684,9 +713,7 @@ module Lrama
       lines << "/* FSA state -> accepting state index mapping */"
       lines << "#define YY_ACCEPTING_NONE (-1)"
       lines << ""
-      lines << "static const int yy_state_to_accepting[YY_SCANNER_NUM_STATES] = {"
-      lines << "  #{accepting_indices.join(', ')}"
-      lines << "};"
+      lines << int_table_code("yy_state_to_accepting", accepting_indices)
       lines.join("\n")
     end
 
@@ -754,66 +781,55 @@ module Lrama
 
       lines = []
       lines << ""
-      lines << "/* scanner_accepts[parser_state][accepting_state] -> token pattern index */"
+      lines << "/* yy_scanner_accepts[yy_scanner_row[parser_state]][accepting_state] -> token pattern index */"
       lines << "/* YY_PSLR_EMPTY_PATTERN means no token accepted */"
       lines << ""
 
-      num_parser_states = @context.states.states.size
       num_accepting_states = pslr_accepting_states.size
 
-      lines << "#define YY_NUM_PARSER_STATES #{num_parser_states}"
+      lines << "#define YY_NUM_PARSER_STATES #{@context.states.states.size}"
       lines << "#define YY_NUM_ACCEPTING_STATES #{num_accepting_states}"
       lines << ""
 
       if num_accepting_states > 0
-        lines << "static const int yy_scanner_accepts[YY_NUM_PARSER_STATES][YY_NUM_ACCEPTING_STATES] = {"
         token_pattern_indexes = @context.states.token_patterns.each_with_index.to_h
-
-        @context.states.states.each_with_index do |parser_state, ps_idx|
-          row = []
-          pslr_accepting_states.each do |fsa_state|
-            token = scanner_accepts[parser_state.id, fsa_state.id]
-            if token
-              row << token_pattern_indexes.fetch(token)
-            else
-              row << -1
-            end
-          end
-
-          lines << "  /* parser state #{ps_idx} */ {#{row.join(', ')}}#{ps_idx < num_parser_states - 1 ? ',' : ''}"
-        end
-
-        lines << "};"
+        row_indexes, rows = share_rows(scanner_rows)
+        lines << int_table_code("yy_scanner_row", row_indexes)
+        lines << int_matrix_code("yy_scanner_accepts", "[][YY_NUM_ACCEPTING_STATES]", rows)
         lines << ""
         lines << "#define YY_NUM_FALLBACK_PROFILES #{scanner_accepts.fallback_profiles.size}"
-        lines << "static const int yy_scanner_fallback_accepts[YY_NUM_FALLBACK_PROFILES][YY_NUM_ACCEPTING_STATES] = {"
-        scanner_accepts.fallback_profiles.each do |profile|
-          row = pslr_accepting_states.map do |fsa_state|
-            transition = profile[fsa_state.id]
-            token = transition && transition.last
-            token ? token_pattern_indexes.fetch(token) : -1
-          end
-          lines << "  {#{row.join(', ')}},"
+        fallback_transitions = scanner_accepts.fallback_profiles.map do |profile|
+          pslr_accepting_states.map {|fsa_state| profile[fsa_state.id] }
         end
-        lines << "};"
-        lines << "static const int yy_scanner_fallback_next[YY_NUM_FALLBACK_PROFILES][YY_NUM_ACCEPTING_STATES] = {"
-        scanner_accepts.fallback_profiles.each do |profile|
-          row = pslr_accepting_states.map do |fsa_state|
-            transition = profile[fsa_state.id]
-            transition ? transition.first : -1
-          end
-          lines << "  {#{row.join(', ')}},"
+        fallback_accepts = fallback_transitions.map do |row|
+          row.map {|transition| transition && transition.last ? token_pattern_indexes.fetch(transition.last) : -1 }
         end
-        lines << "};"
-        lines << scanner_continuation_table_code
+        fallback_next = fallback_transitions.map do |row|
+          row.map {|transition| transition ? transition.first : -1 }
+        end
+        lines << int_matrix_code("yy_scanner_fallback_accepts", "[YY_NUM_FALLBACK_PROFILES][YY_NUM_ACCEPTING_STATES]", fallback_accepts)
+        lines << int_matrix_code("yy_scanner_fallback_next", "[YY_NUM_FALLBACK_PROFILES][YY_NUM_ACCEPTING_STATES]", fallback_next)
+        lines << scanner_continuation_table_code(rows)
       end
 
       lines.join("\n")
     end
 
-    def scanner_continuation_table_code
-      scanner_fsa = @context.states.scanner_fsa
+    # Index of the token pattern which each parser state selects in each accepting state
+    def scanner_rows
       scanner_accepts = @context.states.scanner_accepts_table
+      token_pattern_indexes = @context.states.token_patterns.each_with_index.to_h
+      accepting_ids = pslr_accepting_states.map(&:id)
+      @context.states.states.map do |parser_state|
+        accepting_ids.map do |id|
+          token = scanner_accepts[parser_state.id, id]
+          token ? token_pattern_indexes.fetch(token) : -1
+        end
+      end
+    end
+
+    def scanner_continuation_table_code(rows)
+      scanner_fsa = @context.states.scanner_fsa
       patterns = @context.states.token_patterns
       accepting_states = pslr_accepting_states
       relations = scanner_fsa.states.map {|state| [state.id, state.transitions.values.uniq] }.to_h
@@ -824,38 +840,33 @@ module Lrama
         relations.fetch(state.id).inject(0) {|bits, target| bits | reachable.fetch(target) }
       end
 
-      # Rows share a profile when the same future accepting states can replace the winner.
+      # Rows share a profile when they continue in the same scanner states.
       profiles = {}
-      length_precedences = @context.states.length_precedences
-      # Whether a match of the token replaces the winner, for each winner.
-      replaceable = Hash.new do |hash, token|
-        hash[token] = patterns.map {|winner| length_precedences.normal_precedes?(winner.name, token.name) }
+      profiles_by_mask = Hash.new do |hash, mask|
+        continuation = future.map {|bits| (bits & mask).zero? ? 0 : 1 }
+        hash[mask] = (profiles[continuation] ||= profiles.size)
       end
-      profile_rows = {}
-      normal_profiles = @context.states.states.map do |parser_state|
-        tokens = accepting_states.map {|state| scanner_accepts[parser_state.id, state.id] }
-        profile_rows[tokens] ||= [nil, *patterns.each_index].map do |winner|
+      length_precedences = @context.states.length_precedences
+      # Whether a match of the pattern replaces the winner, for each winner.
+      replaceable = Hash.new do |hash, index|
+        hash[index] = patterns.map {|winner| length_precedences.normal_precedes?(winner.name, patterns[index].name) }
+      end
+      normal_profiles = rows.map do |row|
+        [nil, *patterns.each_index].map do |winner|
           mask = 0
-          tokens.each_with_index do |token, index|
-            mask |= 1 << index if token && (!winner || replaceable[token][winner])
+          row.each_with_index do |pattern, index|
+            mask |= 1 << index if pattern >= 0 && (!winner || replaceable[pattern][winner])
           end
-          profiles[mask] ||= profiles.size
+          profiles_by_mask[mask]
         end
       end
 
-      lines = ["/* Continue only while a future match can replace the selected token. */"]
-      lines << "static const int yy_scanner_normal_profile[YY_NUM_PARSER_STATES][YY_NUM_TOKEN_PATTERNS + 1] = {"
-      normal_profiles.each {|row| lines << "  {#{row.join(', ')}}," }
-      lines << "};"
-      lines << "static const unsigned char yy_scanner_continue[#{profiles.size}][YY_SCANNER_NUM_STATES] = {"
-      profiles.each_key do |mask|
-        lines << "  {#{future.map {|bits| (bits & mask).zero? ? 0 : 1 }.join(', ')}},"
-      end
-      lines << "};"
-      lines << "static const unsigned char yy_scanner_fallback_continue[YY_NUM_FALLBACK_PROFILES][YY_SCANNER_NUM_STATES] = {"
-      scanner_fallback_continuations.each {|row| lines << "  {#{row.join(', ')}}," }
-      lines << "};"
-      lines.join("\n")
+      [
+        "/* Continue only while a future match can replace the selected token. */",
+        int_matrix_code("yy_scanner_normal_profile", "[][YY_NUM_TOKEN_PATTERNS + 1]", normal_profiles),
+        int_matrix_code("yy_scanner_continue", "[][YY_SCANNER_NUM_STATES]", profiles.keys),
+        int_matrix_code("yy_scanner_fallback_continue", "[YY_NUM_FALLBACK_PROFILES][YY_SCANNER_NUM_STATES]", scanner_fallback_continuations),
+      ].join("\n")
     end
 
     def scanner_fallback_continuations
@@ -911,7 +922,7 @@ module Lrama
       length_precedences = @context.states.length_precedences
       lines = []
 
-      lines << "static const int #{table_name}[#{num_tokens}][#{num_tokens}] = {"
+      lines << "static const yytype_int8 #{table_name}[#{num_tokens}][#{num_tokens}] = {"
       @context.states.token_patterns.each_with_index do |t1, i|
         row = @context.states.token_patterns.map do |t2|
           length_precedences.public_send(query_method, t1.name, t2.name) ? 1 : 0
@@ -921,14 +932,6 @@ module Lrama
       lines << "};"
 
       lines.join("\n")
-    end
-
-    def static_lookahead?
-      @grammar.parse_lac_full?
-    end
-
-    def static_lookahead_code
-      StaticLookaheadC.new(StaticLookahead.new(@context)).render
     end
 
     # Generate pseudo_scan function as C code
@@ -963,6 +966,7 @@ module Lrama
           size_t fallback_ibest = 0;
           int fallback_pbest = YY_PSLR_EMPTY_PATTERN;
           int fallback_profile = 0;
+          int row;
           size_t i = 0;
 
           if (result == NULL) {
@@ -984,6 +988,7 @@ module Lrama
             return result->token;
           }
 
+          row = yy_scanner_row[parser_state];
           while (i < input_len) {
             int c = (unsigned char)input[i];
             int next_ss = yy_scanner_transition[ss][c];
@@ -998,7 +1003,7 @@ module Lrama
             /* Check if this is an accepting state */
             int sa = yy_state_to_accepting[ss];
             if (sa != YY_ACCEPTING_NONE) {
-              int pattern_index = yy_scanner_accepts[parser_state][sa];
+              int pattern_index = yy_scanner_accepts[row][sa];
               if (pattern_index != YY_PSLR_EMPTY_PATTERN) {
                 if (pbest == YY_PSLR_EMPTY_PATTERN ||
                     yy_pslr_length_precedes[pbest][pattern_index]) {
@@ -1015,7 +1020,7 @@ module Lrama
               }
             }
 
-            if (!yy_scanner_continue[yy_scanner_normal_profile[parser_state][pbest + 1]][ss] &&
+            if (!yy_scanner_continue[yy_scanner_normal_profile[row][pbest + 1]][ss] &&
                 (pbest != YY_PSLR_EMPTY_PATTERN || !yy_scanner_fallback_continue[fallback_profile][ss])) {
               break;
             }

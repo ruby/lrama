@@ -5,12 +5,11 @@ require_relative "../support/compiled_parser"
 RSpec.describe "repair token replay" do
   include CompiledParser
 
-  [["lalr", "full"], ["pslr", nil], ["lalr", "none"]].each do |type, lac|
+  %w[lalr pslr].each do |type|
     [false, true].each do |multiple|
-      it "replays #{multiple ? 'multiple repairs' : 'a repair'} and the saved lookahead with #{type} LAC #{lac || 'default'}" do
+      it "replays #{multiple ? 'multiple repairs' : 'a repair'} and the saved lookahead with #{type}" do
         with_compiled_parser(<<~GRAMMAR, "-e") do |executable|
           %define lr.type #{type}
-          #{lac ? "%define parse.lac #{lac}" : ""}
           %locations
           %union { int value; }
           %token-pattern <value> A /a/
@@ -75,7 +74,6 @@ RSpec.describe "repair token replay" do
 
   it "does not insert an end of input to discard the saved lookahead" do
     with_compiled_parser(<<~'GRAMMAR', "-e") do |parser|
-      %define parse.lac full
       %token A B
       %code provides {
         static int yyerror(YYLTYPE *loc, const char *msg) { (void)loc; (void)msg; return 0; }
@@ -98,7 +96,6 @@ RSpec.describe "repair token replay" do
 
   it "releases repair storage on abort and reports allocation failures" do
     with_compiled_parser(<<~'GRAMMAR', "-e") do |parser|
-      %define parse.lac full
       %token A B C
       %parse-param {int *result}
       %error-token { pending++; } C

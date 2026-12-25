@@ -13,12 +13,11 @@ RSpec.describe "repair searches through default reductions" do
     "nullable reductions requiring stack growth" => ["a: A #{(['empty'] * 110).join(' ')} { actions++; $$ = $1; }; empty: %empty { actions++; $$ = 0; };", 111]
   }
 
-  [["lalr", "full"], ["pslr", nil], ["lalr", "none"]].each do |type, lac|
+  %w[lalr pslr].each do |type|
     rules.each do |description, (productions, action_count, patterns)|
-      it "inserts a missing token after #{description} with #{type} LAC #{lac || 'default'}" do
+      it "inserts a missing token after #{description} with #{type}" do
         with_compiled_parser(<<~GRAMMAR, "-e") do |executable|
           %define lr.type #{type}
-          #{lac ? "%define parse.lac #{lac}" : ""}
           %locations
           %union { int value; }
           %token-pattern <value> A /a/
@@ -70,9 +69,8 @@ RSpec.describe "repair searches through default reductions" do
     end
   end
 
-  def expect_repair_for_b(start_rule, initial:, limit:, lac:)
+  def expect_repair_for_b(start_rule, initial:, limit:)
     with_compiled_parser(<<~GRAMMAR, "-e") do |parser|
-      %define parse.lac #{lac}
       %token A C B
       %code provides {
         #define YYINITDEPTH #{initial}
@@ -96,10 +94,10 @@ RSpec.describe "repair searches through default reductions" do
   end
 
   it "skips a repair that would exhaust the parser stack during replay" do
-    expect_repair_for_b("A n n B { YYABORT; } | C B", initial: 3, limit: 5, lac: "full")
+    expect_repair_for_b("A n n B { YYABORT; } | C B", initial: 3, limit: 5)
   end
 
   it "uses the initial stack even when the growth limit is smaller" do
-    expect_repair_for_b("A #{"n " * 110}B", initial: 200, limit: 3, lac: "none")
+    expect_repair_for_b("A #{"n " * 110}B", initial: 200, limit: 3)
   end
 end

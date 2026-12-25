@@ -13,12 +13,16 @@ module PslrConformance
 
     attr_reader :entries, :catalog
 
+    # Requirements which only an exploratory parse can meet
+    LAC = %w[ERR-05 ERR-06 ERR-07].freeze
+
     # `except` lists requirements which are out of scope for this generator on purpose.
-    def initialize(adapter, catalog: Catalog.new, limit: 1500, except: [])
+    def initialize(adapter, catalog: Catalog.new, limit: 1500, except: [], lac: true)
       @adapter = adapter
       @catalog = catalog
       @limit = limit
-      @except = except
+      @lac = lac
+      @except = lac ? except : except | LAC
       @entries = []
     end
 
@@ -26,7 +30,7 @@ module PslrConformance
     def add(one, limit: @limit)
       canonical = Canonical.new(one.spec)
       product = @adapter.generate(one.spec)
-      checker = Checker.new(one.spec, product, limit: limit, states: one.states, canonical: canonical, inputs: one.golden.map(&:first))
+      checker = Checker.new(one.spec, product, limit: limit, states: one.states, canonical: canonical, lac: @lac, inputs: one.golden.map(&:first))
       results = checker.results
       if product.status == :ok && checker.expected_verdict != :reject && !excluded_checks.include?(:canonical)
         results[:canonical] = without_merging(one.spec, canonical)
@@ -62,7 +66,7 @@ module PslrConformance
       return "merging can not be switched off" unless @adapter.canonical?
       product = @adapter.generate(spec, canonical: true)
       return [Checker::Failure.new(:canonical, spec.name, "no tables without merging (#{product.status})")] unless product.status == :ok
-      checker = Checker.new(spec, product, canonical: canonical, merged: false, limit: @limit / 5)
+      checker = Checker.new(spec, product, canonical: canonical, merged: false, lac: @lac, limit: @limit / 5)
       checker.failures.map { |f| Checker::Failure.new(:canonical, spec.name, "#{f.check}: #{f.message}") }
     end
 

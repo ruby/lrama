@@ -393,10 +393,6 @@ module Lrama
     # @rbs () -> void
     def compute_default_reduction: () -> void
 
-    # Only a pure LR(0) reduction can skip scanning in every context of the same core.
-    # @rbs (State state) -> bool
-    def generated_lexer_scans_first?: (State state) -> bool
-
     # @rbs () -> void
     def clear_conflicts: () -> void
 

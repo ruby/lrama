@@ -39,7 +39,7 @@ module PslrConformance
     TEXT
 
     def self.main(argv)
-      options = { random: nil, patterns: nil, seed: 0, limit: 1500, define: [], except: [] }
+      options = { random: nil, patterns: nil, seed: 0, limit: 1500, define: [], except: [], lac: true }
       parser = OptionParser.new do |o|
         o.banner = USAGE
         o.on("--lrama=DIR") { |v| options[:generator] = [:lrama, v] }
@@ -51,6 +51,7 @@ module PslrConformance
         o.on("--seed=N", Integer, "first number (default: 0)") { |v| options[:seed] = v }
         o.on("--only=LEX,PREC", Array, "check only requirements which start like this") { |v| options[:only] = v }
         o.on("--except=LR-08", Array, "leave out requirements, which are reported as excluded") { |v| options[:except] = v }
+        o.on("--without-lac", "the generator has no exploratory parse: leave out #{Suite::LAC.join(', ')}") { options[:lac] = false }
         o.on("--limit=N", Integer, "limit of listed short inputs (default: 1500)") { |v| options[:limit] = v }
         o.on("--report=FILE", "write the result as Markdown") { |v| options[:report] = v }
         o.on("--keep=DIR", "directory in which generated files are kept") { |v| options[:keep] = v }
@@ -94,8 +95,8 @@ module PslrConformance
 
     def self.check(options, paths)
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      except = options[:except]
-      suite = Suite.new(adapter(options), limit: options[:limit], except: except)
+      except = options[:lac] ? options[:except] : options[:except] | Suite::LAC
+      suite = Suite.new(adapter(options), limit: options[:limit], except: except, lac: options[:lac])
       wrong = except - suite.catalog.requirements.keys
       raise ArgumentError, "no requirement #{wrong.join(', ')}" if wrong.any?
       cases = (paths.empty? ? Cases.all : Cases.all(paths)).reject { |c| c.requirements.any? && (c.requirements - except).empty? }
@@ -144,7 +145,7 @@ module PslrConformance
     def self.shrink(options, path)
       adapter = adapter(options)
       failing = lambda do |spec|
-        Checker.new(spec, adapter.generate(spec), limit: 300).failures.map(&:check).uniq
+        Checker.new(spec, adapter.generate(spec), limit: 300, lac: options[:lac]).failures.map(&:check).uniq
       end
       spec = Spec.new(File.read(path, encoding: "UTF-8"), name: File.basename(path, ".y"))
       wanted = failing.call(spec)

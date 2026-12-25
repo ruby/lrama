@@ -95,13 +95,13 @@ module PslrConformance
           #define YYPSLR_SET_LOCATION(Loc, FirstLine, FirstColumn, LastLine, LastColumn) \\
             trace_token (yypslr_token, yypslr_lexer->input.cursor - yypslr_length, yypslr_length, \\
                          YYPSLR_LAYOUT_TEXT, YYPSLR_LAYOUT_LENGTH, (Loc).first_column = (FirstColumn))
-          #define YYSETSTATE_CONTEXT(State) (trace_bottom = yyss, trace_top = yyssp, trace_ids = yyids)
+          #define YYSETSTATE_CONTEXT(State) (trace_top = yyssp)
           }
           %code provides {
           #include <stdio.h>
           #include <stdlib.h>
           #include <string.h>
-          static const void *trace_bottom, *trace_top, *trace_ids;
+          static const void *trace_top;
           static void trace_token (int, const char *, int, const char *, int, int);
           static int trace_action (int, const char *, int);
           static void trace_layout (int, const char *, int);
@@ -215,8 +215,7 @@ module PslrConformance
           #{numbers.map { |t, i| "    { #{i}, YYTRANSLATE (#{t}) }," }.join("\n")}
             };
             yysymbol_kind_t list[YYNTOKENS];
-            yypcontext_t context = { (yy_state_t *) trace_bottom, (yy_state_t *) trace_top, YYSYMBOL_YYEMPTY, location,
-                                     (const yy_context_id *) trace_ids };
+            yypcontext_t context = { (yy_state_t *) trace_top, YYSYMBOL_YYEMPTY, location };
             int count = yypcontext_expected_tokens (&context, list, YYNTOKENS);
             (void) message;
             printf ("E %d", trace_offset);
@@ -286,9 +285,13 @@ module PslrConformance
           [names[symbol], *rows[0]]
         end
 
-        actions = pact.map do |base|
+        accept = matrix.call("yyaccept")
+        accepts = numbers.call("yyacceptrow").map { |row| ->(t) { accept[row][t / 8][t % 8] == 1 } }
+        actions = pact.each_with_index.map do |base, state|
           terminals.map do |t|
             value = base == ninf ? nil : entry.call(base, t)
+            # A default reduction happens only on a token which the state accepts.
+            next [names[t], ["error"]] if base != ninf && value.nil? && !accepts[state].call(t)
             next unless value
             action = value > 0 ? (value == final ? ["accept"] : ["shift", value]) : value.zero? || value == error ? ["error"] : ["reduce", -value - 1]
             [names[t], action]
@@ -302,9 +305,10 @@ module PslrConformance
         end
         patterns = numbers.call("yy_token_pattern_to_token_id").map { |id| names[translate.fetch(id)] }
         accepting = numbers.call("yy_state_to_accepting").each_with_index.reject { |a, _| a < 0 }.map(&:last)
-        rows = matrix.call("yy_scanner_accepts").map do |row|
+        shared = matrix.call("yy_scanner_accepts").map do |row|
           row.each_with_index.reject { |p, _| p < 0 }.map { |p, i| [accepting[i].to_s, patterns[p]] }.to_h
         end
+        rows = numbers.call("yy_scanner_row").map { |row| shared[row] }
         lengths = matrix.call("yy_pslr_length_precedes")
         Tables.new(spec,
                    "format" => Tables::FORMAT, "actions" => actions,

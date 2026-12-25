@@ -346,17 +346,6 @@ module Lrama
     # @rbs () -> Array[String]
     def uncovered_pslr_terminals: () -> Array[String]
 
-    # LAC checks a token already read by the lexer before running reductions
-    # and computes expected tokens from the same parser stack.
-    # @rbs () -> String
-    def parse_lac: () -> String
-
-    # @rbs () -> bool
-    def parse_lac_full?: () -> bool
-
-    # @rbs () -> bool
-    def parse_lac_explicit_none?: () -> bool
-
     # @rbs () -> Array[Grammar::TokenPattern]
     def layout_token_patterns: () -> Array[Grammar::TokenPattern]
 
@@ -433,9 +422,6 @@ module Lrama
 
     # @rbs () -> void
     def validate_pslr_configuration!: () -> void
-
-    # @rbs () -> void
-    def validate_parse_lac!: () -> void
 
     # @rbs () -> void
     def validate_token_actions!: () -> void

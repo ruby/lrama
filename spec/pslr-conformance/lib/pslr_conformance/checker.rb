@@ -28,14 +28,16 @@ module PslrConformance
     attr_reader :results, :canonical
 
     # `states` is an optional number of states which the grammar must have. `merged` is false
-    # for tables without merging, which must choose the same token for an error, too.
-    def initialize(spec, product, limit: 1500, states: nil, canonical: nil, merged: true, inputs: [])
+    # for tables without merging, which must choose the same token for an error, too. `lac`
+    # is false for a generator which does not check lookaheads with an exploratory parse.
+    def initialize(spec, product, limit: 1500, states: nil, canonical: nil, merged: true, lac: true, inputs: [])
       @spec = spec
       @product = product
       @canonical = canonical || Canonical.new(spec)
       @limit = limit
       @states = states
       @merged = merged
+      @lac = lac
       @more_inputs = inputs
       @results = {}
       check
@@ -332,6 +334,7 @@ module PslrConformance
     end
 
     def compare(kind, expected, actual)
+      actual = without_late_reductions(expected, actual) if late_errors?
       return [kind, "expected #{summary(expected)}, got #{summary(actual)}"] unless plain(expected) == plain(actual)
       unless values(expected) == values(actual)
         return [:values, "expected the values #{values(expected).inspect} in rule actions, got #{values(actual).inspect}"]
@@ -342,11 +345,30 @@ module PslrConformance
       [:layout, "expected #{layout_summary(expected)}, got #{layout_summary(actual)}"] unless layout(expected) == layout(actual)
     end
 
+    # Without LAC, merged states and actions which `%nonassoc` removed may let reductions
+    # happen before an error is noticed. Nothing else may delay it (D-15).
+    def late_errors?
+      !@lac && (mergeable? || @spec.precedence.any? { |_, (_, kind)| kind == :nonassoc })
+    end
+
+    # Leaves out the reductions between the last token and its error, and the expected
+    # tokens, which depend on them. The tokens and the offset of the error stay.
+    def without_late_reductions(expected, actual)
+      return actual unless expected.last[0] == "E" && actual.last[0] == "E"
+      read = actual.rindex { |e| e[0] == "T" }
+      return actual unless read && actual[(read + 1)...-1].all? { |e| e[0] == "R" }
+      actual[0..read] << [*actual.last.first(2), expected.last[2]]
+    end
+
+    def mergeable?
+      @merged && @canonical.lalr_size != @canonical.states.size
+    end
+
     # Only a state which was not merged must follow section 3.5.1 to the letter. A merged
     # state may offer a token of another context, which must still match (D-06).
     def allowed?(input, open, token)
       position, reason = open.first
-      return false if reason == :merging && (!@merged || @canonical.lalr_size == @canonical.states.size)
+      return false if reason == :merging && !mergeable?
       rest = input.b.byteslice(position..-1)
       @canonical.scanner.matches(rest, @spec.tokens.map(&:name)).include?([token[2].size / 2, token[1]])
     end

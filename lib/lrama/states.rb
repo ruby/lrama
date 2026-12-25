@@ -1256,7 +1256,9 @@ module Lrama
           state.default_reduction_rule = reduces.first.rule
           next
         end
-        next if generated_lexer_scans_first?(state)
+        # A PSLR parser checks the token of each other state before a default reduction,
+        # so that the state must read one.
+        next if pslr_defined? && term_bits & ~state.not_selected_shifts == 0
 
         errors = 0
         state.resolved_conflicts.each do |conflict|
@@ -1286,12 +1288,6 @@ module Lrama
 
         state.default_reduction_rule = rule if rule
       end
-    end
-
-    # Only a pure LR(0) reduction can skip scanning in every context of the same core.
-    # @rbs (State state) -> bool
-    def generated_lexer_scans_first?(state)
-      pslr_defined? && @grammar.pslr_lexer_generated? && state.term_bits & ~state.not_selected_shifts == 0
     end
 
     # @rbs () -> void
@@ -1838,7 +1834,6 @@ module Lrama
     # An unchecked lookahead can change in any reduction before the next shift.
     # @rbs () -> Hash[State, bool]
     def mutable_lookahead_states
-      return {} if @grammar.parse_lac_full?
       return Hash.new(true) if @grammar.before_reduce || @grammar.after_reduce || !@grammar.error_tokens.empty?
 
       successors = {} #: Hash[State, Array[State]]

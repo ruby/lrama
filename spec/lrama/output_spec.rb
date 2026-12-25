@@ -505,7 +505,6 @@ RSpec.describe Lrama::Output do
         lex_params: ["struct parse_params *p"],
         pslr_defined?: true,
         pslr_state_member: "current_state",
-        parse_lac_full?: true,
         pslr_lexer_generated?: false,
         token_actions: []
       )
@@ -708,7 +707,7 @@ RSpec.describe Lrama::Output do
 
         result = pslr_output.length_precedences_table_code
 
-        expect(result).to include("static const int yy_pslr_length_precedes[2][2] = {\n  /* A */ {1, 0},")
+        expect(result).to include("static const yytype_int8 yy_pslr_length_precedes[2][2] = {\n  /* A */ {1, 0},")
       end
     end
 
@@ -786,106 +785,10 @@ RSpec.describe Lrama::Output do
       expect(rendered).to include("yy_token_pattern_is_layout")
       expect(rendered).not_to include("yy_lac_check_")
       expect(rendered).not_to include("yylac_states")
-      expect(rendered).to include("yy_static_decide")
-      expect(rendered.index("enum { YYENOMEM = -2 };")).to be < rendered.index("yy_static_decide")
-      expect(rendered.scan("if (yydecision == YYENOMEM)").size).to eq(2)
       expect(rendered_header).to include("int yy_pseudo_scan")
       expect(rendered_header).to include("yypslr_scan_result")
       expect(rendered_header).to include("YYSETSTATE_CONTEXT(CurrentState)")
       expect(rendered_header).to include("YYPSLR_PSEUDO_SCAN(Context, Input, InputLen, MatchLength)")
-    end
-  end
-
-  describe "LAC (%define parse.lac)" do
-    def render_grammar(text)
-      grammar = Lrama::Parser.new(text, "lac_test.y").parse
-      grammar.prepare
-      grammar.validate!
-      states = Lrama::States.new(grammar, Lrama::Tracer.new(Lrama::Logger.new))
-      states.compute
-      if grammar.pslr_defined?
-        states.compute_pslr
-      elsif grammar.ielr_defined?
-        states.compute_ielr
-      end
-      out = StringIO.new
-      Lrama::Output.new(
-        out: out,
-        output_file_path: "lac_test.c",
-        template_name: "bison/yacc.c",
-        grammar_file_path: "lac_test.y",
-        context: Lrama::Context.new(states),
-        grammar: grammar
-      ).render
-      out.rewind
-      out.read
-    end
-
-    it "is enabled by default for PSLR parsers" do
-      rendered = render_grammar(<<~GRAMMAR)
-        %define lr.type pslr
-        %token-pattern RSHIFT />>/
-        %token-pattern RANGLE />/
-        %lex-prec RANGLE -s RSHIFT
-        %%
-        program: RSHIFT | RANGLE
-      GRAMMAR
-
-      expect(rendered).not_to include("yy_lac_check_")
-      expect(rendered).not_to include("yylac_states")
-      expect(rendered).to include("yy_static_decide")
-    end
-
-    it "can be disabled with parse.lac none" do
-      rendered = render_grammar(<<~GRAMMAR)
-        %define lr.type pslr
-        %define parse.lac none
-        %token-pattern RSHIFT />>/
-        %token-pattern RANGLE />/
-        %lex-prec RANGLE -s RSHIFT
-        %%
-        program: RSHIFT | RANGLE
-      GRAMMAR
-
-      expect(rendered).not_to include("yy_lac_check_")
-      expect(rendered).not_to include("yy_static_decide")
-    end
-
-    it "can be enabled independently of PSLR with parse.lac full" do
-      rendered = render_grammar(<<~GRAMMAR)
-        %define lr.type ielr
-        %define parse.lac full
-        %token NUM
-        %%
-        program: NUM
-      GRAMMAR
-
-      expect(rendered).to include("yy_static_decide")
-      expect(rendered).not_to include("yy_lac_check_")
-      expect(rendered).not_to include("yylac_states")
-    end
-
-    it "is disabled by default for non-PSLR parsers" do
-      rendered = render_grammar(<<~GRAMMAR)
-        %token NUM
-        %%
-        program: NUM
-      GRAMMAR
-
-      expect(rendered).not_to include("yy_lac_check_")
-      expect(rendered).not_to include("yy_static_decide")
-    end
-
-    it "rejects invalid parse.lac values" do
-      grammar = Lrama::Parser.new(<<~GRAMMAR, "lac_test.y").parse
-        %define parse.lac sometimes
-        %token NUM
-        %%
-        program: NUM
-      GRAMMAR
-      grammar.prepare
-
-      expect { grammar.validate! }.to raise_error(/parse\.lac must be "full" or "none"/)
     end
   end
 end
