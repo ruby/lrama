@@ -87,6 +87,12 @@ module Lrama
       # @rbs () -> bool
       def character?: () -> bool
 
+      # @rbs () -> Integer
+      def character_code: () -> Integer
+
+      # @rbs () -> String?
+      def string_literal: () -> String?
+
       # @rbs () -> bool
       def eof_symbol?: () -> bool
 

@@ -299,15 +299,7 @@ module Lrama
           end
 
           @terms.each do |sym|
-            while used_numbers[@number] do
-              @number += 1
-            end
-
-            if sym.number.nil?
-              sym.number = @number
-              used_numbers[@number] = true
-              @number += 1
-            end
+            fill_number(sym)
 
             if api_token_raw
               if sym.character?
@@ -316,13 +308,7 @@ module Lrama
 
               sym.token_id = sym.number
             elsif sym.character?
-              code = Lexer::Token::Char.codepoint(sym.name)
-
-              raise "Unknown Char s_value #{sym}" unless code
-
-              unless (1..255).cover?(code)
-                raise "Invalid character: `#{sym.name}`. Character code must be between 1 and 255."
-              end
+              code = sym.character_code
 
               if sym.token_id.nil? && named_token_ids[code]
                 raise "code #{code} reassigned to token #{sym.name}"
@@ -340,20 +326,25 @@ module Lrama
           end
         end
 
+        # @rbs (Grammar::Symbol sym) -> void
+        def fill_number(sym)
+          while used_numbers[@number] do
+            @number += 1
+          end
+
+          if sym.number.nil?
+            sym.number = @number
+            used_numbers[@number] = true
+            @number += 1
+          end
+        end
+
         # @rbs () -> void
         def fill_nterms_number
           token_id = 0
 
           @nterms.each do |sym|
-            while used_numbers[@number] do
-              @number += 1
-            end
-
-            if sym.number.nil?
-              sym.number = @number
-              used_numbers[@number] = true
-              @number += 1
-            end
+            fill_number(sym)
 
             if sym.token_id.nil?
               sym.token_id = token_id

@@ -1,6 +1,7 @@
 # rbs_inline: enabled
 # frozen_string_literal: true
 
+require "set"
 require_relative "grammar/auxiliary"
 require_relative "grammar/binding"
 require_relative "grammar/code"
@@ -19,6 +20,11 @@ require_relative "grammar/symbol"
 require_relative "grammar/symbols"
 require_relative "grammar/type"
 require_relative "grammar/union"
+require_relative "grammar/token_pattern"
+require_relative "grammar/token_action"
+require_relative "grammar/lex_prec"
+require_relative "grammar/lex_tie"
+require_relative "grammar/lexer_context"
 require_relative "lexer"
 require_relative "grammar/inline"
 
@@ -53,6 +59,12 @@ module Lrama
     #   @union: Union
     #   @precedences: Array[Precedence]
     #   @start_nterm: Lrama::Lexer::Token::Base?
+    #   @token_patterns: Array[Grammar::TokenPattern]
+    #   @lexical_literals: Set[String]
+    #   @lex_prec: Grammar::LexPrec
+    #   @lex_prec_aliases: Hash[Lexer::Token::Base, Lexer::Token::Base]
+    #   @symbol_sets: Hash[String, Array[Lexer::Token::Base]]
+    #   @lex_tie: Grammar::LexTie
     #   @nodes: Array[Node::Base]
 
     attr_reader :percent_codes #: Array[PercentCode]
@@ -86,6 +98,18 @@ module Lrama
     attr_accessor :required #: bool
     attr_accessor :nodes #: Array[Node::Base]
     attr_accessor :no_inline #: bool
+    attr_reader :token_patterns #: Array[Grammar::TokenPattern]
+    attr_reader :lex_prec #: Grammar::LexPrec
+    attr_reader :symbol_sets #: Hash[String, Array[Lexer::Token::Base]]
+    attr_reader :lex_tie #: Grammar::LexTie
+    attr_reader :lexer_contexts #: Hash[String, Grammar::LexerContext]
+    attr_reader :token_actions #: Array[Grammar::TokenAction]
+
+    # Argument symbol names for each parameterized rule expansion.
+    # @rbs () -> Hash[String, Array[String]]
+    def parameterized_expansion_args
+      @parameterized_resolver.expansion_args
+    end
 
     # The following methods are delegated to the symbols resolver.
 
@@ -195,6 +219,16 @@ module Lrama
       @required = false
       @precedences = []
       @start_nterm = nil
+      @token_patterns = []
+      @lexical_literals = Set.new
+      @lex_prec = Grammar::LexPrec.new
+      @lex_prec_aliases = {}
+      @symbol_sets = {}
+      @lex_tie = Grammar::LexTie.new
+      @lexer_contexts = {}
+      @lexer_context_counter = 0
+      @token_pattern_counter = 0
+      @token_actions = []
       @nodes = nil
       @no_inline = false
 
@@ -345,6 +379,7 @@ module Lrama
       normalize_rules
       collect_symbols
       set_lhs_and_rhs
+      resolve_lexical_aliases
       fill_default_precedence
       fill_symbols
       fill_sym_to_rules
@@ -388,6 +423,7 @@ module Lrama
       if (start = @start_nterm) && find_term_by_s_value(start.s_value)
         raise ParseError, start.location.generate_error_message("the start symbol #{start.s_value} is a token")
       end
+      validate_pslr_configuration!
     end
 
     # @rbs (Grammar::Symbol sym) -> Array[Rule]
@@ -418,6 +454,12 @@ module Lrama
     # @rbs () -> bool
     def ielr_defined?
       @define.key?('lr.type') && @define['lr.type'] == 'ielr'
+    end
+
+    # @rbs () -> (:lalr | :ielr | :pslr)
+    def lr_type
+      return :pslr if pslr_defined?
+      ielr_defined? ? :ielr : :lalr
     end
 
     # @rbs () -> bool
@@ -453,6 +495,260 @@ module Lrama
       define_boolean?('parse.error.snapshot-aliases')
     end
 
+    # @rbs () -> bool
+    def pslr_defined?
+      @define.key?('lr.type') && @define['lr.type'] == 'pslr'
+    end
+
+    # @rbs () -> String?
+    def pslr_state_member
+      @define['api.pslr.state-member']
+    end
+
+    # @rbs () -> Integer?
+    def pslr_max_states
+      parse_pslr_positive_integer('pslr.max-states')
+    end
+
+    # @rbs () -> Float?
+    def pslr_max_state_ratio
+      parse_pslr_positive_float('pslr.max-state-ratio')
+    end
+
+    # True when the generated parser owns lexical analysis completely
+    # (%define api.pslr.lexer generated, the paper's own model).
+    # @rbs () -> bool
+    def pslr_lexer_generated?
+      @define['api.pslr.lexer'] == 'generated'
+    end
+
+    # Base table construction for PSLR: extended IELR (default) or
+    # canonical LR(1) for debugging unresolved-conflict reports whose
+    # contexts would otherwise be merged (section 3.4.3).
+    # @rbs () -> String
+    def pslr_tables
+      value = @define['pslr.tables']
+      return 'ielr' if value.nil? || value.empty?
+
+      value
+    end
+
+    # @rbs () -> bool
+    def pslr_canonical_tables?
+      pslr_defined? && pslr_tables == 'canonical-lr'
+    end
+
+    # Terminals that the pseudo-scanner cannot produce: real terminals
+    # used by the grammar that have no %token-pattern (explicit or
+    # synthesized). Pure mode requires this list to be empty; bridge
+    # mode reports it so users know which tokens their yylex must keep
+    # producing.
+    # @rbs () -> Array[String]
+    def uncovered_pslr_terminals
+      covered = @token_patterns.map(&:name).to_set
+      used = @rules.each_with_object(Set.new) { |rule, symbols| symbols.merge(rule.rhs) }
+
+      terms.reject do |term|
+        !used.include?(term) || term == eof_symbol || term == error_symbol || term == undef_symbol ||
+          covered.include?(term.name)
+      end.map(&:name)
+    end
+
+    # @rbs () -> Array[Grammar::TokenPattern]
+    def layout_token_patterns
+      @token_patterns.select(&:layout?)
+    end
+
+    # @rbs () -> Set[String]
+    def layout_token_names
+      layout_token_patterns.map(&:name).to_set
+    end
+
+    # Add a token pattern from %token-pattern directive
+    # @rbs (id: Lexer::Token::Ident, pattern: Lexer::Token::Regex, ?alias_name: String?, ?tag: Lexer::Token::Tag?, lineno: Integer) -> Grammar::TokenPattern
+    def add_token_pattern(id:, pattern:, alias_name: nil, tag: nil, lineno:)
+      token_pattern = Grammar::TokenPattern.new(
+        id: id,
+        pattern: pattern,
+        alias_name: alias_name,
+        tag: tag,
+        lineno: lineno,
+        definition_order: @token_pattern_counter
+      )
+      @token_pattern_counter += 1
+      @token_patterns << token_pattern
+
+      symbol_id = Grammar::Symbol::Id.from_token(id)
+      # This alias replaces the one of an earlier %token.
+      @symbols_resolver.find_symbol_by_id(symbol_id)&.alias_name = nil if alias_name
+      term = add_term(id: symbol_id, alias_name: alias_name, location: id.location)
+      term.tag = tag if tag
+
+      token_pattern
+    end
+
+    # Add a symbol set from %symbol-set directive.
+    # @rbs (name: String, symbols: Array[Lexer::Token::Base]) -> Array[Lexer::Token::Base]
+    def add_symbol_set(name:, symbols:)
+      @symbol_sets[name] = symbols.map {|id| canonical_lexical_operand(id) }
+    end
+
+    # Add lex-prec rules from %lex-prec directive.
+    # Stores as raw declaration for delayed expansion after implicit literal synthesis.
+    # @rbs (left_token: Lexer::Token::Base, operator: ::Symbol, right_token: Lexer::Token::Base, lineno: Integer) -> Grammar::LexPrec::Declaration
+    def add_lex_prec_rule(left_token:, operator:, right_token:, lineno:)
+      [left_token, right_token].each do |operand|
+        next if operand.s_value == "yyall" || @symbol_sets.key?(operand.s_value)
+
+        # Remember each alias binding before a later %token-pattern can replace it.
+        resolved = canonical_lexical_operand(operand)
+        @lex_prec_aliases[operand] = resolved unless resolved.equal?(operand)
+      end
+
+      @lex_prec.add_declaration(
+        left_operand: left_token,
+        operator: operator,
+        right_operand: right_token,
+        lineno: lineno
+      )
+    end
+
+    # Finalize lexical declarations after implicit literal synthesis.
+    # Expands yyall and symbol-set operands using the post-synthesis token universe.
+    # Validates that identity-component operators are not used as self-pairs.
+    # @rbs () -> void
+    def finalize_lexical_declarations!
+      @lex_prec.declarations.each do |decl|
+        expand_pslr_operand(decl.left_operand).product(expand_pslr_operand(decl.right_operand)).each do |left, right|
+          validate_lex_prec_self_pair!(left, right, decl.operator, decl.lineno)
+          next if left.s_value == right.s_value && Grammar::LexPrec::IDENTITY_OPERATORS.include?(decl.operator)
+
+          @lex_prec.add_rule(
+            left_token: left,
+            operator: decl.operator,
+            right_token: right,
+            lineno: decl.lineno
+          )
+        end
+      end
+    end
+
+    # Add lexical tie relationships from %lex-tie directive.
+    # @rbs (operands: Array[Lexer::Token::Base]) -> void
+    def add_lex_tie(operands:)
+      groups = operands.map {|operand| pslr_operand_group(operand) }
+      @lex_tie.add_tie_declaration(groups: groups)
+    end
+
+    # Add no-tie declarations from %lex-no-tie directive.
+    # @rbs (operands: Array[Lexer::Token::Base]) -> void
+    def add_lex_no_tie(operands:)
+      groups = operands.map {|operand| pslr_operand_group(operand) }
+      @lex_tie.add_no_tie_declaration(groups: groups)
+      groups.combination(2) do |left, right|
+        next unless left && right
+
+        left.names.product(right.names) do |a, b|
+          @lex_tie.add_no_tie(a, b) unless a == b
+        end
+      end
+    end
+
+    # Add a lexer context from %lexer-context directive
+    # @rbs (name: String, symbols: Array[Lexer::Token::Base]) -> Grammar::LexerContext
+    def add_lexer_context(name:, symbols:)
+      unless /\A[a-zA-Z_][a-zA-Z_0-9]*\z/.match?(name)
+        raise "%lexer-context name must be a valid C identifier, got #{name.inspect}."
+      end
+
+      unless ctx = @lexer_contexts[name]
+        # Generated C stores context flags in an unsigned long long.
+        raise "%lexer-context supports at most 64 distinct contexts" if @lexer_context_counter >= 64
+
+        ctx = Grammar::LexerContext.new(name: name, index: @lexer_context_counter)
+        @lexer_context_counter += 1
+        @lexer_contexts[name] = ctx
+      end
+      symbols.each { |symbol| @lexical_literals << symbol.s_value if symbol.is_a?(Lexer::Token::Char) }
+      ctx.add_symbols(symbols)
+      ctx
+    end
+
+    # Add a token action from %token-action directive
+    # @rbs (id: Lexer::Token::Ident, code: Lexer::Token::UserCode, lineno: Integer) -> Grammar::TokenAction
+    def add_token_action(id:, code:, lineno:)
+      token_action = Grammar::TokenAction.new(
+        token_id: id,
+        code: code,
+        lineno: lineno
+      )
+      @token_actions << token_action
+      token_action
+    end
+
+    # Find a token pattern by its name
+    # @rbs (String name) -> Grammar::TokenPattern?
+    def find_token_pattern(name)
+      @token_patterns.find { |tp| tp.name == name }
+    end
+
+    # @rbs (Set[String] tokens) -> Set[String]
+    def expand_lexical_ties(tokens)
+      tokens.each_with_object(Set.new) do |token, expanded|
+        @lex_tie.tied_names(token).each {|name| expanded << name }
+      end
+    end
+
+    # @rbs (ScannerFSA scanner_fsa) -> void
+    def finalize_lexical_ties!(scanner_fsa)
+      @lex_tie.finalize!(
+        @token_patterns.map(&:name),
+        scanner_fsa.pairwise_conflict_pairs
+      )
+    end
+
+    REGEX_LITERAL_ESCAPES = ["/", "\\", "*", "+", "?", "(", ")", "[", "]", "{", "}", ".", "|", "^", "$", "-"].freeze #: Array[String]
+    REGEX_CONTROL_ESCAPES = {
+      "\n" => "\\n",
+      "\t" => "\\t",
+      "\r" => "\\r",
+      "\f" => "\\f",
+      "\v" => "\\v"
+    }.freeze #: Hash[String, String]
+
+    # @rbs () -> void
+    def synthesize_implicit_literal_token_patterns!
+      existing_names = @token_patterns.map(&:name).to_set
+
+      locations = {} #: Hash[String, Lexer::Location]
+      @rules.each do |rule|
+        rule.rhs.each_with_index do |symbol, index|
+          next if symbol.id.ident?
+
+          @lexical_literals << symbol.name
+          location = rule._rhs_locations&.[](index)
+          locations[symbol.name] ||= location if location
+        end
+      end
+
+      terms.each do |term|
+        next if term.precedence && !@lexical_literals.include?(term.name)
+
+        pattern = implicit_literal_regex_pattern(term)
+        next unless pattern
+        next if existing_names.include?(term.name)
+
+        @token_patterns << Grammar::TokenPattern.new(
+          id: Lexer::Token::Ident.new(s_value: term.name, location: locations[term.name]),
+          pattern: Lexer::Token::Regex.new(s_value: "/#{pattern}/", location: locations[term.name]),
+          lineno: locations[term.name]&.first_line || 0,
+          definition_order: @token_pattern_counter
+        )
+        @token_pattern_counter += 1
+        existing_names << term.name
+      end
+    end
+
     private
 
     # @rbs (String name) -> bool
@@ -469,6 +765,102 @@ module Lrama
       end
     end
 
+    # Validate that identity-component operators are not applied to self-pairs.
+    # Self-pair is allowed only for length-only operators (-~ and -s).
+    # @rbs (Lexer::Token::Base left, Lexer::Token::Base right, ::Symbol operator, Integer lineno) -> void
+    def validate_lex_prec_self_pair!(left, right, operator, lineno)
+      return unless left.s_value == right.s_value
+
+      # Length-only operators are fine for self-pairs (e.g., %lex-prec COM -s COM)
+      return if operator == Grammar::LexPrec::LONGEST
+      return if operator == Grammar::LexPrec::SHORTEST
+
+      # Identity-component operators on self-pairs are errors
+      if Grammar::LexPrec::IDENTITY_OPERATORS.include?(operator)
+        raise "%lex-prec self-pair identity rule is invalid: #{left.s_value} cannot have an identity conflict with itself (line #{lineno})."
+      end
+
+      # TOKEN_RIGHT_LENGTH (-<) on self-pair is contradictory
+      if operator == Grammar::LexPrec::TOKEN_RIGHT_LENGTH
+        raise "%lex-prec self-pair with -< is contradictory: #{left.s_value} (line #{lineno})."
+      end
+    end
+
+    # @rbs (Grammar::Symbol term) -> String?
+    def implicit_literal_regex_pattern(term)
+      literal =
+        case term.id.kind
+        when :char
+          term.character_code.chr
+        when :string
+          term.string_literal
+        end
+      return if !literal || literal.empty? || !literal.ascii_only?
+
+      escape_regex_literal(literal)
+    end
+
+    # @rbs (String literal) -> String
+    def escape_regex_literal(literal)
+      escaped = REGEX_CONTROL_ESCAPES[literal]
+      return escaped if escaped
+
+      literal.each_char.map do |char|
+        if REGEX_LITERAL_ESCAPES.include?(char)
+          "\\#{char}"
+        else
+          char
+        end
+      end.join
+    end
+
+    # @rbs () -> void
+    def validate_pslr_configuration!
+      validate_pslr_lexer!
+      validate_pslr_tables!
+
+      return unless pslr_defined?
+
+      validate_no_layout_tokens_in_rules!
+      validate_token_actions!
+
+      member = pslr_state_member
+      if member && member !~ /\A[a-zA-Z_][a-zA-Z0-9_]*\z/
+        raise %(%define api.pslr.state-member must be a valid C identifier, got "#{member}".)
+      end
+
+      pslr_max_states
+      pslr_max_state_ratio
+    end
+
+    # @rbs () -> void
+    def validate_token_actions!
+      seen = Set.new #: Set[String]
+      @token_actions.each do |action|
+        name = action.token_name
+        unless find_term_by_s_value(name)
+          raise "%token-action #{name} must refer to a terminal (line #{action.lineno})."
+        end
+        unless seen.add?(name)
+          raise "duplicate %token-action for #{name} (line #{action.lineno})."
+        end
+      end
+    end
+
+    # Layout tokens are consumed by the pseudo-scanner and never reach
+    # the parser, so they must not appear in grammar rules (section 3.6).
+    # @rbs () -> void
+    def validate_no_layout_tokens_in_rules!
+      @rules.each do |rule|
+        rule.rhs.each do |sym|
+          next unless sym.term?
+          next unless sym.name.start_with?("YYLAYOUT")
+
+          raise "layout token #{sym.name} must not appear in a grammar rule (line #{rule.lineno})."
+        end
+      end
+    end
+
     # @rbs (Node::Base node) -> void
     def validate_character_literals_in(node)
       case node
@@ -476,6 +868,10 @@ module Lrama
         node.tokens.each { |token| validate_character_literals_in(token) }
       when Node::TypeDecl, Node::NtermDecl
         node.symbols.each { |symbol| validate_character_literals_in(symbol) }
+      when Node::SymbolSetDecl, Node::LexerContextDecl
+        node.symbols.each { |symbol| validate_character_token!(symbol) }
+      when Node::LexTieDecl, Node::LexPrecDecl
+        node.operands.each { |operand| validate_character_token!(operand) }
       when Node::Rule
         node.rhs.each { |rhs_node| validate_character_literals_in(rhs_node) }
       when Node::ParameterizedRule
@@ -516,162 +912,18 @@ module Lrama
         validate_character_literals_in(node)
 
         case node
-        when Node::DefineDecl
-          self.define[node.variable] = node.value
-        when Node::ExpectDecl
-          self.expect = node.number
-        when Node::PrologueDecl
-          self.prologue_first_lineno = node.location.first_line
-          self.prologue = node.code.s_value
-        when Node::EpilogueDecl
-          self.epilogue_first_lineno = node.location.first_line + 1
-          self.epilogue = node.code.s_value
-        when Node::RequireDecl
-          @required = true
-        when Node::ParamDecl
-          node.params.each do |param|
-            code = Grammar::Code::NoReferenceCode.new(type: :param, token_code: param).token_code.s_value
-            lex_params << code
-            parse_params << code
-          end
-        when Node::LexParamDecl
-          node.params.each do |param|
-            lex_params << Grammar::Code::NoReferenceCode.new(type: :lex_param, token_code: param).token_code.s_value
-          end
-        when Node::ParseParamDecl
-          node.params.each do |param|
-            parse_params << Grammar::Code::NoReferenceCode.new(type: :parse_param, token_code: param).token_code.s_value
-          end
-        when Node::UnionDecl
-          self.set_union(
-            Grammar::Code::NoReferenceCode.new(type: :union, token_code: node.code),
-            node.loc.first_line
-          )
-        when Node::DestructorDecl
-          self.add_destructor(
-            ident_or_tags: node.ident_or_tags,
-            token_code: node.code,
-            lineno: node.location.first_line
-          )
-        when Node::PrinterDecl
-          self.add_printer(
-            ident_or_tags: node.ident_or_tags,
-            token_code: node.code,
-            lineno: node.location.first_line
-          )
-        when Node::ErrorTokenDecl
-          self.add_error_token(
-            ident_or_tags: node.ident_or_tags,
-            token_code: node.code,
-            lineno: node.location.first_line
-          )
-        when Node::StartDecl
-          self.set_start_nterm(node.id)
-        when Node::CodeDecl
-          add_percent_code(id: node.id, code: node.code)
-        when Node::InitialActionDecl
-          self.initial_action = Grammar::Code::InitialActionCode.new(type: :initial_action, token_code: node.code)
-        when Node::NoStdlibDecl
-          self.no_stdlib = true
-        when Node::LocationsDecl
-          self.locations = true
-        when Node::AfterShiftDecl
-          self.after_shift = node.id
-        when Node::BeforeReduceDecl
-          self.before_reduce = node.id
-        when Node::AfterReduceDecl
-          self.after_reduce = node.id
-        when Node::AfterShiftErrorTokenDecl
-          self.after_shift_error_token = node.id
-        when Node::AfterPopStackDecl
-          self.after_pop_stack = node.id
         when Node::TokenDecl
-          node.tokens.each do |token|
-            add_term(id: Grammar::Symbol::Id.from_token(token.id), alias_name: token.alias_name, token_id: token.token_id, tag: token.tag, replace: true, location: token.id.location)
-          end
+          evaluate_token_declaration(node)
         when Node::TypeDecl, Node::NtermDecl
           type_declarations << node
         when Node::PrecedenceDecl
-          node.tokens.each do |token|
-            sym = add_term(id: Grammar::Symbol::Id.from_token(token.id), tag: token.tag, location: token.id.location)
-
-            case node.type
-            when :left
-              add_left(sym, node.number, token.loc.first_line)
-            when :right
-              add_right(sym, node.number, token.loc.first_line)
-            when :precedence
-              add_precedence(sym, node.number, token.loc.first_line)
-            when :nonassoc
-              add_nonassoc(sym, node.number, token.loc.first_line)
-            else
-              raise "Unknown precedence type: #{node.type}, Node: #{node}"
-            end
-          end
+          evaluate_precedence_declaration(node)
         when Node::Rule
-          builder = create_rule_builder(@rule_counter, @midrule_action_counter)
-          builder.line = (node.rhs.first || node).location.first_line
-          lhs = node.id
-          builder.lhs = Grammar::Symbol::Id.from_token(lhs)
-          builder.lhs_location = lhs.location
-          builder.lhs_alias_name = node.alias_name
-
-          node.rhs.each do |rhs_node|
-            case rhs_node
-            when Node::RuleRhs::Empty
-              builder.line = rhs_node.location.first_line
-              builder.add_rhs(rhs_node)
-            when Node::RuleRhs::Symbol
-              builder.add_rhs(rhs_node)
-            when Node::RuleRhs::InstantiateRule
-              builder.add_rhs(rhs_node)
-              builder.line = rhs_node.location.first_line
-            when Node::RuleRhs::Action
-              builder.add_rhs(rhs_node)
-            when Node::RuleRhs::Prec
-              builder.precedence_sym = resolve_precedence_symbol(rhs_node)
-            else
-              raise "Unknown Node: #{rhs_node}"
-            end
-          end
-
-          builder.complete_input
-          add_rule_builder(builder)
-        when Grammar::Node::ParameterizedRule
-          rhs_list = node.rhs_list.map do |rhs|
-            builder = Grammar::Parameterized::Rhs.new
-            first = rhs.first
-            first = rhs[1] if first.is_a?(Node::RuleRhs::Empty)
-            builder.location = (first || node).location
-            last = rhs.last
-            last = rhs[-2] if last.is_a?(Node::RuleRhs::Prec)
-
-            rhs.each do |rhs_node|
-              case rhs_node
-              when Node::RuleRhs::Empty
-                builder.explicit_empty = true
-              when Node::RuleRhs::Symbol, Node::RuleRhs::InstantiateRule
-                builder.rhs << rhs_node
-              when Node::RuleRhs::Action
-                if node.is_inline || rhs_node.equal?(last)
-                  builder.action = rhs_node
-                else
-                  builder.rhs << rhs_node
-                end
-              when Node::RuleRhs::Prec
-                builder.precedence_sym = resolve_precedence_symbol(rhs_node)
-              else
-                raise "Unknown Node: #{rhs_node}"
-              end
-            end
-
-            builder
-          end
-
-          rule = Grammar::Parameterized::Rule.new(node.name, node.parameters, rhs_list, tag: node.tag, is_inline: node.is_inline)
-          add_parameterized_rule(rule)
+          evaluate_rule(node)
+        when Node::ParameterizedRule
+          evaluate_parameterized_rule(node)
         else
-          raise "Unknown Node: #{node}"
+          evaluate_declaration(node)
         end
       end
 
@@ -690,6 +942,306 @@ module Lrama
           end
         end
       end
+    end
+
+    # @rbs (Node::TokenDecl node) -> void
+    def evaluate_token_declaration(node)
+      node.tokens.each do |token|
+        @lexical_literals << token.id.s_value if token.id.is_a?(Lexer::Token::Char)
+        add_term(id: Grammar::Symbol::Id.from_token(token.id), alias_name: token.alias_name, token_id: token.token_id, tag: token.tag, replace: true, location: token.id.location)
+      end
+    end
+
+    # @rbs (Node::PrecedenceDecl node) -> void
+    def evaluate_precedence_declaration(node)
+      node.tokens.each do |token|
+        sym = add_term(id: Grammar::Symbol::Id.from_token(token.id), tag: token.tag, location: token.id.location)
+
+        case node.type
+        when :left
+          add_left(sym, node.number, token.loc.first_line)
+        when :right
+          add_right(sym, node.number, token.loc.first_line)
+        when :precedence
+          add_precedence(sym, node.number, token.loc.first_line)
+        when :nonassoc
+          add_nonassoc(sym, node.number, token.loc.first_line)
+        else
+          raise "Unknown precedence type: #{node.type}, Node: #{node}"
+        end
+      end
+    end
+
+    # @rbs (Node::Rule node) -> void
+    def evaluate_rule(node)
+      builder = create_rule_builder(@rule_counter, @midrule_action_counter)
+      builder.line = (node.rhs.first || node).location.first_line
+      lhs = node.id
+      builder.lhs = Grammar::Symbol::Id.from_token(lhs)
+      builder.lhs_location = lhs.location
+      builder.lhs_alias_name = node.alias_name
+
+      node.rhs.each do |rhs_node|
+        case rhs_node
+        when Node::RuleRhs::Empty
+          builder.line = rhs_node.location.first_line
+          builder.add_rhs(rhs_node)
+        when Node::RuleRhs::Symbol
+          builder.add_rhs(rhs_node)
+        when Node::RuleRhs::InstantiateRule
+          builder.add_rhs(rhs_node)
+          builder.line = rhs_node.location.first_line
+        when Node::RuleRhs::Action
+          builder.add_rhs(rhs_node)
+        when Node::RuleRhs::Prec
+          builder.precedence_sym = resolve_precedence_symbol(rhs_node)
+        else
+          raise "Unknown Node: #{rhs_node}"
+        end
+      end
+
+      builder.complete_input
+      add_rule_builder(builder)
+    end
+
+    # @rbs (Node::ParameterizedRule node) -> void
+    def evaluate_parameterized_rule(node)
+      rhs_list = node.rhs_list.map do |rhs|
+        builder = Grammar::Parameterized::Rhs.new
+        first = rhs.first
+        first = rhs[1] if first.is_a?(Node::RuleRhs::Empty)
+        builder.location = (first || node).location
+        last = rhs.last
+        last = rhs[-2] if last.is_a?(Node::RuleRhs::Prec)
+
+        rhs.each do |rhs_node|
+          case rhs_node
+          when Node::RuleRhs::Empty
+            builder.explicit_empty = true
+          when Node::RuleRhs::Symbol, Node::RuleRhs::InstantiateRule
+            builder.rhs << rhs_node
+          when Node::RuleRhs::Action
+            if node.is_inline || rhs_node.equal?(last)
+              builder.action = rhs_node
+            else
+              builder.rhs << rhs_node
+            end
+          when Node::RuleRhs::Prec
+            builder.precedence_sym = resolve_precedence_symbol(rhs_node)
+          else
+            raise "Unknown Node: #{rhs_node}"
+          end
+        end
+
+        builder
+      end
+
+      rule = Grammar::Parameterized::Rule.new(node.name, node.parameters, rhs_list, tag: node.tag, is_inline: node.is_inline)
+      add_parameterized_rule(rule)
+    end
+
+    # @rbs (Node::Base node) -> void
+    def evaluate_declaration(node)
+      case node
+      when Node::DefineDecl
+        self.define[node.variable] = node.value
+      when Node::ExpectDecl
+        self.expect = node.number
+      when Node::PrologueDecl
+        self.prologue_first_lineno = node.location.first_line
+        self.prologue = node.code.s_value
+      when Node::EpilogueDecl
+        self.epilogue_first_lineno = node.location.first_line + 1
+        self.epilogue = node.code.s_value
+      when Node::RequireDecl
+        @required = true
+      when Node::StartDecl
+        self.set_start_nterm(node.id)
+      when Node::NoStdlibDecl
+        self.no_stdlib = true
+      when Node::LocationsDecl
+        self.locations = true
+      else
+        evaluate_code_declaration(node)
+      end
+    end
+
+    # @rbs (Node::Base node) -> void
+    def evaluate_code_declaration(node)
+      case node
+      when Node::ParamDecl
+        node.params.each do |param|
+          code = Grammar::Code::NoReferenceCode.new(type: :param, token_code: param).token_code.s_value
+          lex_params << code
+          parse_params << code
+        end
+      when Node::LexParamDecl
+        node.params.each do |param|
+          lex_params << Grammar::Code::NoReferenceCode.new(type: :lex_param, token_code: param).token_code.s_value
+        end
+      when Node::ParseParamDecl
+        node.params.each do |param|
+          parse_params << Grammar::Code::NoReferenceCode.new(type: :parse_param, token_code: param).token_code.s_value
+        end
+      when Node::UnionDecl
+        self.set_union(
+          Grammar::Code::NoReferenceCode.new(type: :union, token_code: node.code),
+          node.loc.first_line
+        )
+      when Node::DestructorDecl
+        self.add_destructor(
+          ident_or_tags: node.ident_or_tags,
+          token_code: node.code,
+          lineno: node.location.first_line
+        )
+      when Node::PrinterDecl
+        self.add_printer(
+          ident_or_tags: node.ident_or_tags,
+          token_code: node.code,
+          lineno: node.location.first_line
+        )
+      when Node::ErrorTokenDecl
+        self.add_error_token(
+          ident_or_tags: node.ident_or_tags,
+          token_code: node.code,
+          lineno: node.location.first_line
+        )
+      when Node::CodeDecl
+        add_percent_code(id: node.id, code: node.code)
+      when Node::InitialActionDecl
+        self.initial_action = Grammar::Code::InitialActionCode.new(type: :initial_action, token_code: node.code)
+      else
+        evaluate_callback_declaration(node)
+      end
+    end
+
+    # @rbs (Node::Base node) -> void
+    def evaluate_callback_declaration(node)
+      case node
+      when Node::AfterShiftDecl
+        self.after_shift = node.id
+      when Node::BeforeReduceDecl
+        self.before_reduce = node.id
+      when Node::AfterReduceDecl
+        self.after_reduce = node.id
+      when Node::AfterShiftErrorTokenDecl
+        self.after_shift_error_token = node.id
+      when Node::AfterPopStackDecl
+        self.after_pop_stack = node.id
+      else
+        evaluate_lexical_declaration(node)
+      end
+    end
+
+    # @rbs (Node::Base node) -> void
+    def evaluate_lexical_declaration(node)
+      case node
+      when Node::TokenPatternDecl
+        add_token_pattern(id: node.id, pattern: node.pattern, alias_name: node.alias_name, tag: node.tag, lineno: node.id.first_line)
+      when Node::TokenActionDecl
+        add_token_action(id: node.id, code: node.code, lineno: node.id.first_line)
+      when Node::LexerContextDecl
+        add_lexer_context(name: node.name, symbols: node.symbols)
+      when Node::SymbolSetDecl
+        add_symbol_set(name: node.name, symbols: node.symbols)
+      when Node::LexPrecDecl
+        add_lex_prec_rule(left_token: node.left, operator: node.operator, right_token: node.right, lineno: node.left.first_line)
+      when Node::LexTieDecl
+        if node.kind == :tie
+          add_lex_tie(operands: node.operands)
+        else
+          add_lex_no_tie(operands: node.operands)
+        end
+      else
+        raise "Unknown Node: #{node}"
+      end
+    end
+
+    # @rbs () -> void
+    def validate_pslr_lexer!
+      value = @define['api.pslr.lexer']
+      return if value.nil? || value.empty?
+
+      unless value == 'generated'
+        raise %(%define api.pslr.lexer must be "generated", got "#{value}".)
+      end
+
+      unless pslr_defined?
+        raise "%define api.pslr.lexer generated requires %define lr.type pslr."
+      end
+    end
+
+    # @rbs () -> void
+    def validate_pslr_tables!
+      value = @define['pslr.tables']
+      return if value.nil? || value.empty?
+      return if %w[ielr canonical-lr].include?(value)
+
+      raise %(%define pslr.tables must be "ielr" or "canonical-lr", got "#{value}".)
+    end
+
+    # @rbs (Lexer::Token::Base operand, ?register: bool) -> Lexer::Token::Base
+    def canonical_lexical_operand(operand, register: true)
+      id = Grammar::Symbol::Id.from_token(operand)
+      term = register ? add_term(id: id, location: operand.location) : find_symbol_by_id!(id, location: operand.location)
+      @lexical_literals << term.name if register && term.id.char?
+      return operand if term.name == operand.s_value
+
+      Lexer::Token::Ident.new(s_value: term.name, location: operand.location)
+    end
+
+    # @rbs (Lexer::Token::Base operand) -> Array[Lexer::Token::Base]
+    def expand_pslr_operand(operand)
+      return @token_patterns.map(&:id) if operand.s_value == "yyall"
+      return @symbol_sets.fetch(operand.s_value) if @symbol_sets.key?(operand.s_value)
+
+      # Forward aliases are now known and the symbol table is frozen.
+      [@lex_prec_aliases.fetch(operand) { canonical_lexical_operand(operand, register: false) }]
+    end
+
+    # @rbs (Lexer::Token::Base operand) -> Grammar::LexTie::OperandGroup
+    def pslr_operand_group(operand)
+      if operand.s_value == "yyall"
+        Grammar::LexTie::OperandGroup.new(names: @token_patterns.map(&:name), kind: :all)
+      elsif @symbol_sets.key?(operand.s_value)
+        Grammar::LexTie::OperandGroup.new(names: @symbol_sets.fetch(operand.s_value).map(&:s_value), kind: :set)
+      else
+        Grammar::LexTie::OperandGroup.new(names: [canonical_lexical_operand(operand).s_value], kind: :token)
+      end
+    end
+
+    # --only-preprocess quotes numeric -D values to produce valid %define syntax.
+    # @rbs (String key) -> String?
+    def pslr_limit_value(key)
+      value = @define[key]
+      return nil if value.nil? || value.empty?
+
+      value.sub(/\A"(.*)"\z/, '\1')
+    end
+
+    # @rbs (String key) -> Integer?
+    def parse_pslr_positive_integer(key)
+      return unless (value = pslr_limit_value(key))
+
+      parsed = Integer(value, 10)
+      raise %(%define #{key} must be greater than 0, got "#{value}".) unless 0 < parsed
+
+      parsed
+    rescue ArgumentError
+      raise %(%define #{key} must be an integer, got "#{value}".)
+    end
+
+    # @rbs (String key) -> Float?
+    def parse_pslr_positive_float(key)
+      return unless (value = pslr_limit_value(key))
+
+      parsed = Float(value)
+      raise %(%define #{key} must be finite, got "#{value}".) unless parsed.finite?
+      raise %(%define #{key} must be greater than or equal to 1.0, got "#{value}".) unless 1.0 <= parsed
+
+      parsed
+    rescue ArgumentError
+      raise %(%define #{key} must be a number, got "#{value}".)
     end
 
     # @rbs () -> void
@@ -976,6 +1528,26 @@ module Lrama
         rule.rhs = rule._rhs.map.with_index do |t, index|
           find_symbol_by_id!(t, location: rule._rhs_locations&.[](index))
         end
+      end
+    end
+
+    # @rbs () -> void
+    def resolve_lexical_aliases
+      return if @lexer_contexts.empty? && @symbol_sets.empty? && @lex_tie.declarations.empty?
+
+      aliases = {} #: Hash[String, String]
+      terms.each { |term| aliases[term.alias_name] = term.name if term.alias_name }
+      return if aliases.empty?
+
+      (@symbol_sets.values + @lexer_contexts.values.map(&:symbols)).each do |tokens|
+        tokens.map! do |token|
+          name = aliases[token.s_value]
+          name ? Lexer::Token::Ident.new(s_value: name, location: token.location) : token
+        end
+      end
+
+      @lex_tie.declarations.each do |decl|
+        decl.groups.each { |group| group.names.map! { |name| aliases.fetch(name, name) } }
       end
     end
 
