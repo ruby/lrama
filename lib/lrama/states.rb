@@ -12,6 +12,11 @@ module Lrama
   # "Efficient Computation of LALR(1) Look-Ahead Sets"
   #   https://dl.acm.org/doi/pdf/10.1145/69622.357187
   class States
+    class StateLimitExceeded < StandardError; end
+
+    autoload :LookaheadLanes, File.expand_path("states/lookahead_lanes", File.dirname(__FILE__))
+    autoload :PslrCompatibility, File.expand_path("states/pslr_compatibility", File.dirname(__FILE__))
+    autoload :PslrSplitter, File.expand_path("states/pslr_splitter", File.dirname(__FILE__))
     autoload :Splitter, File.expand_path("states/splitter", File.dirname(__FILE__))
 
     # TODO: rbs-inline 0.11.0 doesn't support instance variables.
@@ -21,6 +26,7 @@ module Lrama
     # @rbs!
     #   type state_id = Integer
     #   type rule_id = Integer
+    #   type acceptable_tokens_key = [Bitmap::bitmap, bool, bool]
     #
     #   @grammar: Grammar
     #   @tracer: Tracer
@@ -43,6 +49,12 @@ module Lrama
     #   @initial_items_by_id: Array[State::Item]
     #   @nterm_closure_bits: Array[Bitmap::bitmap]
     #   @look_ahead_relation_states: Array[State]?
+    #   @max_states: Integer?
+    #   @max_state_ratio: Float?
+    #   @pslr_compatibility_checker: State::ScannerAccepts::CompatibilityChecker?
+    #   @lookahead_lanes: LookaheadLanes?
+    #   @pslr_compatibility: PslrCompatibility?
+    #   @acceptable_token_names: Hash[acceptable_tokens_key, Set[String]]
 
     include Lrama::Tracer::Duration
 
@@ -103,7 +115,44 @@ module Lrama
       @grammar.eliminate_unit_rules?
     end
 
+    # @rbs () -> bool
+    def pslr_defined?
+      @grammar.pslr_defined?
+    end
+
+    # @rbs () -> Array[Grammar::TokenPattern]
+    def token_patterns
+      @grammar.token_patterns
+    end
+
+    # @rbs () -> Grammar::LexPrec
+    def lex_prec
+      @grammar.lex_prec
+    end
+
+    # @rbs () -> Grammar::LexTie
+    def lex_tie
+      @grammar.lex_tie
+    end
+
+    # @rbs () -> Integer?
+    def pslr_max_states
+      @grammar.pslr_max_states
+    end
+
+    # @rbs () -> Float?
+    def pslr_max_state_ratio
+      @grammar.pslr_max_state_ratio
+    end
+
     attr_reader :states #: Array[State]
+    attr_reader :scanner_fsa #: ScannerFSA?
+    attr_reader :length_precedences #: LengthPrecedences?
+    attr_reader :scanner_accepts_table #: State::ScannerAccepts?
+    attr_reader :pslr_inadequacies #: Array[State::PslrInadequacy]
+    attr_reader :pslr_metrics #: Hash[Symbol, Integer | Float | nil]
+    attr_reader :lexer_context_classifier #: LexerContextClassifier?
+    attr_reader :lexical_tie_candidates #: Array[[String, String]]
 
     # @rbs (Grammar grammar, Tracer tracer) -> void
     def initialize(grammar, tracer)
@@ -111,6 +160,11 @@ module Lrama
       @tracer = tracer
 
       @states = []
+      @acceptable_token_names = {}
+      if pslr_defined?
+        @max_states = pslr_max_states
+        @max_state_ratio = pslr_max_state_ratio
+      end
 
       # `DR(p, A) = {t ∈ T | p -(A)-> r -(t)-> }`
       #   where p is state, A is nterm, t is term.
@@ -167,6 +221,18 @@ module Lrama
       # second key is rule_id,
       # value is bitmap of term.
       @la = {}
+      @pslr_inadequacies = []
+      @lexical_tie_candidates = []
+      @pslr_metrics = {
+        base_states_count: nil,
+        total_states_count: nil,
+        split_state_count: 0,
+        growth_count: 0,
+        growth_ratio: nil,
+        token_pattern_count: 0,
+        scanner_fsa_state_count: 0,
+        inadequacies_count: 0
+      }
       @bitmap_to_terms_cache = {}
     end
 
@@ -185,12 +251,7 @@ module Lrama
 
     # @rbs () -> void
     def compute_ielr
-      # IELR needs the original LR(0) graph, including shifts disabled in LALR.
-      if @original_states
-        @states = @original_states
-        @original_states = nil
-        renumber_states(@states)
-      end
+      restore_original_states
       report_duration(:clear_conflicts) { clear_conflicts }
       splitter = Splitter.new(@states, lalr_lookaheads, @grammar, @lr0_creators, nterm_closure_bits)
       if report_duration(:split_states) { splitter.split }
@@ -207,6 +268,57 @@ module Lrama
       # Phase 5
       report_duration(:compute_conflicts) { compute_conflicts(:ielr) }
       finalize_states
+    end
+
+    # Compute PSLR(1) states
+    # Based on Section 3.4 of the PSLR dissertation
+    #
+    # IELR splits states on the compact automaton (Splitter). PSLR also has to
+    # compare pseudo-scanners, so it has its own splitting (PslrSplitter).
+    #
+    # @rbs () -> void
+    def compute_pslr
+      restore_original_states
+      capture_pslr_metrics_before_split
+      # Preparation
+      report_duration(:clear_conflicts) { clear_conflicts }
+      # Phase 1
+      report_duration(:compute_predecessors) { compute_predecessors }
+      report_duration(:compute_goto_tables) { compute_goto_tables(lalr_lookaheads) }
+      # Phase 2
+      report_duration(:build_scanner_fsa) { build_scanner_fsa }
+      report_duration(:build_length_precedences) { build_length_precedences }
+      report_duration(:compute_inadequacy_annotations) { compute_inadequacy_annotations }
+      # Phase 3a: PSLR split (Scanner FSA-based)
+      report_duration(:build_pslr_compatibility) { build_pslr_compatibility }
+      report_duration(:split_states) { split_states }
+      # Phase 3b: Lexer context classification + context-based split.
+      # Lrama/Ruby extension, not part of the PSLR dissertation core.
+      # No-op unless %lexer-context directives are present.
+      if @grammar.lexer_contexts.any?
+        report_duration(:split_states_by_context) { split_states_by_context }
+      end
+      if @states.size != @pslr_metrics[:base_states_count]
+        @states.each(&:clear_predecessors)
+        @states.each do |state|
+          state.transitions.each { |transition| transition.to_state.append_predecessor(state) }
+        end
+      end
+      # Phase 4
+      @nterm_transitions = nil
+      report_duration(:clear_look_ahead_sets) { clear_look_ahead_sets }
+      report_duration(:compute_look_ahead_sets) { compute_look_ahead_sets }
+      # Phase 5
+      report_duration(:compute_conflicts) { compute_conflicts(:ielr) }
+      finalize_states
+      if @scanner_fsa
+        transitions = reachable_parser_transitions
+        report_duration(:build_scanner_accepts) { build_scanner_accepts(transitions.keys) }
+        report_duration(:handle_pslr_inadequacies) { handle_pslr_inadequacies(transitions) }
+      end
+      @lookahead_lanes = nil
+      @pslr_compatibility = nil
+      finalize_pslr_metrics
     end
 
     # Reports need the full contribution matrices, including split-stable tokens
@@ -382,6 +494,26 @@ module Lrama
     # @rbs (Logger logger) -> void
     def validate!(logger)
       validate_conflicts_within_threshold!(logger)
+      validate_pslr_scanner_conflicts!(logger)
+      validate_pslr_inadequacies!(logger)
+      validate_pslr_pure_coverage!(logger)
+      validate_pslr_useless_lex_prec!(logger)
+      validate_pslr_lexical_tie_candidates!(logger)
+    end
+
+    # Return the lexer context table as an array of context values,
+    # one per parser state (indexed by state id).
+    #
+    # @rbs () -> Array[Integer]
+    def lexer_context_table
+      @states.map { |state| state.lexer_context || 0 }
+    end
+
+    # Check if lexer context classification has been performed.
+    #
+    # @rbs () -> bool
+    def lexer_context_enabled?
+      pslr_defined? && @lexer_context_classifier != nil
     end
 
     def compute_la_sources_for_conflicted_states
@@ -431,7 +563,25 @@ module Lrama
       end
     end
 
+    # Public accessor for reporting: acc(sp) with tie expansion and
+    # layout injection, as used by the scanner_accepts construction.
+    # @rbs (State state) -> Set[String]
+    def pslr_acceptable_tokens(state)
+      acceptable_tokens_for_pslr(state)
+    end
+
     private
+
+    # IELR and PSLR need the original LR(0) graph, including shifts disabled in LALR.
+    #
+    # @rbs () -> void
+    def restore_original_states
+      return unless @original_states
+
+      @states = @original_states
+      @original_states = nil
+      renumber_states(@states)
+    end
 
     # @rbs () -> Lookaheads
     def lalr_lookaheads
@@ -562,6 +712,7 @@ module Lrama
 
     # @rbs (Grammar::Symbol symbol, Array[State::Item] items, Tracer? tracer) -> State
     def append_lr0_state(symbol, items, tracer)
+      check_state_limit! if @max_states
       state = State.new(@states.size, symbol, items)
       @states << state
       tracer&.trace_state_list_append(@states.size, state)
@@ -1017,7 +1168,7 @@ module Lrama
         end
         next if conflict_bits == 0
 
-        reduces = reduces.sort_by { |reduce| reduce.rule.id } if reduces.size > 1
+        reduces = state.reduces_in_rule_order
         # Visit shifts in symbol number order.
         while conflict_bits != 0
           bit = conflict_bits & -conflict_bits
@@ -1034,71 +1185,21 @@ module Lrama
 
             # Shift/Reduce conflict
             shift_prec = sym.precedence
-            reduce_prec = reduce.item.rule.precedence
-
-            # Can resolve only when both have prec
-            unless shift_prec && reduce_prec
+            reduce_prec = reduce.rule.precedence
+            which = State.resolve_shift_reduce(shift_prec, reduce_prec)
+            unless which
               state.conflicts << State::ShiftReduceConflict.new(symbols: [sym], shift: state.transitions_by_symbol_number.fetch(number), reduce: reduce)
               next
             end
 
-            case
-            when shift_prec < reduce_prec
-              # Reduce is selected
-              resolved_conflict = State::ResolvedConflict.new(state: state, symbol: sym, reduce: reduce, which: :reduce, resolved_by_precedence: false)
-              state.resolved_conflicts << resolved_conflict
-              state.not_selected_shifts |= bit
-              mark_precedences_used(lr_type, shift_prec, reduce_prec, resolved_conflict)
-              next
-            when shift_prec > reduce_prec
-              # Shift is selected
-              resolved_conflict = State::ResolvedConflict.new(state: state, symbol: sym, reduce: reduce, which: :shift, resolved_by_precedence: false)
-              state.resolved_conflicts << resolved_conflict
-              reduce.add_not_selected_symbol(sym)
-              mark_precedences_used(lr_type, shift_prec, reduce_prec, resolved_conflict)
-              next
-            end
-
-            # shift_prec == reduce_prec, then check associativity
-            case sym.precedence.type
-            when :precedence
-              # Can not resolve the conflict
-              #
-              # %precedence only specifies precedence and not specify associativity
-              # then a conflict is unresolved if precedence is same.
-              state.conflicts << State::ShiftReduceConflict.new(symbols: [sym], shift: state.transitions_by_symbol_number.fetch(number), reduce: reduce)
-              next
-            when :right
-              # Shift is selected
-              resolved_conflict = State::ResolvedConflict.new(state: state, symbol: sym, reduce: reduce, which: :shift, resolved_by_precedence: true)
-              state.resolved_conflicts << resolved_conflict
-              reduce.add_not_selected_symbol(sym)
-              mark_precedences_used(lr_type, shift_prec, reduce_prec, resolved_conflict)
-              next
-            when :left
-              # Reduce is selected
-              resolved_conflict = State::ResolvedConflict.new(state: state, symbol: sym, reduce: reduce, which: :reduce, resolved_by_precedence: true)
-              state.resolved_conflicts << resolved_conflict
-              state.not_selected_shifts |= bit
-              mark_precedences_used(lr_type, shift_prec, reduce_prec, resolved_conflict)
-              next
-            when :nonassoc
-              # The conflict is resolved
-              #
-              # %nonassoc creates "run-time" error by removing both shift and reduce from
-              # the state. This makes the state to get syntax error if the conflicted token appears.
-              # On the other hand, %precedence creates "compile-time" error by keeping both
-              # shift and reduce on the state. This makes the state to be conflicted on the token.
-              #
-              # https://www.gnu.org/software/bison/manual/html_node/Using-Precedence.html
-              resolved_conflict = State::ResolvedConflict.new(state: state, symbol: sym, reduce: reduce, which: :error, resolved_by_precedence: false)
-              state.resolved_conflicts << resolved_conflict
-              state.not_selected_shifts |= bit
-              reduce.add_not_selected_symbol(sym)
-              mark_precedences_used(lr_type, shift_prec, reduce_prec, resolved_conflict)
-            else
-              raise "Unknown precedence type. #{sym}"
-            end
+            conflict = State::ResolvedConflict.new(
+              state: state, symbol: sym, reduce: reduce, which: which,
+              resolved_by_precedence: which != :error && shift_prec == reduce_prec
+            )
+            state.resolved_conflicts << conflict
+            state.not_selected_shifts |= bit if which != :shift
+            reduce.add_not_selected_symbol(sym) if which != :reduce
+            mark_precedences_used(lr_type, shift_prec, reduce_prec, conflict)
           end
         end
 
@@ -1159,6 +1260,9 @@ module Lrama
           state.default_reduction_rule = reduces.first.rule
           next
         end
+        # A PSLR parser checks the token of each other state before a default reduction,
+        # so that the state must read one.
+        next if pslr_defined? && term_bits & ~state.not_selected_shifts == 0
 
         errors = 0
         state.resolved_conflicts.each do |conflict|
@@ -1350,6 +1454,509 @@ module Lrama
       @_la = nil
       @look_ahead_relations_computed = false
       @lookaheads = nil
+    end
+
+    # Definition 3.45 (split_states) for PSLR
+    #
+    # @rbs () -> void
+    def split_states
+      lanes = @lookahead_lanes #: LookaheadLanes
+      splitter = PslrSplitter.new(@states, lanes, @pslr_compatibility, canonical: @grammar.pslr_canonical_tables?) do |original|
+        copy_split_state(original, {})
+      end
+      splitter.split
+    end
+
+    # Traverse pairs of parser state and lexer context. Reusing each pair also
+    # closes cycles through symbols without a declared context.
+    # @rbs () -> void
+    def split_states_by_context
+      original_count = @states.size
+      classifier = LexerContextClassifier.new(@grammar.lexer_contexts, @grammar.parameterized_expansion_args)
+      @lexer_context_classifier = classifier
+      start = @states.first
+      start.lexer_context = classifier.infer_item_context(start.kernels.first)
+      variants = { start => { start.lexer_context => start } }
+      originals = {} #: Hash[State, State]
+      pending = [start]
+
+      pending.each do |state|
+        state.transitions.each do |transition|
+          target = transition.to_state
+          original = originals.fetch(target, target)
+          context = classifier.classify_symbol_context(transition.next_sym)
+          context = state.lexer_context if context.zero?
+          by_context = (variants[original] ||= {})
+          successor = by_context[context]
+          unless successor
+            successor = by_context.empty? ? original : copy_split_state(original)
+            originals[successor] = original
+            successor.lexer_context = context
+            by_context[context] = successor
+            pending << successor
+          end
+          state.update_transition(transition, successor) unless target.equal?(successor)
+        end
+      end
+      recompute_context_lookaheads if @states.size != original_count
+    end
+
+    # Each context inherits only the lookaheads that reach it on the final graph.
+    # @rbs () -> void
+    def recompute_context_lookaheads
+      @states.each do |state|
+        state.item_lookahead_set = state.item_lookahead_set.transform_values { 0 }
+      end
+      pending = @states.dup
+      queued = pending.to_set
+      while (state = pending.shift)
+        queued.delete(state)
+        state.transitions.each do |transition|
+          target = transition.to_state
+          incoming = state.propagate_lookaheads(target, nil)
+          merged = target.item_lookahead_set.merge(incoming) { |_, a, b| a | b }
+          next if merged == target.item_lookahead_set
+
+          target.item_lookahead_set = merged
+          pending << target if queued.add?(target)
+        end
+      end
+    end
+
+    # @rbs (State original, ?State::lookahead_set lookaheads) -> State
+    def copy_split_state(original, lookaheads = original.item_lookahead_set.dup)
+      check_state_limit! if @max_states || @max_state_ratio
+      base = original.lalr_isocore
+      state = original.core_copy(@states.size)
+      @states << state
+      state.lalr_isocore = base
+      base.ielr_isocores << state
+      state.ielr_isocores = base.ielr_isocores
+      state.item_lookahead_set = lookaheads
+      state
+    end
+
+    # @rbs () -> void
+    def capture_pslr_metrics_before_split
+      @pslr_metrics = {
+        base_states_count: @states.count,
+        total_states_count: @states.count,
+        split_state_count: 0,
+        growth_count: 0,
+        growth_ratio: 1.0,
+        token_pattern_count: token_patterns.size,
+        scanner_fsa_state_count: 0,
+        inadequacies_count: 0
+      }
+    end
+
+    # @rbs (State state, ?State::lookahead_set filtered_lookaheads) -> Array[[Integer, String?]]
+    def pslr_state_signature(state, filtered_lookaheads = nil)
+      return [] unless @scanner_fsa
+
+      acc_sp = acceptable_tokens_for_pslr(state, filtered_lookaheads)
+      table, conflicts = State::ScannerAccepts.compute_for_acceptable_tokens(
+        @scanner_fsa,
+        lex_prec,
+        @length_precedences || LengthPrecedences.new(lex_prec),
+        acc_sp
+      )
+
+      signature = @scanner_fsa.states.each_with_object([]) do |fsa_state, result|
+        next unless fsa_state.accepting?
+
+        result << [fsa_state.id, table[fsa_state.id]&.name]
+      end
+
+      conflicts.each do |conflict|
+        signature << [
+          :unresolved,
+          conflict.scanner_state_id,
+          conflict.shorter_tokens,
+          conflict.selected_shorter_token,
+          conflict.current_tokens
+        ]
+      end
+
+      signature
+    end
+
+    # PSLR compatibility based on complete pseudo-scanner conflict profiles.
+    # @rbs (Set[String] left_acc, Set[String] right_acc) -> bool
+    def pslr_compatible_accept_sets?(left_acc, right_acc)
+      return true unless @scanner_fsa
+
+      @pslr_compatibility_checker ||= State::ScannerAccepts::CompatibilityChecker.new(
+        @scanner_fsa,
+        lex_prec,
+        @length_precedences
+      )
+      @pslr_compatibility_checker.compatible?(left_acc, right_acc)
+    end
+
+    # @rbs () -> void
+    def build_pslr_compatibility
+      lanes = @lookahead_lanes = LookaheadLanes.new(@states)
+      return unless @scanner_fsa
+
+      @pslr_compatibility = PslrCompatibility.new(@states, lanes, @grammar, @scanner_fsa, @length_precedences)
+    end
+
+    # @rbs (State state, ?State::lookahead_set filtered_lookaheads, ?expand_ties: bool, ?include_layout: bool) -> Set[String]
+    def acceptable_tokens_for_pslr(state, filtered_lookaheads = nil, expand_ties: true, include_layout: true)
+      terms = state.acceptable_pslr_terms(filtered_lookaheads)
+      key = [terms, expand_ties, include_layout] #: acceptable_tokens_key
+      @acceptable_token_names[key] ||= begin
+        tokens = terms_of_bitmap(terms).map(&:name).to_set
+        tokens = @grammar.expand_lexical_ties(tokens) if expand_ties
+        (tokens | layout_token_names_for_pslr(include_layout: include_layout)).freeze
+      end
+    end
+
+    # @rbs (?include_layout: bool) -> Set[String]
+    def layout_token_names_for_pslr(include_layout: true)
+      return Set.new unless include_layout
+
+      @grammar.layout_token_names
+    end
+
+    # Build Scanner FSA from token patterns
+    # @rbs () -> void
+    def build_scanner_fsa
+      @grammar.synthesize_implicit_literal_token_patterns!
+      @grammar.finalize_lexical_declarations!
+      return if token_patterns.empty?
+
+      @scanner_fsa = ScannerFSA.new(token_patterns)
+      @grammar.finalize_lexical_ties!(@scanner_fsa)
+      @pslr_compatibility_checker = nil
+      @acceptable_token_names.clear
+    end
+
+    # Build length precedences table
+    # @rbs () -> void
+    def build_length_precedences
+      @length_precedences = LengthPrecedences.new(lex_prec)
+    end
+
+    # Build scanner_accepts table
+    # @rbs (Array[State] parser_states) -> void
+    def build_scanner_accepts(parser_states)
+      return unless @scanner_fsa
+
+      collect_lexical_tie_candidates(parser_states)
+
+      @scanner_accepts_table = State::ScannerAccepts.new(
+        parser_states,
+        @scanner_fsa,
+        lex_prec,
+        @length_precedences,
+        lex_tie,
+        symbols: symbols, layout_token_names: @grammar.layout_token_names
+      )
+      @scanner_accepts_table.build
+    end
+
+    # Handle PSLR inadequacies
+    # Detects and splits states where pseudo-scanner behavior differs
+    # @rbs (Hash[State, Array[State::transition]] transitions) -> void
+    def handle_pslr_inadequacies(transitions)
+      @pslr_inadequacies = detect_pslr_inadequacies(scanner_changing_transitions(transitions))
+      return if @pslr_inadequacies.empty?
+
+      @tracer.warn("Detected #{@pslr_inadequacies.size} unresolved PSLR inadequacies") if @tracer.respond_to?(:warn)
+    end
+
+    # @rbs () -> void
+    def finalize_pslr_metrics
+      return unless pslr_defined?
+
+      base_states_count = @pslr_metrics[:base_states_count] || @states.count
+      # Growth by splitting does not depend on which states are unreachable afterwards.
+      split_states = states_in_creation_order
+      total_states_count = split_states.count
+
+      @pslr_metrics = {
+        base_states_count: base_states_count,
+        total_states_count: total_states_count,
+        split_state_count: split_states.count(&:split_state?),
+        growth_count: total_states_count - base_states_count,
+        growth_ratio: base_states_count.zero? ? nil : total_states_count.to_f / base_states_count,
+        token_pattern_count: token_patterns.size,
+        scanner_fsa_state_count: @scanner_fsa ? @scanner_fsa.states.size : 0,
+        inadequacies_count: @pslr_inadequacies.size
+      }
+    end
+
+    # Transitions to a state which selects other tokens than the lookaheads of the
+    # transition alone would.
+    #
+    # @rbs (Hash[State, Array[State::transition]] transitions) -> Array[[State, State::transition]]
+    def scanner_changing_transitions(transitions)
+      lanes = @lookahead_lanes #: LookaheadLanes
+      compatibility = @pslr_compatibility #: PslrCompatibility
+      actual = {}.compare_by_identity #: Hash[State, Bitmap::bitmap]
+
+      transitions.flat_map do |state, outgoing|
+        outgoing.reject do |transition|
+          next_state = transition.to_state
+          expected = lanes.accepted_terms(lanes.index(next_state), lanes.propagate(state, transition))
+          compatibility.same_scanner?(expected, actual[next_state] ||= next_state.acceptable_pslr_terms)
+        end.map { |transition| [state, transition] }
+      end
+    end
+
+    # Detect PSLR inadequacies in isocore groups
+    # @rbs (Array[[State, State::transition]] transitions) -> Array[State::PslrInadequacy]
+    def detect_pslr_inadequacies(transitions)
+      transitions.each_with_object([]) do |(state, transition), inadequacies|
+        next_state = transition.to_state
+        propagating_lookaheads = state.propagate_lookaheads(next_state.lalr_isocore, nil)
+        expected_acc = acceptable_tokens_for_pslr(next_state, propagating_lookaheads)
+        actual_acc = acceptable_tokens_for_pslr(next_state)
+        next if pslr_compatible_accept_sets?(expected_acc, actual_acc)
+
+        matching_state = next_state.ielr_isocores.find do |candidate|
+          pslr_compatible_accept_sets?(acceptable_tokens_for_pslr(candidate), expected_acc)
+        end
+
+        inadequacies << State::PslrInadequacy.new(
+          type: State::PslrInadequacy::PSLR_RELATIVE,
+          state: next_state,
+          conflicting_states: [matching_state, next_state].compact.uniq,
+          details: {
+            reason: "Transition reaches a state with an incompatible PSLR scanner profile",
+            from_state_id: state.id,
+            transition_symbol: transition.next_sym.name,
+            expected_profile: pslr_state_signature(next_state, propagating_lookaheads),
+            actual_profile: pslr_state_signature(next_state),
+            matching_state_id: matching_state&.id
+          }
+        )
+      end
+    end
+
+    # @rbs (Array[State] parser_states) -> void
+    def collect_lexical_tie_candidates(parser_states)
+      @lexical_tie_candidates = []
+      return unless @scanner_fsa
+
+      pairs = @scanner_fsa.pairwise_conflict_pairs
+      return if pairs.empty?
+
+      candidates = Set.new
+      states = parser_states.uniq(&:acceptable_pslr_terms)
+      states.each do |state|
+        pre_tie_tokens = acceptable_tokens_for_pslr(state, nil, expand_ties: false, include_layout: false)
+        pairs.each do |left, right|
+          next unless pre_tie_tokens.include?(left) ^ pre_tie_tokens.include?(right)
+          next if lex_tie.tied?(left, right)
+          next if lex_tie.no_tie?(left, right)
+
+          candidates << [left, right]
+        end
+      end
+
+      @lexical_tie_candidates = candidates.to_a.sort
+    end
+
+    # @rbs () -> Hash[State, Array[State::transition]]
+    def reachable_parser_transitions
+      gotos = reducible_gotos
+      stack = @states.take(1)
+      reachable = {} #: Hash[State, Array[State::transition]]
+
+      until stack.empty?
+        state = stack.pop
+        next if reachable.key?(state)
+
+        transitions = state.selected_term_transitions + state.nterm_transitions.select { |goto| gotos.include?(goto) }
+        reachable[state] = transitions
+        transitions.each { |transition| stack << transition.to_state }
+      end
+
+      reachable.sort_by { |state, _| state.id }.to_h
+    end
+
+    # An unchecked lookahead can change in any reduction before the next shift.
+    # @rbs () -> Hash[State, bool]
+    def mutable_lookahead_states
+      return Hash.new(true) if @grammar.before_reduce || @grammar.after_reduce || !@grammar.error_tokens.empty?
+
+      successors = {} #: Hash[State, Array[State]]
+      mutable = {} #: Hash[State, bool]
+      @states.each do |state|
+        successors[state] = lookback_relation.fetch(state.id, {}).values.flatten.map(&:to_state)
+        mutable[state] = state.reduces.any? { |reduce| reduce.rule.token_code } ||
+          state.term_transitions.any? { |shift| shift.next_sym.error_symbol? }
+      end
+      Digraph.new(@states, successors, mutable).compute
+    end
+
+    # A goto on A can run after the parser traverses an entire RHS of A
+    # from that goto's source and selects the matching reduction at its end.
+    # @rbs () -> Set[State::Action::Goto]
+    def reducible_gotos
+      pending = [] #: Array[[State::Action::Goto, Array[State::Action::Goto]]]
+      mutable = mutable_lookahead_states
+      all_terminals = (1 << terms.size) - 1
+      lookback_relation = self.lookback_relation
+      @states.each do |state|
+        lookbacks = lookback_relation[state.id]
+        next unless lookbacks
+
+        selected_reduction_lookaheads(state).each do |rule, lookaheads|
+          next if lookaheads.zero?
+          # Unconditional defaults can run before fetching a token.
+          check_follow = !mutable[state] && lookaheads != all_terminals
+          lookbacks.fetch(rule.id, []).each do |goto|
+            next if check_follow && (@follow_sets.fetch(goto) & lookaheads).zero?
+
+            current = goto.from_state
+            required = [] #: Array[State::Action::Goto]
+            shifts_selected = rule.rhs.all? do |symbol|
+              step = current.transitions_by_symbol_number.fetch(symbol.number)
+              current = step.to_state
+              required << step if step.is_a?(State::Action::Goto)
+              !(step.is_a?(State::Action::Shift) && step.not_selected)
+            end
+            pending << [goto, required] if shifts_selected
+          end
+        end
+      end
+
+      viable = Set.new #: Set[State::Action::Goto]
+      waiting = {} #: Hash[State::Action::Goto, Array[[State::Action::Goto, Array[State::Action::Goto]]]]
+      until pending.empty?
+        goto, required = pending.pop
+        next if viable.include?(goto)
+
+        required.pop while !required.empty? && viable.include?(required.last)
+        if (dependency = required.last)
+          (waiting[dependency] ||= []) << [goto, required]
+        else
+          viable << goto
+          pending.concat(waiting.delete(goto) || [])
+        end
+      end
+      viable
+    end
+
+    # A selected shift or explicit error takes priority over reductions.
+    # Among competing reductions the parse table selects the earliest rule.
+    # @rbs (State state) -> Hash[Grammar::Rule, Bitmap::bitmap]
+    def selected_reduction_lookaheads(state)
+      selected = {} #: Hash[Grammar::Rule, Bitmap::bitmap]
+      used = state.term_bits & ~state.not_selected_shifts
+      used |= Bitmap.from_array(state.pslr_error_tokens.map(&:number))
+      state.reduces_in_rule_order.each do |reduce|
+        lookaheads = reduce.selected_look_ahead_bits
+        selected[reduce.rule] = lookaheads & ~used
+        used |= lookaheads
+      end
+      if (default = state.default_reduction_rule)
+        selected[default] |= ((1 << terms.size) - 1) & ~used
+      end
+      selected
+    end
+
+    # @rbs (Logger logger) -> void
+    def validate_pslr_inadequacies!(logger)
+      return unless pslr_defined?
+      return if @pslr_inadequacies.empty?
+
+      @pslr_inadequacies.each do |inadequacy|
+        logger.error(inadequacy.to_s)
+      end
+
+      exit false
+    end
+
+    # @rbs (Logger logger) -> void
+    def validate_pslr_scanner_conflicts!(logger)
+      return unless pslr_defined?
+      return unless @scanner_accepts_table
+      return unless @scanner_accepts_table.unresolved_conflicts?
+
+      @scanner_accepts_table.conflicts.each do |conflict|
+        logger.error(pslr_scanner_conflict_message(conflict))
+      end
+
+      exit false
+    end
+
+    # @rbs (Logger logger) -> void
+    def validate_pslr_pure_coverage!(logger)
+      return unless pslr_defined?
+      return unless @grammar.pslr_lexer_generated?
+
+      uncovered = @grammar.uncovered_pslr_terminals
+      return if uncovered.empty?
+
+      logger.error(
+        "api.pslr.lexer generated requires a %token-pattern for every input terminal; " \
+        "missing: #{uncovered.join(', ')}"
+      )
+      exit false
+    end
+
+    # @rbs (State::ScannerAccepts::Conflict conflict) -> String
+    def pslr_scanner_conflict_message(conflict)
+      state = conflict.parser_state_id || "unknown"
+      shorter = conflict.shorter_tokens.empty? ? "(none)" : conflict.shorter_tokens.join(", ")
+      selected = conflict.selected_shorter_token || "(none)"
+      current = conflict.current_tokens.empty? ? "(none)" : conflict.current_tokens.join(", ")
+      witness = conflict.witness ? " witness input: #{conflict.witness.inspect};" : ""
+
+      "unresolved PSLR scanner conflict in state #{state}, scanner state #{conflict.scanner_state_id}:#{witness} " \
+        "shorter matches: #{shorter}; selected shorter token: #{selected}; " \
+        "current matches: #{current}; add an explicit %lex-prec rule or adjust lexical ties"
+    end
+
+    # @rbs () -> void
+    def check_state_limit!
+      count = @states.size + 1
+      base = @pslr_metrics[:base_states_count]
+      if @max_states && count > @max_states
+        raise StateLimitExceeded, "PSLR state growth exceeded pslr.max-states=#{@max_states} (next state count=#{count})"
+      end
+      if @max_state_ratio && base && count.to_f / base > @max_state_ratio
+        raise StateLimitExceeded, "PSLR state growth exceeded pslr.max-state-ratio=#{@max_state_ratio} (next state count=#{count}, base=#{base})"
+      end
+    end
+
+    # Report %lex-prec rules that were never used in scanner conflict resolution.
+    # @rbs (Logger logger) -> void
+    def validate_pslr_useless_lex_prec!(logger)
+      return unless pslr_defined?
+      return unless @scanner_accepts_table
+
+      useless = lex_prec.useless_rules
+      return if useless.empty?
+
+      useless.each do |rule|
+        operator_label = LengthPrecedences.operator_label(rule.operator)
+        logger.warn(
+          "useless %lex-prec rule at line #{rule.lineno}: " \
+          "#{rule.left_name} #{operator_label} #{rule.right_name} " \
+          "does not resolve any PSLR scanner conflict"
+        )
+      end
+    end
+
+    # Report lexical tie candidates that are not covered by %lex-tie or %lex-no-tie.
+    # @rbs (Logger logger) -> void
+    def validate_pslr_lexical_tie_candidates!(logger)
+      return unless pslr_defined?
+      return if @lexical_tie_candidates.empty?
+
+      @lexical_tie_candidates.each do |left, right|
+        logger.warn(
+          "PSLR lexical tie candidate: #{left} and #{right} have scanner conflicts " \
+          "but are not always accepted together. " \
+          "Add %lex-tie #{left} #{right} or %lex-no-tie #{left} #{right}."
+        )
+      end
     end
   end
 end

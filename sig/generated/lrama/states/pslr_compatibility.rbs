@@ -1,0 +1,94 @@
+# Generated from lib/lrama/states/pslr_compatibility.rb with RBS::Inline
+
+module Lrama
+  class States
+    # Decides whether two lookahead sets of a state give the same pseudo-scanner in
+    # the state and in all states after it. The definition compares the acceptable
+    # tokens (acc(sp)) of the two sides along every path of shifts and gotos.
+    #
+    # A path maps each lookahead of a kernel item independently of the other ones,
+    # and most of them never change what a pseudo-scanner selects. So this class
+    # first computes, from the LALR(1) states, the lookaheads of each kernel item
+    # which can. Lookahead sets which are the same on them are compatible without
+    # following a path, and paths are followed with nothing but them.
+    #
+    # What a pseudo-scanner selects for an input depends only on the tokens which match
+    # its prefixes. So paths are followed separately for each group of tokens which can
+    # match the prefixes of one input. The number of the combinations of lookaheads
+    # adds up over the groups instead of multiplying.
+    #
+    # A token matters in a state only if the state can also accept a token which has a
+    # scanner conflict with it. States are split by subsets of the LALR(1) lookahead
+    # sets, so the tokens which an LALR(1) state can accept are an upper bound.
+    class PslrCompatibility
+      type kernel_lookaheads = LookaheadLanes::kernel_lookaheads
+
+      @symbols: Array[Grammar::Symbol]
+
+      @grammar: Grammar
+
+      @groups: Array[TokenGroup]
+
+      @lanes: LookaheadLanes
+
+      @relevant: Array[kernel_lookaheads]
+
+      @compatible: Hash[[ Integer, kernel_lookaheads, kernel_lookaheads ], bool]
+
+      # @rbs (Array[State] states, LookaheadLanes lanes, Grammar grammar, ScannerFSA scanner_fsa, LengthPrecedences length_precedences) -> void
+      def initialize: (Array[State] states, LookaheadLanes lanes, Grammar grammar, ScannerFSA scanner_fsa, LengthPrecedences length_precedences) -> void
+
+      # The lookaheads of each kernel item which can change what a pseudo-scanner selects.
+      #
+      # @rbs (State state) -> kernel_lookaheads
+      def relevant_lookaheads: (State state) -> kernel_lookaheads
+
+      # @rbs (State state, State::lookahead_set left, State::lookahead_set right) -> bool
+      def compatible?: (State state, State::lookahead_set left, State::lookahead_set right) -> bool
+
+      # @rbs (Integer index, kernel_lookaheads left, kernel_lookaheads right) -> bool
+      def compatible_lookaheads?: (Integer index, kernel_lookaheads left, kernel_lookaheads right) -> bool
+
+      # Whether pseudo-scanners of two states which accept the terms select the same tokens,
+      # without the states after them.
+      #
+      # @rbs (Bitmap::bitmap left, Bitmap::bitmap right) -> bool
+      def same_scanner?: (Bitmap::bitmap left, Bitmap::bitmap right) -> bool
+
+      private
+
+      # The tokens which a state accepts with the terms.
+      #
+      # @rbs (Bitmap::bitmap terms) -> Set[String]
+      def tokens_of: (Bitmap::bitmap terms) -> Set[String]
+
+      # @rbs (Array[State] states, ScannerFSA scanner_fsa) -> void
+      def compute_relevant: (Array[State] states, ScannerFSA scanner_fsa) -> void
+
+      # A lookahead also matters if a state after it uses it.
+      #
+      # @rbs (Array[kernel_lookaheads] lookaheads) -> void
+      def propagate_relevant: (Array[kernel_lookaheads] lookaheads) -> void
+
+      # The largest sets of tokens which match prefixes of one input.
+      #
+      # @rbs (ScannerFSA scanner_fsa) -> Array[Set[String]]
+      def token_groups: (ScannerFSA scanner_fsa) -> Array[Set[String]]
+
+      # @rbs (Set[String] names) -> Bitmap::bitmap
+      def terms_of: (Set[String] names) -> Bitmap::bitmap
+
+      # The terms which are always accepted together.
+      #
+      # @rbs () -> Array[Bitmap::bitmap]
+      def tied_terms: () -> Array[Bitmap::bitmap]
+
+      # For the number of each term, the terms with which it has scanner conflicts, and last the
+      # terms which have scanner conflicts with layout tokens. Tied tokens are accepted together,
+      # so conflicts between them do not depend on lookaheads.
+      #
+      # @rbs (ScannerFSA scanner_fsa) -> Array[Bitmap::bitmap]
+      def scanner_rivals: (ScannerFSA scanner_fsa) -> Array[Bitmap::bitmap]
+    end
+  end
+end

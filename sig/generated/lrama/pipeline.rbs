@@ -14,8 +14,8 @@ module Lrama
     # @rbs (String text, String path, ?no_inline: bool) -> Grammar
     def build_grammar: (String text, String path, ?no_inline: bool) -> Grammar
 
-    # @rbs (Grammar grammar, ?ielr: bool) -> States
-    def compute_states: (Grammar grammar, ?ielr: bool) -> States
+    # @rbs (Grammar grammar, ?ielr: bool?) -> States
+    def compute_states: (Grammar grammar, ?ielr: bool?) -> States
 
     private
 

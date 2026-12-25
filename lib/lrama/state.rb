@@ -13,6 +13,8 @@ module Lrama
   class State
     # Full annotations are only needed when inspecting IELR states.
     autoload :InadequacyAnnotation, File.expand_path("state/inadequacy_annotation", File.dirname(__FILE__))
+    autoload :PslrInadequacy, File.expand_path("state/pslr_inadequacy", File.dirname(__FILE__))
+    autoload :ScannerAccepts, File.expand_path("state/scanner_accepts", File.dirname(__FILE__))
 
     # TODO: rbs-inline 0.11.0 doesn't support instance variables.
     #       Move these type declarations above instance variable definitions, once it's supported.
@@ -56,6 +58,7 @@ module Lrama
     attr_writer :follow_kernel_items #: Hash[Action::Goto, Hash[Item, bool]]
     attr_writer :always_follows #: Hash[Action::Goto, Bitmap::bitmap]
     attr_writer :goto_follows #: Hash[Action::Goto, Bitmap::bitmap]
+    attr_writer :item_lookahead_set #: lookahead_set
 
     # The transitions of a state which States creates are kept in a compact
     # form ("core"): the transitions coming only from closure items are shared
@@ -71,6 +74,9 @@ module Lrama
     # Bitmap of the terms whose shift is disabled by the conflict resolution.
     attr_accessor :not_selected_shifts #: Bitmap::bitmap
     attr_writer :term_bits #: Bitmap::bitmap
+
+    # Only used by PSLR.
+    attr_accessor :lexer_context #: Integer?
 
     # @rbs (Integer id, Grammar::Symbol accessing_symbol, Array[Item] kernels) -> void
     def initialize(id, accessing_symbol, kernels)
@@ -111,6 +117,7 @@ module Lrama
       @inadequacy_list = nil
       @lhs_contributions = nil
       @lookahead_set_filters = nil
+      @lexer_context = nil
     end
 
     # @rbs (SharedClosure? shared_closure, Array[Integer] own_syms, Array[Array[Item]] own_to_items, Array[State] own_dests, Array[Action::Reduce] reduces) -> void
@@ -290,6 +297,68 @@ module Lrama
       @lane_items = nil
     end
 
+    # Redirects a transition and keeps the goto tables of the state.
+    #
+    # @rbs (transition transition, State next_state) -> void
+    def update_transition(transition, next_state)
+      sym = transition.next_sym.number
+      list = transitions
+      own_syms = @own_syms.dup
+      own_to_items = @own_to_items.dup
+      own_dests = @own_dests.dup
+      index = own_syms.index { |n| n >= sym } || own_syms.size
+      unless own_syms[index] == sym
+        # The state stops sharing the transition with the other states of the closure.
+        own_syms.insert(index, sym)
+        own_to_items.insert(index, transition.to_items)
+        own_dests.insert(index, next_state)
+      end
+      own_dests[index] = next_state
+      replace_core_transitions(own_syms, own_to_items, own_dests)
+
+      # Goto tables are keyed by transitions, so retain the other transition objects.
+      @transitions = list.map! do |current|
+        next current unless current.next_sym.number == sym
+
+        redirected = current.class.new(self, current.next_sym, current.to_items, next_state)
+        [@follow_kernel_items, @always_follows, @goto_follows].each do |table|
+          table[redirected] = table.delete(current) if table&.key?(current)
+        end
+        redirected
+      end
+      next_state.append_predecessor(self)
+    end
+
+    # Redirects transitions and keeps the goto tables of the state, but not the lists
+    # of predecessors. `next_states` are in the order of the transitions.
+    #
+    # @rbs (Array[State] next_states) -> void
+    def redirect_transitions(next_states)
+      own = @own_syms
+      own_syms = [] #: Array[Integer]
+      own_to_items = [] #: Array[Array[Item]]
+      own_dests = [] #: Array[State]
+      list = transitions.each_with_index.map do |current, i|
+        sym = current.next_sym
+        next_state = next_states[i]
+        redirected = !current.to_state.equal?(next_state)
+        if redirected || own.include?(sym.number)
+          own_syms << sym.number
+          own_to_items << current.to_items
+          own_dests << next_state
+        end
+        next current unless redirected
+
+        transition = current.class.new(self, sym, current.to_items, next_state)
+        [@follow_kernel_items, @always_follows, @goto_follows].each do |table|
+          table[transition] = table.delete(current) if table&.key?(current)
+        end
+        transition
+      end
+      replace_core_transitions(own_syms, own_to_items, own_dests)
+      @transitions = list
+    end
+
     # @rbs (State other) -> bool
     def ==(other)
       self.id == other.id
@@ -304,6 +373,26 @@ module Lrama
     def non_default_reduces
       reduces.reject do |reduce|
         reduce.rule == @default_reduction_rule
+      end
+    end
+
+    # @rbs () -> Array[Action::Reduce]
+    def reduces_in_rule_order
+      reduces.sort_by { |reduce| reduce.rule.id }
+    end
+
+    # @rbs (Grammar::Precedence? shift_prec, Grammar::Precedence? reduce_prec) -> ResolvedConflict::which_enum?
+    def self.resolve_shift_reduce(shift_prec, reduce_prec)
+      return unless shift_prec && reduce_prec
+      return :reduce if shift_prec < reduce_prec
+      return :shift if shift_prec > reduce_prec
+
+      case shift_prec.type
+      when :precedence then nil
+      when :right then :shift
+      when :left then :reduce
+      when :nonassoc then :error
+      else raise "Unknown precedence type. #{shift_prec.symbol}"
       end
     end
 
@@ -332,6 +421,48 @@ module Lrama
       end
 
       reduce.look_ahead = look_ahead
+    end
+
+    # @rbs (Action::Reduce reduce, ?lookahead_set lookaheads) -> Bitmap::bitmap
+    def acceptable_pslr_reduce_lookahead(reduce, lookaheads = item_lookahead_set)
+      if reduce.item.position.zero?
+        goto_follow_set(reduce.item.lhs, lookaheads)
+      else
+        lookaheads.fetch(reduce.item, 0)
+      end
+    end
+
+    # The terms on which the state has an action other than an error, with its own or the
+    # given lookaheads: acc(sp) without lexical ties and layout tokens.
+    #
+    # @rbs (?lookahead_set? lookaheads) -> Bitmap::bitmap
+    def acceptable_pslr_terms(lookaheads = nil)
+      sets = lookaheads || item_lookahead_set
+      bits = term_bits
+      reduces.each { |reduce| bits |= acceptable_pslr_reduce_lookahead(reduce, sets) }
+      pslr_error_tokens(lookaheads).each { |token| bits &= ~token.number_bitmap }
+      bits
+    end
+
+    # @rbs (?lookahead_set? lookaheads) -> Array[Grammar::Symbol]
+    def pslr_error_tokens(lookaheads = nil)
+      return nonassoc_error_symbols unless lookaheads
+
+      # Resolve the prospective lane before its conflicts have been recorded.
+      term_transitions.each_with_object([]) do |shift, errors|
+        token = shift.next_sym
+        precedence = token.precedence
+        next unless precedence && precedence.type == :nonassoc
+
+        reduces_in_rule_order.each do |reduce|
+          which = State.resolve_shift_reduce(precedence, reduce.rule.precedence)
+          next unless which == :reduce || which == :error
+          next unless acceptable_pslr_reduce_lookahead(reduce, lookaheads)[token.number] == 1
+
+          errors << token if which == :error
+          break
+        end
+      end
     end
 
     # @rbs (Grammar::Rule rule, Hash[Grammar::Symbol, Array[Action::Goto]] sources) -> void
@@ -490,12 +621,14 @@ module Lrama
 
     # Definition 3.40 (propagate_lookaheads)
     #
-    # @rbs (State next_state, ?lookahead_set filters) -> lookahead_set
-    def propagate_lookaheads(next_state, filters = next_state.lookahead_set_filters)
+    # Propagates all lookaheads if filters are nil.
+    #
+    # @rbs (State next_state, ?lookahead_set? filters, ?lookaheads: lookahead_set?) -> lookahead_set
+    def propagate_lookaheads(next_state, filters = next_state.lookahead_set_filters, lookaheads: nil)
       sets = {} #: lookahead_set
       sets.compare_by_identity
       next_state.kernels.each {|next_kernel|
-        filter = filters[next_kernel]
+        filter = filters && filters[next_kernel]
         if filter == 0
           sets[next_kernel] = 0
           next
@@ -504,12 +637,12 @@ module Lrama
         lookahead_sets =
           if next_kernel.position > 1
             kernel = kernels.find {|k| k.predecessor_item_of?(next_kernel) }
-            item_lookahead_set[kernel]
+            (lookaheads || item_lookahead_set).fetch(kernel)
           else
-            goto_follow_set(next_kernel.lhs)
+            goto_follow_set(next_kernel.lhs, lookaheads)
           end
 
-        sets[next_kernel] = lookahead_sets & filter
+        sets[next_kernel] = filter ? lookahead_sets & filter : lookahead_sets
       }
       sets
     end
@@ -740,11 +873,6 @@ module Lrama
       end
     end
 
-    # @rbs (lookahead_set k) -> void
-    def item_lookahead_set=(k)
-      @item_lookahead_set = k
-    end
-
     # @rbs (Item item) -> Array[[State, Item]]
     def predecessors_with_item(item)
       result = []
@@ -764,6 +892,12 @@ module Lrama
       candidates.select {|item| item.rule == rule }
     end
 
+    # @rbs () -> void
+    def clear_predecessors
+      @predecessors = nil
+      @predecessor_set = nil
+    end
+
     # @rbs (State prev_state) -> void
     def append_predecessor(prev_state)
       seen = (@predecessor_set ||= {}.compare_by_identity)
@@ -774,14 +908,14 @@ module Lrama
 
     # Definition 3.39 (compute_goto_follow_set)
     #
-    # @rbs (Grammar::Symbol nterm_token) -> Bitmap::bitmap
-    def goto_follow_set(nterm_token)
+    # @rbs (Grammar::Symbol nterm_token, ?lookahead_set? lookaheads) -> Bitmap::bitmap
+    def goto_follow_set(nterm_token, lookaheads = nil)
       return 0 if nterm_token.accept_symbol?
       goto = @lalr_isocore.transitions_by_symbol_number[nterm_token.number] #: Action::Goto?
 
       @kernels
         .select {|kernel| @lalr_isocore.follow_kernel_items[goto][kernel] }
-        .map {|kernel| item_lookahead_set[kernel] }
+        .map {|kernel| (lookaheads || item_lookahead_set).fetch(kernel) }
         .reduce(@lalr_isocore.always_follows[goto]) {|result, bitmap| result | bitmap }
     end
   end

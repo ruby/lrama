@@ -4,6 +4,8 @@ module Lrama
   class GrammarPrinter
     SYMBOL_DIRECTIVES: Hash[Class, String]
 
+    PARAM_DIRECTIVES: Hash[Class, String]
+
     DEFINE_VALUE: Regexp
 
     # @rbs (Grammar grammar, mode: Symbol, source_path: String, ?logger: Logger?) -> void
@@ -31,6 +33,10 @@ module Lrama
 
     # @rbs (IO | StringIO io) -> void
     def print_generated_types: (IO | StringIO io) -> void
+
+    # Flattened rules no longer carry the arguments used to infer their context.
+    # @rbs (IO | StringIO io) -> void
+    def print_inherited_lexer_contexts: (IO | StringIO io) -> void
 
     # @rbs () -> void
     def warn_about_rule_order: () -> void
