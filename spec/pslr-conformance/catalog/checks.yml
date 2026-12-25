@@ -1,0 +1,57 @@
+# The checks. `inputs` says which inputs are looked at for one grammar.
+verdict:
+  name: Accepted or refused
+  inputs: every input
+  method: Grammars with an unresolved conflict in a reachable state and grammars with an invalid declaration are refused, and all others are accepted.
+conflicts:
+  name: Conflict reports
+  inputs: every input
+  method: Every profile which the reference leaves unresolved is reported, and none which it resolves.
+actions:
+  name: Parser actions
+  inputs: every token sequence
+  method: The actions of canonical LR(1) and of the generated tables are compared in all reachable pairs of states.
+scan:
+  name: Scanner results
+  inputs: every input
+  method: The selected token and the length of its match are compared after each byte, in all reachable pairs of states.
+size:
+  name: Number of states
+  inputs: "-"
+  method: The number is at least that of LALR(1) and at most that of canonical LR(1), and equals the number in the grammar if it has one. All three can be counted without unreachable states (D-14).
+canonical:
+  name: Tables without merging
+  inputs: every input
+  method: With merging switched off, the number of states equals that of canonical LR(1), and the checks of actions and scanning hold, too.
+useless:
+  name: Reports of useless precedence
+  inputs: every input
+  method: The lists of `%lex-prec` declarations which never decide a conflict are compared.
+ties:
+  name: Reports of tie candidates
+  inputs: every input
+  method: The lists of token pairs which meet Definition 3.3.3 are compared.
+run:
+  name: Parsing valid inputs
+  inputs: listed inputs
+  method: The generated parser runs, and its tokens, texts and reductions are compared.
+error:
+  name: Detecting errors
+  inputs: listed inputs
+  method: The position of the error and the tokens and reductions before it are compared.
+expected:
+  name: Expected tokens
+  inputs: listed inputs
+  method: The sets of expected tokens in the error reports are compared.
+layout:
+  name: Layout text
+  inputs: listed inputs
+  method: The skipped text and the text given to the next token are compared.
+values:
+  name: Token values
+  inputs: listed inputs
+  method: A value made by a token action reaches the rule actions as the value of that token.
+fallback:
+  name: Tokens of syntax errors
+  inputs: listed inputs
+  method: The token and the text which are selected when no token of the parser state matches are compared.

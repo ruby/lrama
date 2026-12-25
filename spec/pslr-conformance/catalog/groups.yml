@@ -1,0 +1,11 @@
+# What the first letters of a requirement stand for
+LEX: Token patterns
+PREC: Precedence declarations (`%lex-prec`)
+RES: Resolving and reporting scanner conflicts
+SCAN: Scanning
+ACC: Tokens which a parser state accepts
+TIE: Lexical ties (`%lex-tie`)
+LR: Parser actions and state merging
+ERR: Syntax errors
+LAY: Layout
+ACT: Token actions

@@ -1,0 +1,195 @@
+# The requirements of PSLR(1), from the dissertation of Joel E. Denny (2010). clauses.yml
+# relates them to its text. `checks` are names of checks.yml. The selftest makes sure that
+# these checks notice the mutants of mutants.yml in the grammars of cases/ which name the
+# requirement.
+LEX-01:
+  text: A token matches only if its pattern covers the whole of a text which starts at the beginning of the remaining input.
+  checks: [scan, run]
+LEX-02:
+  text: A pattern which can match the empty string is refused.
+  checks: [verdict]
+LEX-03:
+  text: All tokens which match the same text take part in the conflict resolution. None is dropped.
+  checks: [verdict, scan]
+LEX-04:
+  text: The input is read as bytes. NUL, newline and bytes from 0x80 follow the same rules as all others.
+  checks: [scan, run]
+LEX-05:
+  text: A token which is used in a rule but has no pattern is refused.
+  checks: [verdict]
+
+PREC-01:
+  text: "`A <- B`: B wins when both match the same text."
+  checks: [scan, run]
+PREC-02:
+  text: "`A -~ B`: the longer match wins. Swapping the sides changes nothing."
+  checks: [verdict, scan]
+PREC-03:
+  text: "`A <~ B` means the same as both `<-` and `-~`."
+  checks: [verdict, scan]
+PREC-04:
+  text: "`A -< B`: B wins when the lengths differ, whichever is longer."
+  checks: [scan, run]
+PREC-05:
+  text: "`A << B` means the same as both `<-` and `-<`."
+  checks: [verdict, scan]
+PREC-06:
+  text: "`A -s B`: the shorter match wins. Swapping the sides changes nothing."
+  checks: [verdict, scan]
+PREC-07:
+  text: "`A <s B` means the same as both `<-` and `-s`."
+  checks: [verdict, scan]
+PREC-08:
+  text: Among matches of one token with different lengths, the longest wins by default and the shortest wins with `A -s A`.
+  checks: [verdict, scan]
+PREC-09:
+  text: "`A <- B` and `B <- C` do not relate A and C."
+  checks: [verdict]
+PREC-10:
+  text: A conflict which no declaration decides is never resolved silently by declaration order or by the longest match.
+  checks: [verdict]
+PREC-11:
+  text: A match is selected only if it is the only one which wins against all others. A cycle or a contradiction leaves the conflict unresolved.
+  checks: [verdict]
+PREC-12:
+  text: A set of `%symbol-set` and `yyall` stand for all pairs of their tokens.
+  checks: [verdict, scan]
+PREC-13:
+  text: A declaration which prefers a token to itself for the same text, like `A <~ A`, is refused.
+  checks: [verdict]
+
+RES-01:
+  text: A longer match is selected only if it wins against all tokens with a shorter match, not only against the best one so far.
+  checks: [verdict, conflicts]
+RES-02:
+  text: A shorter match which wins against all tokens with a longer match is selected with its own length.
+  checks: [verdict, scan, run]
+RES-03:
+  text: Beyond an unresolved conflict, the resolution goes on without a best match so far.
+  checks: [conflicts]
+RES-04:
+  text: Every unresolved conflict in a state which the parser can reach is reported and makes the generation fail. A conflict in a state which became unreachable because precedence removed a shift does not.
+  checks: [verdict, conflicts]
+RES-05:
+  text: The resolution ends for patterns with repetition, too. Different paths to one scanner state are looked at separately, a profile is reported once for each parser state, and nothing is reported where no token matches at the end of the input.
+  checks: [verdict, conflicts]
+RES-06:
+  text: A `%lex-prec` which decides no conflict is reported, and one which decides a conflict is not.
+  checks: [useless]
+RES-07:
+  text: A reported conflict happens in some context. If all merged contexts are unresolved, their tokens may be reported together as one conflict.
+  checks: [conflicts]
+
+SCAN-01:
+  text: If a token which the parser state accepts matches, only such tokens are candidates.
+  checks: [scan, run]
+SCAN-02:
+  text: The selected token and length are those of the best match among all candidates of the state.
+  checks: [scan, run]
+SCAN-03:
+  text: At the end of the input, the token for the end of the input is returned.
+  checks: [run, error]
+SCAN-04:
+  text: The input advances by the length of the selected match, however far the scanner has read.
+  checks: [scan, run]
+SCAN-05:
+  text: The scanner uses the parser state at the time when a token is requested. A state whose only action is one reduction reduces without reading a token.
+  checks: [actions, run, error]
+
+ACC-01:
+  text: acc(sp) consists of the tokens which state sp can shift and the lookahead tokens of its reductions.
+  checks: [verdict, scan, run]
+ACC-02:
+  text: acc(sp) is taken from the actions after parser conflicts have been resolved. Tokens which `%nonassoc` turns into errors are not in it.
+  checks: [verdict, scan, run]
+ACC-03:
+  text: Lookahead tokens which a default reduction removes from the tables stay in acc(sp).
+  checks: [scan, run]
+
+TIE-01:
+  text: The relation of `%lex-tie` is reflexive, symmetric and transitive.
+  checks: [scan, run]
+TIE-02:
+  text: The scanner uses acc(sp) together with all tokens tied to it. If an added token is selected and the parser can not accept it, that is a syntax error.
+  checks: [scan, run, error]
+TIE-03:
+  text: A `%lex-tie` with a set ties only pairs which really conflict. One between two tokens ties them without a conflict, too.
+  checks: [scan, run]
+TIE-04:
+  text: Pairs of tokens which can conflict and of which some parser state accepts only one are reported as tie candidates.
+  checks: [ties]
+TIE-05:
+  text: "`%lex-no-tie` only stops the report of a candidate. It is symmetric but not transitive. Among several declarations for a pair, the most specific one counts."
+  checks: [ties, scan]
+TIE-06:
+  text: A `%lex-no-tie` for a pair which is tied by transitivity is refused.
+  checks: [verdict]
+
+LR-01:
+  text: For valid inputs, shifts and reductions happen in the same order as with canonical LR(1).
+  checks: [actions, run]
+LR-02:
+  text: A token which is an error in canonical LR(1) is not shifted.
+  checks: [actions, error]
+LR-03:
+  text: Two states are merged only if for every input at least one of them has no match, both select the same best match, or both are unresolved.
+  checks: [verdict, scan, run]
+LR-04:
+  text: The condition for merging also holds in the states which shifts and gotos lead to.
+  checks: [verdict, scan, run]
+LR-05:
+  text: States are not split only because one of them has no match for an input or because of tokens which do not conflict.
+  checks: [size]
+LR-06:
+  text: The number of states is at least that of LALR(1) and at most that of canonical LR(1).
+  checks: [size]
+LR-07:
+  text: The condition for merging uses acc with tied tokens and layout tokens.
+  checks: [verdict, scan, run]
+LR-08:
+  text: Merging can be switched off, which gives as many states as canonical LR(1). The lookahead is still checked then.
+  checks: [canonical]
+
+ERR-01:
+  text: If a token of the parser state matches, a longer match of another token does not change the selection.
+  checks: [run, error]
+ERR-02:
+  text: If no token of the parser state matches, the token is selected from the matches of all tokens. Pairs with a `%lex-prec` follow it.
+  checks: [fallback]
+ERR-03:
+  text: In a selection from all tokens, pairs without a `%lex-prec` are decided by the longest match and then by declaration order.
+  checks: [fallback]
+ERR-04:
+  text: If no token matches at all, one character (one byte) is read as an erroneous token.
+  checks: [error, fallback]
+ERR-05:
+  text: No reduction (rule action) happens on a lookahead which will be a syntax error.
+  checks: [error]
+ERR-06:
+  text: The expected tokens of an error report are those which canonical LR(1) accepts at that point.
+  checks: [expected]
+ERR-07:
+  text: The exploratory parse which checks a lookahead runs no rule action.
+  checks: [run, error]
+
+LAY-01:
+  text: Tokens whose name starts with `YYLAYOUT` are recognized in every state which reads a token.
+  checks: [scan, run]
+LAY-02:
+  text: Layout tokens are not given to the parser, and scanning goes on in the same state.
+  checks: [run]
+LAY-03:
+  text: Layout tokens take part in precedence declarations and conflict reports like all other tokens.
+  checks: [verdict, scan]
+LAY-04:
+  text: The texts of consecutive layout tokens are joined and given to the action of the next token only.
+  checks: [layout]
+LAY-05:
+  text: Layout at the end of the input is given to the action of the token for the end of the input.
+  checks: [layout]
+ACT-01:
+  text: A `%token-action` runs once for each token which the parser gets, in the order of reading.
+  checks: [run]
+ACT-02:
+  text: The value made by a `%token-action` reaches the rule actions as the value of that token.
+  checks: [values]
