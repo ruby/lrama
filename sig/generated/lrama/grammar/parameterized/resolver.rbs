@@ -47,6 +47,12 @@ module Lrama
         # @rbs (Node::RuleRhs::InstantiateRule node, String base) -> Grammar::Symbol::Id
         def create_lhs: (Node::RuleRhs::InstantiateRule node, String base) -> Grammar::Symbol::Id
 
+        # Argument symbol names of each parameterized rule expansion.
+        # Used by LexerContextClassifier to inherit context from arguments.
+        #
+        # @rbs () -> Hash[String, Array[String]]
+        def expansion_args: () -> Hash[String, Array[String]]
+
         # @rbs () -> Array[Rule]
         def redefined_rules: () -> Array[Rule]
 

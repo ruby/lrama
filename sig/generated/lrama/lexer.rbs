@@ -4,7 +4,7 @@ module Lrama
   class Lexer
     type token = lexer_token | c_token
 
-    type lexer_token = [ String, Token::Token ] | [ ::Symbol, Token::Tag ] | [ ::Symbol, Token::Char ] | [ ::Symbol, Token::Str ] | [ ::Symbol, Token::Int ] | [ ::Symbol, Token::Ident ]
+    type lexer_token = [ String, Token::Token ] | [ ::Symbol, Token::Tag ] | [ ::Symbol, Token::Char ] | [ ::Symbol, Token::Str ] | [ ::Symbol, Token::Int ] | [ ::Symbol, Token::Ident ] | [ ::Symbol, Token::Regex ]
 
     type c_token = [ :C_DECLARATION, Token::UserCode ]
 
@@ -31,6 +31,8 @@ module Lrama
     TAG_PATTERN: Regexp
 
     CHARACTER_PATTERN: Regexp
+
+    LEX_PREC_OPERATOR_PATTERN: Regexp
 
     STRING_PATTERN: Regexp
 
@@ -78,8 +80,27 @@ module Lrama
     # @rbs () -> Location
     def location: () -> Location
 
+    # Skip whitespace and comments.
+    # @rbs () -> void
+    def skip_blanks: () -> void
+
+    # @rbs () -> bool
+    def skip_comment: () -> bool
+
     # @rbs () -> lexer_token?
     def lex_token: () -> lexer_token?
+
+    # @rbs (Integer byte) -> lexer_token?
+    def lex_token_by_first_byte: (Integer byte) -> lexer_token?
+
+    # @rbs () -> lexer_token?
+    def lex_directive: () -> lexer_token?
+
+    # @rbs (Regexp pattern, ::Symbol type, untyped token_class) -> lexer_token?
+    def scan_token: (Regexp pattern, ::Symbol type, untyped token_class) -> lexer_token?
+
+    # @rbs () -> lexer_token
+    def lex_identifier: () -> lexer_token
 
     # @rbs () -> c_token
     def lex_c_code: () -> c_token
@@ -106,6 +127,12 @@ module Lrama
     #
     # @rbs (Integer start) -> bool
     def skip_plain_epilogue: (Integer start) -> bool
+
+    # @rbs () -> lexer_token?
+    def lex_directive_operand: () -> lexer_token?
+
+    # @rbs () -> Token::Regex?
+    def scan_regex_token: () -> Token::Regex?
 
     # @rbs () -> void
     def reset_first_position: () -> void

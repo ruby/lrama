@@ -87,6 +87,10 @@
 
 
 <%= output.percent_code("top") -%>
+<%- if output.lexer_context_enabled? -%>
+<%= output.lexer_context_defines_code %>
+<%- end -%>
+
 <%# b4_user_pre_prologue -%>
 <%= output.prologue -%>
 
@@ -387,6 +391,9 @@ typedef int yy_state_fast_t;
 #  ifndef YYSTACK_ALLOC_MAXIMUM
 #   define YYSTACK_ALLOC_MAXIMUM YYSIZE_MAXIMUM
 #  endif
+# endif
+
+   /* Error recovery needs heap allocation even with alloca stacks.  */
 #  if (defined __cplusplus && ! defined EXIT_SUCCESS \
        && ! ((defined YYMALLOC || defined malloc) \
              && (defined YYFREE || defined free)))
@@ -407,7 +414,6 @@ void *malloc (YYSIZE_T); /* INFRINGES ON USER NAME SPACE */
 void free (void *); /* INFRINGES ON USER NAME SPACE */
 #   endif
 #  endif
-# endif
 #endif /* 1 */
 
 #if (! defined yyoverflow \
@@ -578,6 +584,10 @@ static const <%= output.int_type_for(output.context.yydefact) %> yydefact[] =
 {
 <%= output.int_array_to_string(output.context.yydefact) %>
 };
+<%- if output.pslr_enabled? -%>
+
+<%= output.accepted_tokens_table %>
+<%- end -%>
 
 /* YYTABLE[YYPACT[STATE-NUM]] -- What to do in state STATE-NUM.  If
    positive, shift that token.  If negative, reduce the rule whose
@@ -672,6 +682,24 @@ static const <%= output.int_type_for(save_depths) %> yysyntaxdiag_depth[] =
 <%= output.int_array_to_string(save_depths) %>
 };
 
+<%- end -%>
+<%- if output.pslr_enabled? -%>
+<%= output.pslr_function_declarations %>
+
+<%= output.pslr_tables_and_functions %>
+<%- end -%>
+
+<%- if output.lexer_context_enabled? -%>
+<%= output.lexer_context_table_code %>
+<%- end -%>
+
+<%- if output.pslr_enabled? -%>
+#ifndef YYSETSTATE_CONTEXT
+# define YYSETSTATE_CONTEXT(CurrentState) ((void) 0)
+#endif
+#ifndef YYPSLR_SET_PARSER_STATE
+# define YYPSLR_SET_PARSER_STATE(State) ((void) 0)
+#endif
 <%- end -%>
 
 enum { YYENOMEM = -2 };
@@ -1003,6 +1031,19 @@ yypcontext_expected_tokens (const yypcontext_t *yyctx,
 {
   /* Actual size of YYARG. */
   int yycount = 0;
+<%- if output.pslr_enabled? -%>
+  int yyx;
+  for (yyx = 0; yyx < YYNTOKENS; ++yyx)
+    if (yyx != YYSYMBOL_YYerror && yyaccepts (*yyctx->yyssp, yyx))
+      {
+        if (!yyarg)
+          ++yycount;
+        else if (yycount == yyargn)
+          return 0;
+        else
+          yyarg[yycount++] = YY_CAST (yysymbol_kind_t, yyx);
+      }
+<%- else -%>
   int yyn = yypact[+*yyctx->yyssp];
   if (!yypact_value_is_default (yyn))
     {
@@ -1026,6 +1067,7 @@ yypcontext_expected_tokens (const yypcontext_t *yyctx,
               yyarg[yycount++] = YY_CAST (yysymbol_kind_t, yyx);
           }
     }
+<%- end -%>
   if (yyarg && yycount == 0 && 0 < yyargn)
     yyarg[0] = YYSYMBOL_YYEMPTY;
   return yycount;
@@ -1405,9 +1447,24 @@ typedef struct yy_term yy_term;
 struct yy_repair_terms {
   int id;
   int length;
+  int index;
+  int saved_char;
+  /* The saved lookahead follows the inserted tokens.  */
   yy_term terms[];
 };
 typedef struct yy_repair_terms yy_repair_terms;
+
+static void
+yy_discard_repair (yy_repair_terms *yyterms<%= output.user_formals %>)
+{
+  for (int yyi = yyterms->index; yyi <= yyterms->length; ++yyi)
+    {
+      yy_term *yyterm = &yyterms->terms[yyi];
+      yydestruct ("Cleanup: discarding lookahead", yyterm->kind,
+                  &yyterm->value, &yyterm->location<%= output.user_args %>);
+    }
+  YYFREE (yyterms);
+}
 
 static void
 yy_error_token_initialize (yysymbol_kind_t yykind, YYSTYPE * const yyvaluep, YYLTYPE * const yylocationp<%= output.user_formals %>)
@@ -1427,19 +1484,15 @@ yy_create_repair_terms(yy_repairs *reps<%= output.user_formals %>)
 {
   yy_repairs *r = reps;
   yy_repair_terms *rep_terms;
-  int count = 0;
+  int count = reps->repair_length;
 
-  while (r->prev_repair)
-  {
-    count++;
-    r = r->prev_repair;
-  }
-
-  rep_terms = (yy_repair_terms *) YYMALLOC (sizeof (yy_repair_terms) + sizeof (yy_term) * count);
+  rep_terms = (yy_repair_terms *) YYMALLOC (sizeof (yy_repair_terms) + sizeof (yy_term) * (count + 1));
+  if (!rep_terms)
+    return YY_NULLPTR;
   rep_terms->id = reps->id;
   rep_terms->length = count;
+  rep_terms->index = 0;
 
-  r = reps;
   while (r->prev_repair)
   {
     rep_terms->terms[count-1].kind = r->repair.term;
@@ -1489,9 +1542,38 @@ yy_free_repairs(yy_repairs *reps<%= output.user_formals %>)
     }
 }
 
+static yy_repairs *
+yy_new_repair (yy_state_t *states, yy_state_t *top, yy_repairs *parent, int id<%= output.user_formals %>)
+{
+  YYPTRDIFF_T used = top - states + 1;
+  yy_repairs *reps = (yy_repairs *) YYMALLOC (sizeof (yy_repairs));
+  if (!reps)
+    return YY_NULLPTR;
+  reps->stack_length = parent ? parent->stack_length : (used * 2 > 100 ? used * 2 : 100);
+  reps->states = (yy_state_t *) YYMALLOC (sizeof (yy_state_t) * reps->stack_length);
+  if (!reps->states)
+    {
+      YYFREE (reps);
+      return YY_NULLPTR;
+    }
+  YYCOPY (reps->states, states, used);
+  reps->state = reps->states + used - 1;
+  reps->id = id;
+  reps->next = YY_NULLPTR;
+  reps->prev_repair = parent;
+  reps->repair_length = parent ? parent->repair_length + 1 : 0;
+  return reps;
+}
+
 static int
 yy_process_repairs(yy_repairs *reps, yysymbol_kind_t token<%= output.user_formals %>)
 {
+#if defined YYSTACK_RELOCATE || defined yyoverflow
+  /* YYMAXDEPTH limits growth, not the space already on the stack.  */
+  const YYPTRDIFF_T yylimit = YYINITDEPTH > YYMAXDEPTH ? YYINITDEPTH : YYMAXDEPTH;
+#else
+  const YYPTRDIFF_T yylimit = YYINITDEPTH;
+#endif
   int yyn;
   int yystate = *reps->state;
   int yylen = 0;
@@ -1500,30 +1582,36 @@ yy_process_repairs(yy_repairs *reps, yysymbol_kind_t token<%= output.user_formal
   goto yyrecover_backup;
 
 yyrecover_newstate:
+#if !defined yyoverflow
+  /* yysetstate needs a free slot after the push, even when the repair buffer is larger.  */
+  if (reps->state - reps->states + 2 >= yylimit)
+    return 0;
+#endif
   if (reps->state - reps->states + 1 == reps->stack_length)
     {
       YYPTRDIFF_T used = reps->stack_length;
-      if (used >= YYMAXDEPTH)
+      YYPTRDIFF_T capacity = used * 2;
+      yy_state_t *states;
+      if (yylimit <= used)
         return 0;
-
-      YYPTRDIFF_T size = used > YYMAXDEPTH / 2 ? YYMAXDEPTH : 2 * used;
-      if (size > YYSIZE_MAXIMUM / YYSIZEOF (yy_state_t))
-        return 0;
-      yy_state_t *states = (yy_state_t *) YYMALLOC (size * sizeof (yy_state_t));
+      if (yylimit < capacity)
+        capacity = yylimit;
+      states = (yy_state_t *) YYMALLOC (sizeof (yy_state_t) * capacity);
       if (!states)
-        return 0;
-
+        return YYENOMEM;
       YYCOPY (states, reps->states, used);
       YYFREE (reps->states);
       reps->states = states;
       reps->state = states + used - 1;
-      reps->stack_length = size;
+      reps->stack_length = capacity;
     }
   reps->state += 1;
   *reps->state = (yy_state_t) yystate;
 
 
 yyrecover_backup:
+  if (yystate == YYFINAL)
+    return 1;
   yyn = yypact[yystate];
   if (yypact_value_is_default (yyn))
     goto yyrecover_default;
@@ -1559,6 +1647,8 @@ yyrecover_default:
 
 yyrecover_reduce:
   yylen = yyr2[yyn];
+  if (reps->state - reps->states < yylen)
+    goto yyrecover_errlab;
   /* YYPOPSTACK */
   reps->state -= yylen;
   yylen = 0;
@@ -1576,105 +1666,85 @@ yyrecover_errlab:
   return 0;
 }
 
-static yy_repair_terms *
-yyrecover(yy_state_t *yyss, yy_state_t *yyssp, int yychar<%= output.user_formals %>)
+static int
+yyrecover (yy_state_t *yyss, yy_state_t *yyssp, int yychar,
+           yy_repair_terms **yyterms<%= output.user_formals %>)
 {
   yysymbol_kind_t yytoken = YYTRANSLATE (yychar);
-  yy_repair_terms *rep_terms = YY_NULLPTR;
-  int count = 0;
+  yy_repairs *head = yy_new_repair (yyss, yyssp, YY_NULLPTR, 0<%= output.user_args %>);
+  yy_repairs *current, *tail = head;
+  int count = 1;
+  int yyrc = 0;
 
-  yy_repairs *head = (yy_repairs *) YYMALLOC (sizeof (yy_repairs));
-  yy_repairs *current = head;
-  yy_repairs *tail = head;
-  YYPTRDIFF_T stack_length = yyssp - yyss + 1;
-
-  head->id = count;
-  head->next = 0;
-  head->stack_length = stack_length;
-  head->states = (yy_state_t *) YYMALLOC (sizeof (yy_state_t) * (stack_length));
-  head->state = head->states + (yyssp - yyss);
-  YYCOPY (head->states, yyss, stack_length);
-  head->repair_length = 0;
-  head->prev_repair = 0;
-
-  count++;
-
-  while (current)
+  if (!head)
+    return YYENOMEM;
+  for (current = head; current; current = current->next)
     {
       int yystate = *current->state;
       int yyn = yypact[yystate];
-      stack_length = current->stack_length;
-      if (current->state - current->states + 1 == stack_length && stack_length < YYMAXDEPTH)
-        ++stack_length;
-      if (!yypact_value_is_default (yyn))
+      int yyx;
+      if (yypact_value_is_default (yyn))
+        continue;
+      for (yyx = 0; yyx < YYNTOKENS; ++yyx)
         {
-          int yyx;
-          for (yyx = 0; yyx < YYNTOKENS; ++yyx)
+          yy_repairs *reps;
+          if (yyx == YYSYMBOL_YYerror || (current == head && yyx == yytoken))
+            continue;
+          /* A default reduction may expose a shift outside this packed row.  */
+          if (!yydefact[yystate]
+              && (yyn + yyx < 0 || YYLAST < yyn + yyx || yycheck[yyn + yyx] != yyx))
+            continue;
+          /* Only the saved lookahead can end the input, and it costs no insertion.  */
+          if (yyx != yytoken
+              && (yyx == <%= output.eof_symbol.enum_name %>
+                  || current->repair_length >= YYMAXREPAIR(<%= output.parse_param_name %>)))
+            continue;
+
+          reps = yy_new_repair (current->states, current->state, current, count<%= output.user_args %>);
+          if (!reps)
             {
-              int yyindex = yyn + yyx;
-              if ((yyindex < 0 || YYLAST < yyindex)
-                  && (yyx != yytoken || !yydefact[yystate]))
-                continue;
-
-              if (yyx != YYSYMBOL_YYerror)
-                {
-                  if (current->repair_length + 1 > YYMAXREPAIR(<%= output.parse_param_name %>))
-                    continue;
-
-                  yy_repairs *reps = (yy_repairs *) YYMALLOC (sizeof (yy_repairs));
-                  reps->id = count;
-                  reps->next = 0;
-                  reps->stack_length = stack_length;
-                  reps->states = (yy_state_t *) YYMALLOC (sizeof (yy_state_t) * (stack_length));
-                  reps->state = reps->states + (current->state - current->states);
-                  YYCOPY (reps->states, current->states, current->state - current->states + 1);
-                  reps->repair_length = current->repair_length + 1;
-                  reps->prev_repair = current;
-                  reps->repair.type = inserting;
-                  reps->repair.term = (yysymbol_kind_t) yyx;
-
-                  /* Process PDA assuming next token is yyx */
-                  if (! yy_process_repairs (reps, (yysymbol_kind_t)yyx<%= output.user_args %>))
-                    {
-                      yy_free_repairs (reps<%= output.user_args %>);
-                      continue;
-                    }
-
-                  tail->next = reps;
-                  tail = reps;
-                  count++;
-
-                  if (yyx == yytoken)
-                    {
-                      rep_terms = yy_create_repair_terms (current<%= output.user_args %>);
-                      YYDPRINTF ((stderr, "repair_terms found. id: %d, length: %d\n", rep_terms->id, rep_terms->length));
-                      yy_print_repairs (current<%= output.user_args %>);
-                      yy_print_repair_terms (rep_terms<%= output.user_args %>);
-
-                      goto done;
-                    }
-
-                  YYDPRINTF ((stderr,
-                        "New repairs is enqueued. count: %d, yystate: %d, yyx: %d\n",
-                        count, yystate, yyx));
-                  yy_print_repairs (reps<%= output.user_args %>);
-                }
+              yyrc = YYENOMEM;
+              goto done;
             }
-        }
+          reps->repair.type = inserting;
+          reps->repair.term = (yysymbol_kind_t) yyx;
+          yyrc = yy_process_repairs (reps, reps->repair.term<%= output.user_args %>);
+          if (yyrc != 1)
+            {
+              yy_free_repairs (reps<%= output.user_args %>);
+              if (yyrc == YYENOMEM)
+                goto done;
+              continue;
+            }
 
-      current = current->next;
+          tail->next = reps;
+          tail = reps;
+          count++;
+          if (yyx == yytoken)
+            {
+              *yyterms = yy_create_repair_terms (current<%= output.user_args %>);
+              if (!*yyterms)
+                {
+                  yyrc = YYENOMEM;
+                  goto done;
+                }
+              YYDPRINTF ((stderr, "repair_terms found. id: %d, length: %d\n",
+                          (*yyterms)->id, (*yyterms)->length));
+              yy_print_repairs (current<%= output.user_args %>);
+              yy_print_repair_terms (*yyterms<%= output.user_args %>);
+              goto done;
+            }
+          YYDPRINTF ((stderr, "New repairs is enqueued. count: %d, yystate: %d, yyx: %d\n",
+                      count, yystate, yyx));
+          yy_print_repairs (reps<%= output.user_args %>);
+        }
     }
 
 done:
-
-  yy_free_repairs(head<%= output.user_args %>);
-
-  if (!rep_terms)
-    {
-      YYDPRINTF ((stderr, "repair_terms not found\n"));
-    }
-
-  return rep_terms;
+  yy_free_repairs (head<%= output.user_args %>);
+  if (!*yyterms)
+    YYDPRINTF ((stderr, "repair_terms not found\n"));
+  return yyrc == YYENOMEM ? YYENOMEM : 0;
 }
 <%- end -%>
 
@@ -1684,8 +1754,26 @@ done:
 | yyparse.  |
 `----------*/
 
+<%- if output.pslr_scanner_enabled? || output.pslr_pure_mode? -%>
+static int yypslr_parse (<%= output.parse_param %>);
+
 int
 yyparse (<%= output.parse_param %>)
+{
+  yypslr_scope yypslr_call;
+  int yypslr_result;
+  yypslr_enter (&yypslr_call);
+  yypslr_result = yypslr_parse (<%= output.parse_param_name %>);
+  YYPSLR_LEAVE (yypslr_call);
+  return yypslr_result;
+}
+
+static int
+yypslr_parse (<%= output.parse_param %>)
+<%- else -%>
+int
+yyparse (<%= output.parse_param %>)
+<%- end -%>
 {
 <%# b4_declare_scanner_communication_variables -%>
 /* Lookahead token kind.  */
@@ -1699,7 +1787,7 @@ int yychar;
 static const YYSTYPE yyval_default = {};
 (void) yyval_default;
 #else
-<%- if save_depths && output.error_reporting.needs_values? -%>
+<%- if output.error_recovery || (save_depths && output.error_reporting.needs_values?) -%>
 static const YYSTYPE yyval_default;
 <%- else -%>
 YY_INITIAL_VALUE (static const YYSTYPE yyval_default;)
@@ -1708,7 +1796,7 @@ YY_INITIAL_VALUE (static const YYSTYPE yyval_default;)
 YYSTYPE yylval YY_INITIAL_VALUE (= yyval_default);
 
 /* Location data for the lookahead symbol.  */
-static const YYLTYPE yyloc_default
+static YYLTYPE yyloc_default
 # if defined <%= upper %>LTYPE_IS_TRIVIAL && <%= upper %>LTYPE_IS_TRIVIAL
   = { 1, 1, 1, 1 }
 # endif
@@ -1774,9 +1862,6 @@ YYLTYPE yylloc = yyloc_default;
 #endif
 <%- if output.error_recovery -%>
   yy_repair_terms *rep_terms = 0;
-  yy_term term_backup;
-  int rep_terms_index;
-  int yychar_backup;
 <%- end -%>
 
 <%- unless output.parse_error_custom? -%>
@@ -1842,6 +1927,10 @@ yysetstate:
         YYNOMEM;
     }
 <%- end -%>
+<%- if output.pslr_enabled? -%>
+  YYSETSTATE_CONTEXT (yystate);
+  YYPSLR_SET_PARSER_STATE (yystate);
+<%- end -%>
   YY_STACK_PRINT (yyss, yyssp<%= output.user_args %>);
 
   if (yyss + yystacksize - 1 <= yyssp)
@@ -1892,7 +1981,6 @@ yysetstate:
         YYSTACK_RELOCATE (yyss_alloc, yyss);
         YYSTACK_RELOCATE (yyvs_alloc, yyvs);
         YYSTACK_RELOCATE (yyls_alloc, yyls);
-#  undef YYSTACK_RELOCATE
         if (yyss1 != yyssa)
           YYSTACK_FREE (yyss1);
       }
@@ -1934,41 +2022,33 @@ yybackup:
   /* Not known => get a lookahead token if don't already have one.  */
 
 <%- if output.error_recovery -%>
-  if (YYERROR_RECOVERY_ENABLED(<%= output.parse_param_name %>))
+  /* Finish a scheduled repair even if an action disabled further recovery.  */
+  if (yychar == YYEMPTY && rep_terms)
     {
-      if (yychar == YYEMPTY && rep_terms)
+      yy_term *yyterm = &rep_terms->terms[rep_terms->index];
+      yytoken = yyterm->kind;
+      yylval = yyterm->value;
+      yylloc = yyterm->location;
+      if (rep_terms->index < rep_terms->length)
         {
-
-          if (rep_terms_index < rep_terms->length)
-            {
-              YYDPRINTF ((stderr, "An error recovery token is used\n"));
-              yy_term term = rep_terms->terms[rep_terms_index];
-              yytoken = term.kind;
-              yylval = term.value;
-              yylloc = term.location;
+          YYDPRINTF ((stderr, "An error recovery token is used\n"));
 #ifdef YY_BEFORE_SHIFT
-              yyis_recovery_token = 1;
+          yyis_recovery_token = 1;
 #endif
-              yychar = yytranslate_inverted[yytoken];
-              YY_SYMBOL_PRINT ("Next error recovery token is", yytoken, &yylval, &yylloc<%= output.user_args %>);
-              rep_terms_index++;
-            }
-          else
-            {
-              YYDPRINTF ((stderr, "Error recovery is completed\n"));
-              yytoken = term_backup.kind;
-              yylval = term_backup.value;
-              yylloc = term_backup.location;
+          yychar = yytranslate_inverted[yytoken];
+          YY_SYMBOL_PRINT ("Next error recovery token is", yytoken, &yylval, &yylloc<%= output.user_args %>);
+          rep_terms->index++;
+        }
+      else
+        {
+          YYDPRINTF ((stderr, "Error recovery is completed\n"));
 #ifdef YY_BEFORE_SHIFT
-              yyis_recovery_token = 0;
+          yyis_recovery_token = 0;
 #endif
-              yychar = yychar_backup;
-              YY_SYMBOL_PRINT ("Next token is", yytoken, &yylval, &yylloc<%= output.user_args %>);
-
-              YYFREE (rep_terms);
-              rep_terms = 0;
-              yychar_backup = 0;
-            }
+          yychar = rep_terms->saved_char;
+          YY_SYMBOL_PRINT ("Next token is", yytoken, &yylval, &yylloc<%= output.user_args %>);
+          YYFREE (rep_terms);
+          rep_terms = YY_NULLPTR;
         }
     }
 <%- end -%>
@@ -2005,11 +2085,21 @@ yybackup:
       YY_SYMBOL_PRINT ("Next token is", yytoken, &yylval, &yylloc<%= output.user_args %>);
     }
 
+
   /* If the proper action on seeing token YYTOKEN is to reduce or to
      detect an error, take that action.  */
   yyn += yytoken;
   if (yyn < 0 || YYLAST < yyn || yycheck[yyn] != yytoken)
+<%- if output.pslr_enabled? -%>
+    {
+      /* Do not run the action of a default reduction before an error.  */
+      if (!yyaccepts (yystate, yytoken))
+        goto yyerrlab;
+      goto yydefault;
+    }
+<%- else -%>
     goto yydefault;
+<%- end -%>
   yyn = yytable[yyn];
   if (yyn <= 0)
     {
@@ -2091,12 +2181,17 @@ yyreduce:
           goto yysetstate;
         }
 #endif
+<%- if output.pslr_enabled? -%>
+      /* A state replacement also changes the scanner context.  */
+      goto yysetstate;
+<%- else -%>
       YY_IGNORE_USELESS_CAST_BEGIN
       *yyssp = YY_CAST (yy_state_t, yystate);
       YY_IGNORE_USELESS_CAST_END
       if (yystate == YYFINAL)
         YYACCEPT;
       goto yybackup;
+<%- end -%>
     }
 
 <%- end -%>
@@ -2197,20 +2292,15 @@ yyerrlab:
         char const *yymsgp = YY_("syntax error");
         int yysyntax_error_status;
         yysyntax_error_status = yysyntax_error (&yymsg_alloc, &yymsg, &yyctx<%= output.user_args %>);
-        if (yysyntax_error_status == 0)
-          yymsgp = yymsg;
-        else if (yysyntax_error_status == -1)
+        if (yysyntax_error_status == -1)
           {
             if (yymsg != yymsgbuf)
               YYSTACK_FREE (yymsg);
             yymsg = YY_CAST (char *,
                              YYSTACK_ALLOC (YY_CAST (YYSIZE_T, yymsg_alloc)));
             if (yymsg)
-              {
-                yysyntax_error_status
-                  = yysyntax_error (&yymsg_alloc, &yymsg, &yyctx<%= output.user_args %>);
-                yymsgp = yymsg;
-              }
+              yysyntax_error_status
+                = yysyntax_error (&yymsg_alloc, &yymsg, &yyctx<%= output.user_args %>);
             else
               {
                 yymsg = yymsgbuf;
@@ -2218,6 +2308,8 @@ yyerrlab:
                 yysyntax_error_status = YYENOMEM;
               }
           }
+        if (yysyntax_error_status == 0)
+          yymsgp = yymsg;
         yyerror (<%= output.yyerror_args %>, yymsgp);
         if (yysyntax_error_status == YYENOMEM)
           YYNOMEM;
@@ -2275,23 +2367,30 @@ yyerrorlab:
 `-------------------------------------------------------------*/
 yyerrlab1:
 <%- if output.error_recovery -%>
-  if (YYERROR_RECOVERY_ENABLED(<%= output.parse_param_name %>))
+  if (rep_terms)
     {
-      rep_terms = yyrecover (yyss, yyssp, yychar<%= output.user_args %>);
+      yy_discard_repair (rep_terms<%= output.user_args %>);
+      rep_terms = YY_NULLPTR;
+    }
+  if (yychar != YYEMPTY && YYERROR_RECOVERY_ENABLED(<%= output.parse_param_name %>))
+    {
+      if (yyrecover (yyss, yyssp, yychar, &rep_terms<%= output.user_args %>) == YYENOMEM)
+        YYNOMEM;
       if (rep_terms)
         {
-          for (int i = 0; i < rep_terms->length; i++)
+          yy_term *yysaved = &rep_terms->terms[rep_terms->length];
+          rep_terms->saved_char = yychar;
+          yysaved->kind = YYTRANSLATE (yychar);
+          yysaved->value = yylval;
+          yysaved->location = yylloc;
+          for (int yyi = 0; yyi < rep_terms->length; ++yyi)
             {
-              yy_term *term = &rep_terms->terms[i];
-              yy_error_token_initialize (term->kind, &term->value, &term->location<%= output.user_args %>);
+              yy_term *yyterm = &rep_terms->terms[yyi];
+              yyterm->value = yyval_default;
+              yyterm->location = yyloc_default;
+              yy_error_token_initialize (yyterm->kind, &yyterm->value, &yyterm->location<%= output.user_args %>);
             }
 
-          yychar_backup = yychar;
-          /* Can be packed into (the tail of) rep_terms? */
-          term_backup.kind = yytoken;
-          term_backup.value = yylval;
-          term_backup.location = yylloc;
-          rep_terms_index = 0;
           yychar = YYEMPTY;
 
           goto yybackup;
@@ -2389,6 +2488,10 @@ yyreturnlab:
 <%- if snapshot_aliases -%>
   yysyntaxdiag_free (&yyaliases);
 <%- end -%>
+<%- if output.error_recovery -%>
+  if (rep_terms)
+    yy_discard_repair (rep_terms<%= output.user_args %>);
+<%- end -%>
   if (yychar != YYEMPTY)
     {
       /* Make sure we have latest lookahead translation.  See comments at
@@ -2407,9 +2510,10 @@ yyreturnlab:
                   YY_ACCESSING_SYMBOL (+*yyssp), yyvsp, yylsp<%= output.user_args %>);
       YYPOPSTACK (1);
     }
-#ifndef yyoverflow
+#if !defined yyoverflow && defined YYSTACK_RELOCATE
   if (yyss != yyssa)
     YYSTACK_FREE (yyss);
+# undef YYSTACK_RELOCATE
 #endif
 <%- unless output.parse_error_custom? -%>
   if (yymsg != yymsgbuf)
@@ -2423,4 +2527,3 @@ yyreturnlab:
 #line <%= output.aux.epilogue_first_lineno - 1 %> <%= output.quoted_grammar_file_path %>
 <%= output.aux.epilogue -%>
 <%- end -%>
-

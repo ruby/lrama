@@ -18,6 +18,30 @@ RSpec.describe Lrama::Context do
     expect(context.yytranslate[300]).to eq(grammar.find_symbol_by_s_value!(%q('\x41')).number)
   end
 
+  it 'lists the tokens which a state accepts, without errors of %nonassoc' do
+    grammar = Lrama::Parser.new(<<~'GRAMMAR', "accepted.y").parse
+      %define lr.type pslr
+      %nonassoc '='
+      %%
+      start: expr;
+      expr: 'n' | expr '=' expr;
+    GRAMMAR
+    grammar.prepare
+    grammar.validate!
+    states = Lrama::States.new(grammar, Lrama::Tracer.new(Lrama::Logger.new))
+    states.compute
+    states.compute_pslr
+    accepted = Lrama::Context.new(states).accepted_token_bits.map do |bits|
+      states.terms.select { |term| bits[term.number] == 1 }.map(&:display_name)
+    end
+    after = ->(*names) { names.inject(states.states.first) { |state, name| state.transition(grammar.find_symbol_by_s_value!(name)) }.id }
+
+    expect(accepted[0]).to eq(["'n'"])
+    expect(accepted[after.call("'n'")]).to eq([])
+    expect(accepted[after.call("expr")]).to eq(['"end of file"', "'='"])
+    expect(accepted[after.call("expr", "'='", "expr")]).to eq(['"end of file"'])
+  end
+
   it 'keeps additional aliases as distinct anonymous tokens with valid enums' do
     grammar = Lrama::Parser.new(<<~'GRAMMAR', "redeclared_alias.y").parse
       %token <i> PLUS "+"

@@ -41,6 +41,7 @@ SimpleCov.start do
 end
 
 require "lrama"
+require_relative "support/pslr_family_helper"
 
 module RSpecHelper
   def symbol_id(name, kind: :ident)

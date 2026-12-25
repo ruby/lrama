@@ -123,6 +123,27 @@ module Lrama
         term? && id.char?
       end
 
+      # @rbs () -> Integer
+      def character_code
+        code = Lexer::Token::Char.codepoint(name)
+        raise "Unknown Char s_value #{name}" unless code
+
+        unless (1..255).cover?(code)
+          raise "Invalid character: `#{name}`. Character code must be between 1 and 255."
+        end
+
+        code
+      end
+
+      # @rbs () -> String?
+      def string_literal
+        name[1..-2].to_s.gsub(/\\(?:[0-7]{1,3}|x[0-9a-fA-F]+|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}|.)/) do |escape|
+          code = Lexer::Token::Char.codepoint("'#{escape}'")
+          return unless code && code < 128
+          code.chr
+        end
+      end
+
       # @rbs () -> bool
       def eof_symbol?
         !!@eof_symbol

@@ -81,6 +81,16 @@ module Lrama
           @created_lhs[node.expression] = Grammar::Symbol::Id.new(name: name, kind: :ident)
         end
 
+        # Argument symbol names of each parameterized rule expansion.
+        # Used by LexerContextClassifier to inherit context from arguments.
+        #
+        # @rbs () -> Hash[String, Array[String]]
+        def expansion_args
+          @instantiations.transform_values do |node|
+            node.args.map { |arg| (arg.is_a?(Node::RuleRhs::InstantiateRule) && created_lhs(arg)&.name) || arg.name }
+          end
+        end
+
         # @rbs () -> Array[Rule]
         def redefined_rules
           @rules.select { |rule| @rules.count { |r| r.name == rule.name && r.required_parameters_count == rule.required_parameters_count } > 1 }

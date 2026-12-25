@@ -2,6 +2,7 @@
 # frozen_string_literal: true
 
 require_relative "grammar_printer/names"
+require_relative "lexer_context_classifier"
 require_relative "preprocessed_grammar_header"
 
 module Lrama
@@ -10,6 +11,11 @@ module Lrama
       Grammar::Node::DestructorDecl => "%destructor",
       Grammar::Node::PrinterDecl => "%printer",
       Grammar::Node::ErrorTokenDecl => "%error-token"
+    }.freeze #: Hash[Class, String]
+    PARAM_DIRECTIVES = {
+      Grammar::Node::ParamDecl => "%param",
+      Grammar::Node::LexParamDecl => "%lex-param",
+      Grammar::Node::ParseParamDecl => "%parse-param"
     }.freeze #: Hash[Class, String]
     DEFINE_VALUE = /\A(?:#{Lexer::IDENTIFIER_PATTERN}|"(?:\\.|[^"\\\n])*")\z/.freeze #: Regexp
 
@@ -54,6 +60,8 @@ module Lrama
       case node
       when Grammar::Node::TokenDecl, Grammar::Node::PrecedenceDecl, Grammar::Node::NoStdlibDecl
         source_text(node.location)
+      when Grammar::Node::TokenPatternDecl
+        ["%token-pattern", node.tag&.s_value, source_text(node.location)].compact.join(" ")
       when Grammar::Node::TypeDecl
         symbol_declaration("%type", node.symbols)
       when Grammar::Node::NtermDecl
@@ -76,12 +84,12 @@ module Lrama
         "%code #{node.id.s_value} {#{node.code.s_value}}"
       when Grammar::Node::InitialActionDecl
         "%initial-action {#{node.code.s_value}}"
-      when Grammar::Node::ParamDecl
-        "%param #{node.params.map { |param| "{#{param.s_value}}" }.join(" ")}"
-      when Grammar::Node::LexParamDecl
-        "%lex-param #{node.params.map { |param| "{#{param.s_value}}" }.join(" ")}"
-      when Grammar::Node::ParseParamDecl
-        "%parse-param #{node.params.map { |param| "{#{param.s_value}}" }.join(" ")}"
+      when Grammar::Node::TokenActionDecl
+        "%token-action #{node.id.s_value} {#{node.code.s_value}}"
+      when Grammar::Node::LexPrecDecl
+        "%lex-prec #{source_text(node.location)}"
+      when Grammar::Node::ParamDecl, Grammar::Node::LexParamDecl, Grammar::Node::ParseParamDecl
+        "#{PARAM_DIRECTIVES.fetch(node.class)} #{node.params.map { |param| "{#{param.s_value}}" }.join(" ")}"
       when Grammar::Node::DestructorDecl, Grammar::Node::PrinterDecl, Grammar::Node::ErrorTokenDecl
         directive = SYMBOL_DIRECTIVES.fetch(node.class)
         symbols = node.ident_or_tags.map { |token| @names.output(token.s_value) }
@@ -97,6 +105,7 @@ module Lrama
       io.puts "%locations" if @grammar.locations && !includes_locations
       print_command_line_defines(io)
       print_generated_types(io)
+      print_inherited_lexer_contexts(io)
     end
 
     # @rbs (IO | StringIO io) -> void
@@ -127,6 +136,27 @@ module Lrama
       @grammar.nterms.each do |symbol|
         if (tag = symbol.tag) && !declared_types.include?(symbol.name) && (generated.key?(symbol.name) || @shared.include?(symbol))
           io.puts "%type #{tag.s_value} #{@names.output(symbol.name)}"
+        end
+      end
+    end
+
+    # Flattened rules no longer carry the arguments used to infer their context.
+    # @rbs (IO | StringIO io) -> void
+    def print_inherited_lexer_contexts(io)
+      contexts = @grammar.lexer_contexts
+      expansions = @grammar.parameterized_expansion_args
+      return if contexts.empty? || expansions.empty?
+
+      classifier = LexerContextClassifier.new(contexts, expansions)
+      @grammar.nterms.each do |symbol|
+        next unless expansions.key?(symbol.name)
+
+        mask = classifier.classify_symbol_context(symbol)
+        contexts.each_value do |context|
+          next if (mask & context.bitmask).zero?
+          next if context.symbols.any? { |token| token.s_value == symbol.name }
+
+          io.puts "%lexer-context #{context.name} #{@names.output(symbol.name)}"
         end
       end
     end

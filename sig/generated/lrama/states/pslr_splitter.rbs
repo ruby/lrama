@@ -1,0 +1,114 @@
+# Generated from lib/lrama/states/pslr_splitter.rb with RBS::Inline
+
+module Lrama
+  class States
+    # PSLR(1) state splitting. Definition numbers refer to Denny's dissertation.
+    # An isocore must agree on the inadequacies of IELR(1) and have a compatible
+    # pseudo-scanner, which depends on all lookaheads and not only on annotated ones.
+    #
+    # The final states depend on the order in which lookaheads are merged, so states
+    # and transitions are visited in the order of the definitions.
+    class PslrSplitter
+      type kernel_lookaheads = LookaheadLanes::kernel_lookaheads
+
+      type contributions = Array[Array[State::InadequacyAnnotation::action]?]
+
+      @states: Array[State]
+
+      @successors: Array[Array[LookaheadLanes::lane]]
+
+      @compatibility: PslrCompatibility?
+
+      @canonical: bool
+
+      @copy: ^(State) -> State
+
+      @lalr_states: Array[State]
+
+      @lalr_targets: Array[Array[Integer]]
+
+      @originals: Array[Integer]
+
+      @isocores: Array[Array[Integer]]
+
+      @targets: Array[Array[Integer]]
+
+      @lookaheads: Array[kernel_lookaheads?]
+
+      @contexts: Array[Integer?]
+
+      @masks: Array[kernel_lookaheads]
+
+      @context_numbers: Array[Hash[kernel_lookaheads, Integer]]
+
+      @context_lookaheads: Array[Array[kernel_lookaheads]]
+
+      @compatible: Array[Array[Array[bool?]?]]
+
+      @contributions: Array[Array[contributions?]]
+
+      @filtered_contributions: Array[Hash[kernel_lookaheads, contributions]]
+
+      # `states` must be the LALR(1) states of `lanes`. The block appends a copy of an
+      # LALR(1) state to `states` and returns it. States merge only if their lookahead
+      # sets are the same when `canonical` is true.
+      #
+      # @rbs (Array[State] states, LookaheadLanes lanes, PslrCompatibility? compatibility, canonical: bool) { (State) -> State } -> void
+      def initialize: (Array[State] states, LookaheadLanes lanes, PslrCompatibility? compatibility, canonical: bool) { (State) -> State } -> void
+
+      # Definition 3.45 (split_states)
+      #
+      # @rbs () -> void
+      def split: () -> void
+
+      private
+
+      # Definition 3.47 (compute_state)
+      #
+      # @rbs (Integer id, Integer position) -> void
+      def compute_state: (Integer id, Integer position) -> void
+
+      # @rbs (Integer id, kernel_lookaheads lookaheads, Integer context) -> void
+      def update_lookaheads: (Integer id, kernel_lookaheads lookaheads, Integer context) -> void
+
+      # Definition 3.46 (merge_lookaheads)
+      #
+      # @rbs (Integer id, Integer original, kernel_lookaheads incoming) -> void
+      def merge_lookaheads: (Integer id, Integer original, kernel_lookaheads incoming) -> void
+
+      # @rbs (Integer original) -> Integer
+      def create_isocore: (Integer original) -> Integer
+
+      # Definition 3.43 (is_compatible), extended by the comparison of pseudo-scanners
+      #
+      # @rbs (Integer id, Integer original, kernel_lookaheads incoming, Integer context) -> bool
+      def compatible?: (Integer id, Integer original, kernel_lookaheads incoming, Integer context) -> bool
+
+      # @rbs (Integer original, Integer left, Integer right) -> bool
+      def same_scanners?: (Integer original, Integer left, Integer right) -> bool
+
+      # @rbs (Integer original, Integer left, Integer right) -> bool
+      def same_contributions?: (Integer original, Integer left, Integer right) -> bool
+
+      # Annotations are fixed during state splitting.
+      #
+      # @rbs (Integer original, Integer context) -> contributions
+      def dominant_contributions: (Integer original, Integer context) -> contributions
+
+      # @rbs (Integer original, kernel_lookaheads lookaheads) -> Integer
+      def context_number: (Integer original, kernel_lookaheads lookaheads) -> Integer
+
+      # @rbs (State state) -> kernel_lookaheads
+      def compared_lookaheads: (State state) -> kernel_lookaheads
+
+      # @rbs (Integer id) -> kernel_lookaheads
+      def lalr_lookaheads: (Integer id) -> kernel_lookaheads
+
+      # @rbs (State state, kernel_lookaheads lookaheads) -> State::lookahead_set
+      def item_lookahead_set: (State state, kernel_lookaheads lookaheads) -> State::lookahead_set
+
+      # @rbs () -> void
+      def apply: () -> void
+    end
+  end
+end

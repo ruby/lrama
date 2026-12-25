@@ -1,0 +1,461 @@
+tables	lib/lrama/grammar/lex_prec.rb:149	false -> true	0	def identity_precedes?(winner, loser, track: false)
+tables	lib/lrama/grammar/lex_prec.rb:150	== -> !=	0	return true if winner == loser
+none	lib/lrama/grammar/lex_prec.rb:150	delete	0	return true if winner == loser	no effect on results
+tables	lib/lrama/grammar/lex_prec.rb:150	if -> unless	0	return true if winner == loser
+none	lib/lrama/grammar/lex_prec.rb:150	true -> false	0	return true if winner == loser	no effect on results
+tables	lib/lrama/grammar/lex_prec.rb:152	any? -> all?	0	@rules.each_with_index.any? do |rule, i|
+tables	lib/lrama/grammar/lex_prec.rb:153	&& -> ||	0	if IDENTITY_OPERATORS.include?(rule.operator) &&
+tables	lib/lrama/grammar/lex_prec.rb:153	if -> unless	0	if IDENTITY_OPERATORS.include?(rule.operator) &&
+tables	lib/lrama/grammar/lex_prec.rb:154	&& -> ||	0	rule.left_name == loser &&
+tables	lib/lrama/grammar/lex_prec.rb:154	== -> !=	0	rule.left_name == loser &&
+tables	lib/lrama/grammar/lex_prec.rb:155	== -> !=	0	rule.right_name == winner
+tables	lib/lrama/grammar/lex_prec.rb:156	if -> unless	0	mark_used(i) if track
+tables	lib/lrama/grammar/lex_prec.rb:157	true -> false	0	true
+tables	lib/lrama/grammar/lex_prec.rb:159	false -> true	0	false
+none	lib/lrama/grammar/lex_prec.rb:180	&& -> ||	0	RIGHT_TOKEN_LENGTH_OPERATORS.include?(r.operator) &&	unused method
+none	lib/lrama/grammar/lex_prec.rb:181	&& -> ||	0	((r.left_name == token1 && r.right_name == token2) ||	unused method
+none	lib/lrama/grammar/lex_prec.rb:181	== -> !=	0	((r.left_name == token1 && r.right_name == token2) ||	unused method
+none	lib/lrama/grammar/lex_prec.rb:181	== -> !=	1	((r.left_name == token1 && r.right_name == token2) ||	unused method
+none	lib/lrama/grammar/lex_prec.rb:181	|| -> &&	0	((r.left_name == token1 && r.right_name == token2) ||	unused method
+none	lib/lrama/grammar/lex_prec.rb:182	&& -> ||	0	(r.left_name == token2 && r.right_name == token1))	unused method
+none	lib/lrama/grammar/lex_prec.rb:182	== -> !=	0	(r.left_name == token2 && r.right_name == token1))	unused method
+none	lib/lrama/grammar/lex_prec.rb:182	== -> !=	1	(r.left_name == token2 && r.right_name == token1))	unused method
+none	lib/lrama/grammar/lex_prec.rb:192	any? -> all?	0	@rules.any? do |rule|	unused method
+none	lib/lrama/grammar/lex_prec.rb:193	&& -> ||	0	operators.include?(rule.operator) &&	unused method
+none	lib/lrama/grammar/lex_prec.rb:194	&& -> ||	0	((rule.left_name == token1 && rule.right_name == token2) ||	unused method
+none	lib/lrama/grammar/lex_prec.rb:194	== -> !=	0	((rule.left_name == token1 && rule.right_name == token2) ||	unused method
+none	lib/lrama/grammar/lex_prec.rb:194	== -> !=	1	((rule.left_name == token1 && rule.right_name == token2) ||	unused method
+none	lib/lrama/grammar/lex_prec.rb:194	|| -> &&	0	((rule.left_name == token1 && rule.right_name == token2) ||	unused method
+none	lib/lrama/grammar/lex_prec.rb:195	&& -> ||	0	(rule.left_name == token2 && rule.right_name == token1))	unused method
+none	lib/lrama/grammar/lex_prec.rb:195	== -> !=	0	(rule.left_name == token2 && rule.right_name == token1))	unused method
+none	lib/lrama/grammar/lex_prec.rb:195	== -> !=	1	(rule.left_name == token2 && rule.right_name == token1))	unused method
+none	lib/lrama/grammar/lex_tie.rb:65	| -> &	0	merged = left_set | right_set	unused method
+none	lib/lrama/grammar/lex_tie.rb:95	< -> <=	0	if current.nil? || current.specificity < specificity	open decision
+tables	lib/lrama/grammar/lex_tie.rb:95	|| -> &&	0	if current.nil? || current.specificity < specificity
+tables	lib/lrama/grammar/lex_tie.rb:98	!= -> ==	0	elsif current.specificity == specificity && current.kind != declaration.kind
+tables	lib/lrama/grammar/lex_tie.rb:98	&& -> ||	0	elsif current.specificity == specificity && current.kind != declaration.kind
+tables	lib/lrama/grammar/lex_tie.rb:98	== -> !=	0	elsif current.specificity == specificity && current.kind != declaration.kind
+tables	lib/lrama/grammar/lex_tie.rb:104	if -> unless	0	if pair = conflicts.first
+tables	lib/lrama/grammar/lex_tie.rb:113	|| -> &&	0	@ties[name]&.dup || Set[name]
+none	lib/lrama/grammar/lex_tie.rb:118	== -> !=	0	@ties.key?(left) ? @ties.fetch(left).include?(right) : left == right	no effect on results
+none	lib/lrama/grammar/lex_tie.rb:140	&& -> ||	0	next unless left_group && right_group	no effect on results
+none	lib/lrama/grammar/lex_tie.rb:140	delete	0	next unless left_group && right_group	no effect on results
+tables	lib/lrama/grammar/lex_tie.rb:140	unless -> if	0	next unless left_group && right_group
+tables	lib/lrama/grammar/lex_tie.rb:147	== -> !=	0	next if left == right
+none	lib/lrama/grammar/lex_tie.rb:147	delete	0	next if left == right	no effect on results
+tables	lib/lrama/grammar/lex_tie.rb:147	if -> unless	0	next if left == right
+tables	lib/lrama/grammar/lex_tie.rb:150	&& -> ||	0	next if specificity < 3 && !conflict_pairs.include?(pair)
+tables	lib/lrama/grammar/lex_tie.rb:150	< -> <=	0	next if specificity < 3 && !conflict_pairs.include?(pair)
+tables	lib/lrama/grammar/lex_tie.rb:150	delete	0	next if specificity < 3 && !conflict_pairs.include?(pair)
+tables	lib/lrama/grammar/lex_tie.rb:150	if -> unless	0	next if specificity < 3 && !conflict_pairs.include?(pair)
+tables	lib/lrama/grammar/lex_tie.rb:161	== -> !=	0	return token_names if group.kind == :all
+none	lib/lrama/grammar/lex_tie.rb:161	delete	0	return token_names if group.kind == :all	specific to Lrama
+tables	lib/lrama/grammar/lex_tie.rb:161	if -> unless	0	return token_names if group.kind == :all
+tables	lib/lrama/grammar/lex_tie.rb:168	&& -> ||	0	return 3 if left.kind == :token && right.kind == :token
+tables	lib/lrama/grammar/lex_tie.rb:168	== -> !=	0	return 3 if left.kind == :token && right.kind == :token
+tables	lib/lrama/grammar/lex_tie.rb:168	== -> !=	1	return 3 if left.kind == :token && right.kind == :token
+tables	lib/lrama/grammar/lex_tie.rb:168	delete	0	return 3 if left.kind == :token && right.kind == :token
+tables	lib/lrama/grammar/lex_tie.rb:168	if -> unless	0	return 3 if left.kind == :token && right.kind == :token
+tables	lib/lrama/grammar/lex_tie.rb:169	&& -> ||	0	return 0 if left.kind == :all && right.kind == :all
+tables	lib/lrama/grammar/lex_tie.rb:169	== -> !=	0	return 0 if left.kind == :all && right.kind == :all
+tables	lib/lrama/grammar/lex_tie.rb:169	== -> !=	1	return 0 if left.kind == :all && right.kind == :all
+tables	lib/lrama/grammar/lex_tie.rb:169	delete	0	return 0 if left.kind == :all && right.kind == :all
+tables	lib/lrama/grammar/lex_tie.rb:169	if -> unless	0	return 0 if left.kind == :all && right.kind == :all
+tables	lib/lrama/grammar/lex_tie.rb:170	== -> !=	0	return 2 if left.kind == :token || right.kind == :token
+tables	lib/lrama/grammar/lex_tie.rb:170	== -> !=	1	return 2 if left.kind == :token || right.kind == :token
+tables	lib/lrama/grammar/lex_tie.rb:170	delete	0	return 2 if left.kind == :token || right.kind == :token
+tables	lib/lrama/grammar/lex_tie.rb:170	if -> unless	0	return 2 if left.kind == :token || right.kind == :token
+tables	lib/lrama/grammar/lex_tie.rb:170	|| -> &&	0	return 2 if left.kind == :token || right.kind == :token
+tables	lib/lrama/grammar/lex_tie.rb:183	== -> !=	0	ordered = decisions.sort_by { |_, decision| [-decision.specificity, decision.kind == :tie ? 1 : 0] }
+tables	lib/lrama/grammar/lex_tie.rb:186	== -> !=	0	if decision.kind == :tie
+tables	lib/lrama/grammar/lex_tie.rb:188	&& -> ||	0	elsif parents.key?(left) && parents.key?(right) && root(parents, left) == root(parents, right)
+tables	lib/lrama/grammar/lex_tie.rb:188	&& -> ||	1	elsif parents.key?(left) && parents.key?(right) && root(parents, left) == root(parents, right)
+tables	lib/lrama/grammar/lex_tie.rb:188	== -> !=	0	elsif parents.key?(left) && parents.key?(right) && root(parents, left) == root(parents, right)
+tables	lib/lrama/grammar/lex_tie.rb:201	&& -> ||	0	next unless decision.kind == :no_tie && !overridden.include?(pair)
+tables	lib/lrama/grammar/lex_tie.rb:201	== -> !=	0	next unless decision.kind == :no_tie && !overridden.include?(pair)
+tables	lib/lrama/grammar/lex_tie.rb:201	delete	0	next unless decision.kind == :no_tie && !overridden.include?(pair)
+tables	lib/lrama/grammar/lex_tie.rb:201	unless -> if	0	next unless decision.kind == :no_tie && !overridden.include?(pair)
+tables	lib/lrama/grammar/lex_tie.rb:203	if -> unless	0	if tied?(pair[0], pair[1])
+tables	lib/lrama/grammar/lex_tie.rb:213	!= -> ==	0	while parents[name] != name
+tables	lib/lrama/grammar/lex_tie.rb:224	== -> !=	0	return if left_root == right_root
+none	lib/lrama/grammar/lex_tie.rb:224	delete	0	return if left_root == right_root	no effect on results
+tables	lib/lrama/grammar/lex_tie.rb:224	if -> unless	0	return if left_root == right_root
+none	lib/lrama/grammar/lex_tie.rb:231	<= -> <	0	left <= right ? [left, right] : [right, left]	no effect on results
+none	lib/lrama/length_precedences.rb:39	== -> !=	0	@table = @resolution_table.transform_values {|value| value == PREFER_NEW }	unused method
+tables	lib/lrama/length_precedences.rb:44	== -> !=	0	resolution(old_token, new_token) == PREFER_NEW
+parser	lib/lrama/length_precedences.rb:54	== -> !=	0	resolution(old_token, new_token, fallback: true) == PREFER_NEW
+parser	lib/lrama/length_precedences.rb:54	true -> false	0	resolution(old_token, new_token, fallback: true) == PREFER_NEW
+none	lib/lrama/length_precedences.rb:60	== -> !=	0	resolution(old_token, new_token) == PREFER_OLD	unused method
+tables	lib/lrama/length_precedences.rb:64	false -> true	0	def resolution(old_token, new_token, fallback: false, track: false)
+tables	lib/lrama/length_precedences.rb:64	false -> true	1	def resolution(old_token, new_token, fallback: false, track: false)
+tables	lib/lrama/length_precedences.rb:66	== -> !=	0	return PREFER_NEW if old_token == new_token
+tables	lib/lrama/length_precedences.rb:66	delete	0	return PREFER_NEW if old_token == new_token
+tables	lib/lrama/length_precedences.rb:66	if -> unless	0	return PREFER_NEW if old_token == new_token
+parser	lib/lrama/length_precedences.rb:67	delete	0	return PREFER_NEW if fallback
+tables	lib/lrama/length_precedences.rb:67	if -> unless	0	return PREFER_NEW if fallback
+tables	lib/lrama/length_precedences.rb:72	&& -> ||	0	if track && (rule_idx = @rule_index_table[[old_token, new_token]])
+tables	lib/lrama/length_precedences.rb:72	if -> unless	0	if track && (rule_idx = @rule_index_table[[old_token, new_token]])
+tables	lib/lrama/length_precedences.rb:135	if -> unless	0	if existing.nil?
+tables	lib/lrama/length_precedences.rb:142	== -> !=	0	return if existing == value
+tables	lib/lrama/length_precedences.rb:142	delete	0	return if existing == value
+tables	lib/lrama/length_precedences.rb:142	if -> unless	0	return if existing == value
+none	lib/lrama/scanner_fsa.rb:57	delete	0	return nil unless state&.accepting?	unused method
+none	lib/lrama/scanner_fsa.rb:57	unless -> if	0	return nil unless state&.accepting?	unused method
+none	lib/lrama/scanner_fsa.rb:66	delete	0	return [] unless state	unused method
+none	lib/lrama/scanner_fsa.rb:66	unless -> if	0	return [] unless state	unused method
+none	lib/lrama/scanner_fsa.rb:80	delete	0	break unless current_state	unused method
+none	lib/lrama/scanner_fsa.rb:80	unless -> if	0	break unless current_state	unused method
+none	lib/lrama/scanner_fsa.rb:83	delete	0	break unless next_state_id	unused method
+none	lib/lrama/scanner_fsa.rb:83	unless -> if	0	break unless next_state_id	unused method
+none	lib/lrama/scanner_fsa.rb:88	if -> unless	0	if next_state.accepting?	unused method
+none	lib/lrama/scanner_fsa.rb:113	delete	0	next if shorter_names.empty?	no effect on results
+tables	lib/lrama/scanner_fsa.rb:113	if -> unless	0	next if shorter_names.empty?
+tables	lib/lrama/scanner_fsa.rb:120	delete	0	next if visited.include?(state_id)
+tables	lib/lrama/scanner_fsa.rb:120	if -> unless	0	next if visited.include?(state_id)
+none	lib/lrama/scanner_fsa.rb:124	delete	0	next unless state	no effect on results
+tables	lib/lrama/scanner_fsa.rb:124	unless -> if	0	next unless state
+tables	lib/lrama/scanner_fsa.rb:128	!= -> ==	0	pairs << pair_key(left, right) if left != right
+tables	lib/lrama/scanner_fsa.rb:128	if -> unless	0	pairs << pair_key(left, right) if left != right
+none	lib/lrama/scanner_fsa.rb:146	<= -> <	0	left <= right ? [left, right] : [right, left]	no effect on results
+none	lib/lrama/scanner_fsa.rb:153	delete	0	return if @token_patterns.empty?	no effect on results
+tables	lib/lrama/scanner_fsa.rb:153	if -> unless	0	return if @token_patterns.empty?
+tables	lib/lrama/scanner_fsa.rb:228	if -> unless	0	raise PatternError, "duplicate pattern definition" if @pattern_references.key?(token_pattern.name)
+tables	lib/lrama/scanner_fsa.rb:278	if -> unless	0	raise PatternError, "empty patterns are not allowed" if pattern.empty?
+tables	lib/lrama/scanner_fsa.rb:279	unless -> if	0	raise PatternError, "non-ASCII characters are not supported in byte-oriented patterns" unless pattern.ascii_only?
+tables	lib/lrama/scanner_fsa.rb:282	< -> <=	0	raise PatternError, "unexpected trailing input at offset #{pos}" if pos < pattern.length
+tables	lib/lrama/scanner_fsa.rb:282	if -> unless	0	raise PatternError, "unexpected trailing input at offset #{pos}" if pos < pattern.length
+tables	lib/lrama/scanner_fsa.rb:283	if -> unless	0	raise PatternError, "nullable patterns are not allowed" if fragment.nullable
+tables	lib/lrama/scanner_fsa.rb:291	unless -> if	0	raise PatternError, empty_sequence_message(stop_char) unless fragment
+tables	lib/lrama/scanner_fsa.rb:295	&& -> ||	0	while pos < pattern.length && pattern[pos] == "|"
+none	lib/lrama/scanner_fsa.rb:295	< -> <=	0	while pos < pattern.length && pattern[pos] == "|"	malformed pattern
+tables	lib/lrama/scanner_fsa.rb:295	== -> !=	0	while pos < pattern.length && pattern[pos] == "|"
+tables	lib/lrama/scanner_fsa.rb:298	unless -> if	0	raise PatternError, "empty alternatives are not allowed" unless fragment
+none	lib/lrama/scanner_fsa.rb:304	&& -> ||	0	raise PatternError, "unclosed group" unless pos < pattern.length && pattern[pos] == stop_char	malformed pattern
+none	lib/lrama/scanner_fsa.rb:304	< -> <=	0	raise PatternError, "unclosed group" unless pos < pattern.length && pattern[pos] == stop_char	malformed pattern
+tables	lib/lrama/scanner_fsa.rb:304	== -> !=	0	raise PatternError, "unclosed group" unless pos < pattern.length && pattern[pos] == stop_char
+tables	lib/lrama/scanner_fsa.rb:304	unless -> if	0	raise PatternError, "unclosed group" unless pos < pattern.length && pattern[pos] == stop_char
+none	lib/lrama/scanner_fsa.rb:307	&& -> ||	0	elsif pos < pattern.length && pattern[pos] == ")"	malformed pattern
+none	lib/lrama/scanner_fsa.rb:307	< -> <=	0	elsif pos < pattern.length && pattern[pos] == ")"	malformed pattern
+none	lib/lrama/scanner_fsa.rb:307	== -> !=	0	elsif pos < pattern.length && pattern[pos] == ")"	malformed pattern
+none	lib/lrama/scanner_fsa.rb:319	< -> <=	0	while i < pattern.length	malformed pattern
+tables	lib/lrama/scanner_fsa.rb:321	== -> !=	0	break if char == "|" || char == stop_char
+tables	lib/lrama/scanner_fsa.rb:321	== -> !=	1	break if char == "|" || char == stop_char
+tables	lib/lrama/scanner_fsa.rb:321	delete	0	break if char == "|" || char == stop_char
+tables	lib/lrama/scanner_fsa.rb:321	if -> unless	0	break if char == "|" || char == stop_char
+tables	lib/lrama/scanner_fsa.rb:321	|| -> &&	0	break if char == "|" || char == stop_char
+tables	lib/lrama/scanner_fsa.rb:323	if -> unless	0	if QUANTIFIERS.include?(char)
+none	lib/lrama/scanner_fsa.rb:332	delete	0	return [nil, i] if fragments.empty?	no effect on results
+tables	lib/lrama/scanner_fsa.rb:332	if -> unless	0	return [nil, i] if fragments.empty?
+tables	lib/lrama/scanner_fsa.rb:339	unless -> if	0	raise PatternError, "quantifier #{pattern[offset]} without preceding element at offset #{offset}" unless fragment
+tables	lib/lrama/scanner_fsa.rb:341	if -> unless	0	if QUANTIFIERS.include?(pattern[offset + 1])
+tables	lib/lrama/scanner_fsa.rb:356	unless -> if	0	raise PatternError, "unclosed character class at offset #{offset}" unless class_end
+tables	lib/lrama/scanner_fsa.rb:388	unless -> if	0	raise PatternError, "unclosed pattern reference at offset #{offset}" unless close
+tables	lib/lrama/scanner_fsa.rb:391	unless -> if	0	unless name&.match?(/\A[a-zA-Z_][a-zA-Z0-9_]*\z/)
+tables	lib/lrama/scanner_fsa.rb:395	|| -> &&	0	referenced = (@pattern_references || {})[name]
+tables	lib/lrama/scanner_fsa.rb:396	unless -> if	0	unless referenced
+tables	lib/lrama/scanner_fsa.rb:401	< -> <=	0	raise PatternError, "unexpected trailing input in referenced pattern {#{name}}" if consumed < referenced.length
+tables	lib/lrama/scanner_fsa.rb:401	if -> unless	0	raise PatternError, "unexpected trailing input in referenced pattern {#{name}}" if consumed < referenced.length
+none	lib/lrama/scanner_fsa.rb:408	>= -> >	0	raise PatternError, "dangling escape at offset #{offset}" if offset + 1 >= pattern.length	malformed pattern
+tables	lib/lrama/scanner_fsa.rb:408	if -> unless	0	raise PatternError, "dangling escape at offset #{offset}" if offset + 1 >= pattern.length
+tables	lib/lrama/scanner_fsa.rb:412	unless -> if	0	raise PatternError, "unsupported escape \\#{escaped} at offset #{offset}" unless chars
+tables	lib/lrama/scanner_fsa.rb:425	if -> unless	0	raise PatternError, "empty character classes are not allowed" if chars.empty?
+tables	lib/lrama/scanner_fsa.rb:432	false -> true	0	Fragment.new(start_state, end_state, false)
+tables	lib/lrama/scanner_fsa.rb:444	if -> unless	0	raise PatternError, "empty character classes are not allowed" if char_class.empty?
+tables	lib/lrama/scanner_fsa.rb:448	false -> true	0	negated = false
+tables	lib/lrama/scanner_fsa.rb:450	== -> !=	0	if char_class[0] == '^'
+tables	lib/lrama/scanner_fsa.rb:450	if -> unless	0	if char_class[0] == '^'
+tables	lib/lrama/scanner_fsa.rb:451	true -> false	0	negated = true
+none	lib/lrama/scanner_fsa.rb:453	>= -> >	0	raise PatternError, "negated character classes must include at least one character" if i >= char_class.length	malformed pattern
+tables	lib/lrama/scanner_fsa.rb:453	if -> unless	0	raise PatternError, "negated character classes must include at least one character" if i >= char_class.length
+tables	lib/lrama/scanner_fsa.rb:456	< -> <=	0	while i < char_class.length
+tables	lib/lrama/scanner_fsa.rb:459	&& -> ||	0	if i < char_class.length && char_class[i] == "-" && i + 1 < char_class.length
+tables	lib/lrama/scanner_fsa.rb:459	&& -> ||	1	if i < char_class.length && char_class[i] == "-" && i + 1 < char_class.length
+none	lib/lrama/scanner_fsa.rb:459	< -> <=	0	if i < char_class.length && char_class[i] == "-" && i + 1 < char_class.length	malformed pattern
+none	lib/lrama/scanner_fsa.rb:459	< -> <=	1	if i < char_class.length && char_class[i] == "-" && i + 1 < char_class.length	malformed pattern
+tables	lib/lrama/scanner_fsa.rb:459	== -> !=	0	if i < char_class.length && char_class[i] == "-" && i + 1 < char_class.length
+tables	lib/lrama/scanner_fsa.rb:459	if -> unless	0	if i < char_class.length && char_class[i] == "-" && i + 1 < char_class.length
+tables	lib/lrama/scanner_fsa.rb:468	if -> unless	0	if negated
+none	lib/lrama/scanner_fsa.rb:478	< -> <=	0	while i < pattern.length	malformed pattern
+tables	lib/lrama/scanner_fsa.rb:479	== -> !=	0	if pattern[i] == "\\"
+tables	lib/lrama/scanner_fsa.rb:479	if -> unless	0	if pattern[i] == "\\"
+none	lib/lrama/scanner_fsa.rb:480	>= -> >	0	raise PatternError, "dangling escape in character class at offset #{i}" if i + 1 >= pattern.length	malformed pattern
+tables	lib/lrama/scanner_fsa.rb:480	if -> unless	0	raise PatternError, "dangling escape in character class at offset #{i}" if i + 1 >= pattern.length
+tables	lib/lrama/scanner_fsa.rb:486	== -> !=	0	return i if pattern[i] == "]"
+tables	lib/lrama/scanner_fsa.rb:486	delete	0	return i if pattern[i] == "]"
+tables	lib/lrama/scanner_fsa.rb:486	if -> unless	0	return i if pattern[i] == "]"
+none	lib/lrama/scanner_fsa.rb:496	>= -> >	0	raise PatternError, "dangling range operator in character class" if offset >= char_class.length	malformed pattern
+tables	lib/lrama/scanner_fsa.rb:496	if -> unless	0	raise PatternError, "dangling range operator in character class" if offset >= char_class.length
+tables	lib/lrama/scanner_fsa.rb:499	== -> !=	0	if char == "\\"
+tables	lib/lrama/scanner_fsa.rb:499	if -> unless	0	if char == "\\"
+none	lib/lrama/scanner_fsa.rb:500	>= -> >	0	raise PatternError, "dangling escape in character class" if offset + 1 >= char_class.length	malformed pattern
+tables	lib/lrama/scanner_fsa.rb:500	if -> unless	0	raise PatternError, "dangling escape in character class" if offset + 1 >= char_class.length
+tables	lib/lrama/scanner_fsa.rb:529	if -> unless	0	raise PatternError, "unsupported escape \\#{char} in character class at offset #{offset}" if char.match?(/[[:alnum:]]/)
+tables	lib/lrama/scanner_fsa.rb:537	!= -> ==	0	if start_chars.size != 1 || end_chars.size != 1
+tables	lib/lrama/scanner_fsa.rb:537	!= -> ==	1	if start_chars.size != 1 || end_chars.size != 1
+tables	lib/lrama/scanner_fsa.rb:537	if -> unless	0	if start_chars.size != 1 || end_chars.size != 1
+none	lib/lrama/scanner_fsa.rb:537	|| -> &&	0	if start_chars.size != 1 || end_chars.size != 1	malformed pattern
+none	lib/lrama/scanner_fsa.rb:543	> -> >=	0	if start_char.ord > end_char.ord	malformed pattern
+tables	lib/lrama/scanner_fsa.rb:543	if -> unless	0	if start_char.ord > end_char.ord
+tables	lib/lrama/scanner_fsa.rb:573	true -> false	0	Fragment.new(new_start, new_end, true)
+tables	lib/lrama/scanner_fsa.rb:591	true -> false	0	Fragment.new(new_start, new_end, true)
+tables	lib/lrama/scanner_fsa.rb:599	== -> !=	0	return fragments.first if fragments.size == 1
+none	lib/lrama/scanner_fsa.rb:599	delete	0	return fragments.first if fragments.size == 1	no effect on results
+tables	lib/lrama/scanner_fsa.rb:599	if -> unless	0	return fragments.first if fragments.size == 1
+tables	lib/lrama/scanner_fsa.rb:609	any? -> all?	0	Fragment.new(alt_start, alt_end, fragments.any?(&:nullable))
+tables	lib/lrama/scanner_fsa.rb:615	if -> unless	0	raise PatternError, "empty sequences are not allowed" if fragments.empty?
+tables	lib/lrama/scanner_fsa.rb:616	== -> !=	0	return fragments.first if fragments.size == 1
+none	lib/lrama/scanner_fsa.rb:616	delete	0	return fragments.first if fragments.size == 1	no effect on results
+tables	lib/lrama/scanner_fsa.rb:616	if -> unless	0	return fragments.first if fragments.size == 1
+tables	lib/lrama/scanner_fsa.rb:620	all? -> any?	0	nullable = fragments.all?(&:nullable)
+none	lib/lrama/scanner_fsa.rb:633	delete	0	return if nfa_states.empty?	no effect on results
+tables	lib/lrama/scanner_fsa.rb:633	if -> unless	0	return if nfa_states.empty?
+tables	lib/lrama/scanner_fsa.rb:652	if -> unless	0	if nfa_state.accepting?
+tables	lib/lrama/scanner_fsa.rb:665	delete	0	next if char.nil? # Skip epsilon transitions
+tables	lib/lrama/scanner_fsa.rb:665	if -> unless	0	next if char.nil? # Skip epsilon transitions
+tables	lib/lrama/scanner_fsa.rb:675	unless -> if	0	unless dfa_states.key?(target_key)
+tables	lib/lrama/scanner_fsa.rb:681	if -> unless	0	if nfa_state.accepting?
+tables	lib/lrama/scanner_fsa.rb:703	|| -> &&	0	epsilon_targets = state.transitions[nil] || []
+tables	lib/lrama/scanner_fsa.rb:706	unless -> if	0	unless seen.include?(target.id)
+tables	lib/lrama/state/scanner_accepts.rb:57	false -> true	0	def initialize(kind:, token_name: nil, conflict: nil, current_match: false)
+none	lib/lrama/state/scanner_accepts.rb:66	== -> !=	0	@kind == EMPTY	unused method
+tables	lib/lrama/state/scanner_accepts.rb:71	== -> !=	0	@kind == RESOLVED
+tables	lib/lrama/state/scanner_accepts.rb:76	== -> !=	0	@kind == UNRESOLVED
+none	lib/lrama/state/scanner_accepts.rb:87	false -> true	0	def initialize(lex_prec, length_prec, fallback: false, token_order: {}, track_rule_usage: false)	no effect on results
+none	lib/lrama/state/scanner_accepts.rb:87	false -> true	1	def initialize(lex_prec, length_prec, fallback: false, token_order: {}, track_rule_usage: false)	no effect on results
+tables	lib/lrama/state/scanner_accepts.rb:97	if -> unless	0	if @fallback
+tables	lib/lrama/state/scanner_accepts.rb:108	if -> unless	0	if current_tokens.empty?
+tables	lib/lrama/state/scanner_accepts.rb:109	delete	0	return ProfileOutcome.new(kind: ProfileOutcome::RESOLVED, token_name: selected_shorter_token) if selected_shorter_token
+tables	lib/lrama/state/scanner_accepts.rb:109	if -> unless	0	return ProfileOutcome.new(kind: ProfileOutcome::RESOLVED, token_name: selected_shorter_token) if selected_shorter_token
+tables	lib/lrama/state/scanner_accepts.rb:114	&& -> ||	0	if selected_shorter_token && current_tokens.all? {|token| length_prefers_old?(selected_shorter_token, token) }
+tables	lib/lrama/state/scanner_accepts.rb:114	all? -> any?	0	if selected_shorter_token && current_tokens.all? {|token| length_prefers_old?(selected_shorter_token, token) }
+tables	lib/lrama/state/scanner_accepts.rb:114	if -> unless	0	if selected_shorter_token && current_tokens.all? {|token| length_prefers_old?(selected_shorter_token, token) }
+tables	lib/lrama/state/scanner_accepts.rb:120	&& -> ||	0	identity_winner?(candidate, current_tokens) &&
+tables	lib/lrama/state/scanner_accepts.rb:121	== -> !=	0	shorter_tokens.all? {|shorter| @length_prec.resolution(shorter, candidate) == LengthPrecedences::PREFER_NEW }
+tables	lib/lrama/state/scanner_accepts.rb:121	all? -> any?	0	shorter_tokens.all? {|shorter| @length_prec.resolution(shorter, candidate) == LengthPrecedences::PREFER_NEW }
+tables	lib/lrama/state/scanner_accepts.rb:124	== -> !=	0	if winners.size == 1
+tables	lib/lrama/state/scanner_accepts.rb:124	if -> unless	0	if winners.size == 1
+tables	lib/lrama/state/scanner_accepts.rb:127	true -> false	0	return ProfileOutcome.new(kind: ProfileOutcome::RESOLVED, token_name: winner, current_match: true)
+parser	lib/lrama/state/scanner_accepts.rb:135	if -> unless	0	if current_tokens.empty?
+random	lib/lrama/state/scanner_accepts.rb:136	delete	0	return ProfileOutcome.new(kind: ProfileOutcome::RESOLVED, token_name: selected_shorter_token) if selected_shorter_token
+random	lib/lrama/state/scanner_accepts.rb:136	if -> unless	0	return ProfileOutcome.new(kind: ProfileOutcome::RESOLVED, token_name: selected_shorter_token) if selected_shorter_token
+parser	lib/lrama/state/scanner_accepts.rb:141	&& -> ||	0	if selected_shorter_token && current_tokens.all? {|token| fallback_length_prefers_old?(selected_shorter_token, token) }
+random	lib/lrama/state/scanner_accepts.rb:141	all? -> any?	0	if selected_shorter_token && current_tokens.all? {|token| fallback_length_prefers_old?(selected_shorter_token, token) }
+parser	lib/lrama/state/scanner_accepts.rb:141	if -> unless	0	if selected_shorter_token && current_tokens.all? {|token| fallback_length_prefers_old?(selected_shorter_token, token) }
+parser	lib/lrama/state/scanner_accepts.rb:146	&& -> ||	0	identity_winner?(candidate, current_tokens) &&
+parser	lib/lrama/state/scanner_accepts.rb:147	all? -> any?	0	shorter_tokens.all? {|shorter| @length_prec.fallback_precedes?(shorter, candidate) }
+parser	lib/lrama/state/scanner_accepts.rb:150	== -> !=	0	if explicit_winners.size == 1
+parser	lib/lrama/state/scanner_accepts.rb:150	if -> unless	0	if explicit_winners.size == 1
+parser	lib/lrama/state/scanner_accepts.rb:151	true -> false	0	return ProfileOutcome.new(kind: ProfileOutcome::RESOLVED, token_name: explicit_winners.first, current_match: true)
+none	lib/lrama/state/scanner_accepts.rb:155	all? -> any?	0	shorter_tokens.all? {|shorter| @length_prec.fallback_precedes?(shorter, candidate) }	open decision
+none	lib/lrama/state/scanner_accepts.rb:157	if -> unless	0	if declaration_order_winner	open decision
+none	lib/lrama/state/scanner_accepts.rb:158	true -> false	0	return ProfileOutcome.new(kind: ProfileOutcome::RESOLVED, token_name: declaration_order_winner, current_match: true)	open decision
+none	lib/lrama/state/scanner_accepts.rb:163	true -> false	0	ProfileOutcome.new(kind: ProfileOutcome::FALLBACK, token_name: winner, current_match: true)	open decision
+tables	lib/lrama/state/scanner_accepts.rb:168	== -> !=	0	@length_prec.resolution(old_token, new_token) == LengthPrecedences::PREFER_OLD
+tables	lib/lrama/state/scanner_accepts.rb:178	all? -> any?	0	current_tokens.all? do |other|
+tables	lib/lrama/state/scanner_accepts.rb:179	== -> !=	0	next true if candidate == other
+tables	lib/lrama/state/scanner_accepts.rb:179	delete	0	next true if candidate == other
+tables	lib/lrama/state/scanner_accepts.rb:179	if -> unless	0	next true if candidate == other
+tables	lib/lrama/state/scanner_accepts.rb:179	true -> false	0	next true if candidate == other
+parser	lib/lrama/state/scanner_accepts.rb:180	delete	0	next false if @lex_prec.identity_precedes?(other, candidate)
+tables	lib/lrama/state/scanner_accepts.rb:180	false -> true	0	next false if @lex_prec.identity_precedes?(other, candidate)
+tables	lib/lrama/state/scanner_accepts.rb:180	if -> unless	0	next false if @lex_prec.identity_precedes?(other, candidate)
+tables	lib/lrama/state/scanner_accepts.rb:182	&& -> ||	0	@lex_prec.identity_precedes?(candidate, other) || (@fallback && token_order_precedes?(candidate, other))
+tables	lib/lrama/state/scanner_accepts.rb:182	|| -> &&	0	@lex_prec.identity_precedes?(candidate, other) || (@fallback && token_order_precedes?(candidate, other))
+none	lib/lrama/state/scanner_accepts.rb:192	delete	0	return unless @track_rule_usage	no effect on results
+tables	lib/lrama/state/scanner_accepts.rb:192	unless -> if	0	return unless @track_rule_usage
+tables	lib/lrama/state/scanner_accepts.rb:195	true -> false	0	@length_prec.resolution(selected_shorter_token, token, track: true)
+none	lib/lrama/state/scanner_accepts.rb:201	delete	0	return unless @track_rule_usage	no effect on results
+tables	lib/lrama/state/scanner_accepts.rb:201	unless -> if	0	return unless @track_rule_usage
+tables	lib/lrama/state/scanner_accepts.rb:204	== -> !=	0	next if other == winner
+none	lib/lrama/state/scanner_accepts.rb:204	delete	0	next if other == winner	no effect on results
+tables	lib/lrama/state/scanner_accepts.rb:204	if -> unless	0	next if other == winner
+tables	lib/lrama/state/scanner_accepts.rb:206	true -> false	0	@lex_prec.identity_precedes?(winner, other, track: true)
+tables	lib/lrama/state/scanner_accepts.rb:209	true -> false	0	@length_prec.resolution(shorter, winner, track: true)
+parser	lib/lrama/state/scanner_accepts.rb:215	== -> !=	0	(token_order_key(candidate) <=> token_order_key(other)) == -1
+tables	lib/lrama/state/scanner_accepts.rb:230	false -> true	0	def initialize(scanner_fsa, lex_prec, length_prec, acceptable_tokens, parser_state_id = nil, fallback: false, token_order: {}, track_rule_usage: false)
+none	lib/lrama/state/scanner_accepts.rb:230	false -> true	1	def initialize(scanner_fsa, lex_prec, length_prec, acceptable_tokens, parser_state_id = nil, fallback: false, token_order: {}, track_rule_usage: false)	no effect on results
+none	lib/lrama/state/scanner_accepts.rb:240	if -> unless	0	fallback_profile_id(Set.new, nil) if fallback	no effect on results
+tables	lib/lrama/state/scanner_accepts.rb:254	delete	0	next unless visited.add?([state_id, shorter_tokens, selected_shorter_token])
+tables	lib/lrama/state/scanner_accepts.rb:254	unless -> if	0	next unless visited.add?([state_id, shorter_tokens, selected_shorter_token])
+none	lib/lrama/state/scanner_accepts.rb:257	delete	0	next unless state	no effect on results
+tables	lib/lrama/state/scanner_accepts.rb:257	unless -> if	0	next unless state
+tables	lib/lrama/state/scanner_accepts.rb:263	| -> &	0	next_shorter_tokens = shorter_tokens | current_tokens
+none	lib/lrama/state/scanner_accepts.rb:265	&& -> ||	0	if @fallback && !current_tokens.empty?	no effect on results
+parser	lib/lrama/state/scanner_accepts.rb:265	if -> unless	0	if @fallback && !current_tokens.empty?
+parser	lib/lrama/state/scanner_accepts.rb:268	&& -> ||	0	token = result.current_match? && result.token_name ? token_pattern_for(result.token_name) : nil
+tables	lib/lrama/state/scanner_accepts.rb:285	&& -> ||	0	elsif result.resolved? && result.current_match? && result.token_name
+tables	lib/lrama/state/scanner_accepts.rb:285	&& -> ||	1	elsif result.resolved? && result.current_match? && result.token_name
+tables	lib/lrama/state/scanner_accepts.rb:287	!= -> ==	0	if existing && existing.name != result.token_name
+tables	lib/lrama/state/scanner_accepts.rb:287	&& -> ||	0	if existing && existing.name != result.token_name
+tables	lib/lrama/state/scanner_accepts.rb:287	if -> unless	0	if existing && existing.name != result.token_name
+tables	lib/lrama/state/scanner_accepts.rb:308	if -> unless	0	tokens << token_pattern.name if @acceptable_tokens.include?(token_pattern.name)
+tables	lib/lrama/state/scanner_accepts.rb:322	delete	0	return unless @reported_conflict_profiles.add?(profile)
+tables	lib/lrama/state/scanner_accepts.rb:322	unless -> if	0	return unless @reported_conflict_profiles.add?(profile)
+tables	lib/lrama/state/scanner_accepts.rb:345	== -> !=	0	return true if left_tokens == right_tokens
+none	lib/lrama/state/scanner_accepts.rb:345	delete	0	return true if left_tokens == right_tokens	no effect on results
+tables	lib/lrama/state/scanner_accepts.rb:345	if -> unless	0	return true if left_tokens == right_tokens
+tables	lib/lrama/state/scanner_accepts.rb:345	true -> false	0	return true if left_tokens == right_tokens
+tables	lib/lrama/state/scanner_accepts.rb:360	delete	0	next unless visited.add?(entry)
+tables	lib/lrama/state/scanner_accepts.rb:360	unless -> if	0	next unless visited.add?(entry)
+none	lib/lrama/state/scanner_accepts.rb:364	delete	0	next unless state	no effect on results
+tables	lib/lrama/state/scanner_accepts.rb:364	unless -> if	0	next unless state
+tables	lib/lrama/state/scanner_accepts.rb:370	| -> &	0	next_left = left_shorter | left_current
+tables	lib/lrama/state/scanner_accepts.rb:371	| -> &	0	next_right = right_shorter | right_current
+tables	lib/lrama/state/scanner_accepts.rb:374	== -> !=	0	return false unless next_left.empty? || next_right.empty? || left_outcome.token_name == right_outcome.token_name
+tables	lib/lrama/state/scanner_accepts.rb:374	delete	0	return false unless next_left.empty? || next_right.empty? || left_outcome.token_name == right_outcome.token_name
+tables	lib/lrama/state/scanner_accepts.rb:374	false -> true	0	return false unless next_left.empty? || next_right.empty? || left_outcome.token_name == right_outcome.token_name
+tables	lib/lrama/state/scanner_accepts.rb:374	unless -> if	0	return false unless next_left.empty? || next_right.empty? || left_outcome.token_name == right_outcome.token_name
+tables	lib/lrama/state/scanner_accepts.rb:374	|| -> &&	0	return false unless next_left.empty? || next_right.empty? || left_outcome.token_name == right_outcome.token_name
+tables	lib/lrama/state/scanner_accepts.rb:374	|| -> &&	1	return false unless next_left.empty? || next_right.empty? || left_outcome.token_name == right_outcome.token_name
+tables	lib/lrama/state/scanner_accepts.rb:380	true -> false	0	true
+tables	lib/lrama/state/scanner_accepts.rb:386	if -> unless	0	tokens << token_pattern.name if accepted_names.include?(token_pattern.name)
+tables	lib/lrama/state/scanner_accepts.rb:424	|| -> &&	0	bitmap = state.acceptable_pslr_reduce_lookahead(reduce, lookaheads || state.item_lookahead_set)
+tables	lib/lrama/state/scanner_accepts.rb:459	true -> false	0	track_rule_usage: true
+tables	lib/lrama/state/scanner_accepts.rb:478	true -> false	0	fallback: true,
+none	lib/lrama/state/scanner_accepts.rb:489	&& -> ||	0	next unless tokens.size == 1 && (token_pattern = tokens.first)	report or statistics
+none	lib/lrama/state/scanner_accepts.rb:489	== -> !=	0	next unless tokens.size == 1 && (token_pattern = tokens.first)	report or statistics
+tables	lib/lrama/state/scanner_accepts.rb:489	delete	0	next unless tokens.size == 1 && (token_pattern = tokens.first)
+none	lib/lrama/state/scanner_accepts.rb:489	unless -> if	0	next unless tokens.size == 1 && (token_pattern = tokens.first)	report or statistics
+tables	lib/lrama/state/scanner_accepts.rb:500	| -> &	0	expand_lexical_ties(tokens) | @layout_token_names
+none	lib/lrama/state/scanner_accepts.rb:505	delete	0	return tokens unless @lex_tie	no effect on results
+tables	lib/lrama/state/scanner_accepts.rb:505	unless -> if	0	return tokens unless @lex_tie
+tables	lib/lrama/states.rb:1388	== -> !=	0	next false if propagated[annotation] == matrix
+none	lib/lrama/states.rb:1388	delete	0	next false if propagated[annotation] == matrix	no effect on results
+none	lib/lrama/states.rb:1388	false -> true	0	next false if propagated[annotation] == matrix	no effect on results
+tables	lib/lrama/states.rb:1388	if -> unless	0	next false if propagated[annotation] == matrix
+tables	lib/lrama/states.rb:1392	true -> false	0	true
+tables	lib/lrama/states.rb:1396	&& -> ||	0	queue << pred if changed && queued.add?(pred.id)
+tables	lib/lrama/states.rb:1396	if -> unless	0	queue << pred if changed && queued.add?(pred.id)
+none	lib/lrama/states.rb:1403	false -> true	0	exit false unless conflicts_within_threshold?(logger)	specific to Lrama
+tables	lib/lrama/states.rb:1403	unless -> if	0	exit false unless conflicts_within_threshold?(logger)
+tables	lib/lrama/states.rb:1408	delete	0	return true unless @grammar.expect
+tables	lib/lrama/states.rb:1408	true -> false	0	return true unless @grammar.expect
+tables	lib/lrama/states.rb:1408	unless -> if	0	return true unless @grammar.expect
+none	lib/lrama/states.rb:1485	if -> unless	0	context = state.lexer_context if context.zero?	specific to Lrama
+none	lib/lrama/states.rb:1488	unless -> if	0	unless successor	specific to Lrama
+none	lib/lrama/states.rb:1495	unless -> if	0	state.update_transition(transition, successor) unless target.equal?(successor)	specific to Lrama
+none	lib/lrama/states.rb:1498	!= -> ==	0	recompute_context_lookaheads if @states.size != original_count	specific to Lrama
+none	lib/lrama/states.rb:1498	if -> unless	0	recompute_context_lookaheads if @states.size != original_count	specific to Lrama
+none	lib/lrama/states.rb:1514	| -> &	0	merged = target.item_lookahead_set.merge(incoming) { |_, a, b| a | b }	specific to Lrama
+none	lib/lrama/states.rb:1515	== -> !=	0	next if merged == target.item_lookahead_set	specific to Lrama
+none	lib/lrama/states.rb:1515	delete	0	next if merged == target.item_lookahead_set	specific to Lrama
+none	lib/lrama/states.rb:1515	if -> unless	0	next if merged == target.item_lookahead_set	specific to Lrama
+none	lib/lrama/states.rb:1518	if -> unless	0	pending << target if queued.add?(target)	specific to Lrama
+none	lib/lrama/states.rb:1525	if -> unless	0	check_state_limit! if @max_states || @max_state_ratio	specific to Lrama
+none	lib/lrama/states.rb:1525	|| -> &&	0	check_state_limit! if @max_states || @max_state_ratio	specific to Lrama
+tables	lib/lrama/states.rb:1532	true -> false	0	state.lookaheads_recomputed = true
+tables	lib/lrama/states.rb:1553	& -> |	0	return if state.kernels.all? {|item| (filtered_lookaheads[item] & ~state.item_lookahead_set[item]) == 0 }
+tables	lib/lrama/states.rb:1553	== -> !=	0	return if state.kernels.all? {|item| (filtered_lookaheads[item] & ~state.item_lookahead_set[item]) == 0 }
+tables	lib/lrama/states.rb:1553	all? -> any?	0	return if state.kernels.all? {|item| (filtered_lookaheads[item] & ~state.item_lookahead_set[item]) == 0 }
+tables	lib/lrama/states.rb:1553	delete	0	return if state.kernels.all? {|item| (filtered_lookaheads[item] & ~state.item_lookahead_set[item]) == 0 }
+tables	lib/lrama/states.rb:1553	if -> unless	0	return if state.kernels.all? {|item| (filtered_lookaheads[item] & ~state.item_lookahead_set[item]) == 0 }
+tables	lib/lrama/states.rb:1555	| -> &	0	state.item_lookahead_set = state.item_lookahead_set.merge(filtered_lookaheads) {|_, v1, v2| v1 | v2 }
+none	lib/lrama/states.rb:1558	delete	0	break unless transition.to_state.lookaheads_recomputed	no effect on results
+tables	lib/lrama/states.rb:1558	unless -> if	0	break unless transition.to_state.lookaheads_recomputed
+tables	lib/lrama/states.rb:1578	true -> false	0	isocore.lookaheads_recomputed = true
+tables	lib/lrama/states.rb:1582	unless -> if	0	state.update_transition(transition, isocore) unless state.transition(transition.next_sym).equal?(isocore)
+tables	lib/lrama/states.rb:1590	if -> unless	0	if @grammar.pslr_canonical_tables?
+tables	lib/lrama/states.rb:1591	delete	0	return false unless canonical_lookaheads_match?(state, pslr_lookaheads)
+tables	lib/lrama/states.rb:1591	false -> true	0	return false unless canonical_lookaheads_match?(state, pslr_lookaheads)
+tables	lib/lrama/states.rb:1591	unless -> if	0	return false unless canonical_lookaheads_match?(state, pslr_lookaheads)
+tables	lib/lrama/states.rb:1593	delete	0	return false unless state.is_compatible?(filtered_lookaheads)
+tables	lib/lrama/states.rb:1593	false -> true	0	return false unless state.is_compatible?(filtered_lookaheads)
+tables	lib/lrama/states.rb:1593	unless -> if	0	return false unless state.is_compatible?(filtered_lookaheads)
+none	lib/lrama/states.rb:1595	delete	0	return true unless @scanner_fsa	specific to Lrama
+none	lib/lrama/states.rb:1595	true -> false	0	return true unless @scanner_fsa	specific to Lrama
+tables	lib/lrama/states.rb:1595	unless -> if	0	return true unless @scanner_fsa
+random	lib/lrama/states.rb:1596	delete	0	return true unless state.lookaheads_recomputed
+tables	lib/lrama/states.rb:1596	true -> false	0	return true unless state.lookaheads_recomputed
+tables	lib/lrama/states.rb:1596	unless -> if	0	return true unless state.lookaheads_recomputed
+tables	lib/lrama/states.rb:1604	== -> !=	0	return true if left == right
+none	lib/lrama/states.rb:1604	delete	0	return true if left == right	no effect on results
+tables	lib/lrama/states.rb:1604	if -> unless	0	return true if left == right
+tables	lib/lrama/states.rb:1604	true -> false	0	return true if left == right
+none	lib/lrama/states.rb:1612	delete	0	next if compatible	no effect on results
+tables	lib/lrama/states.rb:1612	if -> unless	0	next if compatible
+tables	lib/lrama/states.rb:1615	if -> unless	0	if compatible.nil?
+tables	lib/lrama/states.rb:1620	unless -> if	0	unless compatible
+tables	lib/lrama/states.rb:1624	false -> true	0	@pslr_successors[cursor] = false
+tables	lib/lrama/states.rb:1627	false -> true	0	return false
+tables	lib/lrama/states.rb:1634	== -> !=	0	next if a == b
+none	lib/lrama/states.rb:1634	delete	0	next if a == b	no effect on results
+tables	lib/lrama/states.rb:1634	if -> unless	0	next if a == b
+tables	lib/lrama/states.rb:1637	delete	0	next if parents.key?(child)
+tables	lib/lrama/states.rb:1637	if -> unless	0	next if parents.key?(child)
+tables	lib/lrama/states.rb:1644	true -> false	0	parents.each_key { |visited| @pslr_successors[visited] = true }
+tables	lib/lrama/states.rb:1645	true -> false	0	true
+tables	lib/lrama/states.rb:1653	delete	0	return true unless state.lookaheads_recomputed
+tables	lib/lrama/states.rb:1653	true -> false	0	return true unless state.lookaheads_recomputed
+tables	lib/lrama/states.rb:1653	unless -> if	0	return true unless state.lookaheads_recomputed
+tables	lib/lrama/states.rb:1655	== -> !=	0	state.item_lookahead_set == filtered_lookaheads
+none	lib/lrama/states.rb:1660	delete	0	return [] unless @scanner_fsa	report or statistics
+none	lib/lrama/states.rb:1660	unless -> if	0	return [] unless @scanner_fsa	report or statistics
+none	lib/lrama/states.rb:1692	delete	0	return true unless @scanner_fsa	no effect on results
+none	lib/lrama/states.rb:1692	true -> false	0	return true unless @scanner_fsa	no effect on results
+tables	lib/lrama/states.rb:1692	unless -> if	0	return true unless @scanner_fsa
+tables	lib/lrama/states.rb:1703	true -> false	0	def acceptable_tokens_for_pslr(state, filtered_lookaheads = nil, expand_ties: true, include_layout: true)
+none	lib/lrama/states.rb:1703	true -> false	1	def acceptable_tokens_for_pslr(state, filtered_lookaheads = nil, expand_ties: true, include_layout: true)	no effect on results
+tables	lib/lrama/states.rb:1705	if -> unless	0	tokens = @grammar.expand_lexical_ties(tokens) if expand_ties
+tables	lib/lrama/states.rb:1706	| -> &	0	tokens | layout_token_names_for_pslr(include_layout: include_layout)
+none	lib/lrama/states.rb:1710	true -> false	0	def layout_token_names_for_pslr(include_layout: true)	no effect on results
+none	lib/lrama/states.rb:1711	delete	0	return Set.new unless include_layout	no effect on results
+none	lib/lrama/states.rb:1711	unless -> if	0	return Set.new unless include_layout	no effect on results
+none	lib/lrama/states.rb:1721	delete	0	return if token_patterns.empty?	no effect on results
+tables	lib/lrama/states.rb:1721	if -> unless	0	return if token_patterns.empty?
+none	lib/lrama/states.rb:1737	delete	0	return unless @scanner_fsa	no effect on results
+tables	lib/lrama/states.rb:1737	unless -> if	0	return unless @scanner_fsa
+none	lib/lrama/states.rb:1757	delete	0	return if @pslr_inadequacies.empty?	report or statistics
+none	lib/lrama/states.rb:1757	if -> unless	0	return if @pslr_inadequacies.empty?	report or statistics
+none	lib/lrama/states.rb:1759	if -> unless	0	@tracer.warn("Detected #{@pslr_inadequacies.size} unresolved PSLR inadequacies") if @tracer.respond_to?(:warn)	report or statistics
+none	lib/lrama/states.rb:1764	delete	0	return unless pslr_defined?	report or statistics
+none	lib/lrama/states.rb:1764	unless -> if	0	return unless pslr_defined?	report or statistics
+none	lib/lrama/states.rb:1766	|| -> &&	0	base_states_count = @pslr_metrics[:base_states_count] || @states.count	report or statistics
+tables	lib/lrama/states.rb:1796	delete	0	next if pslr_compatible_accept_sets?(expected_acc, actual_acc)
+tables	lib/lrama/states.rb:1796	if -> unless	0	next if pslr_compatible_accept_sets?(expected_acc, actual_acc)
+none	lib/lrama/states.rb:1824	delete	0	return unless @scanner_fsa	no effect on results
+tables	lib/lrama/states.rb:1824	unless -> if	0	return unless @scanner_fsa
+none	lib/lrama/states.rb:1827	delete	0	return if pairs.empty?	no effect on results
+tables	lib/lrama/states.rb:1827	if -> unless	0	return if pairs.empty?
+none	lib/lrama/states.rb:1831	false -> true	0	pre_tie_tokens = acceptable_tokens_for_pslr(state, nil, expand_ties: false, include_layout: false)	open decision
+none	lib/lrama/states.rb:1831	false -> true	1	pre_tie_tokens = acceptable_tokens_for_pslr(state, nil, expand_ties: false, include_layout: false)	open decision
+tables	lib/lrama/states.rb:1833	delete	0	next unless pre_tie_tokens.include?(left) ^ pre_tie_tokens.include?(right)
+tables	lib/lrama/states.rb:1833	unless -> if	0	next unless pre_tie_tokens.include?(left) ^ pre_tie_tokens.include?(right)
+tables	lib/lrama/states.rb:1834	delete	0	next if lex_tie.tied?(left, right)
+tables	lib/lrama/states.rb:1834	if -> unless	0	next if lex_tie.tied?(left, right)
+tables	lib/lrama/states.rb:1835	delete	0	next if lex_tie.no_tie?(left, right)
+tables	lib/lrama/states.rb:1835	if -> unless	0	next if lex_tie.no_tie?(left, right)
+tables	lib/lrama/states.rb:1852	delete	0	next if reachable.key?(state)
+tables	lib/lrama/states.rb:1852	if -> unless	0	next if reachable.key?(state)
+none	lib/lrama/states.rb:1865	delete	0	return {} if @grammar.parse_lac_full?	specific to Lrama
+none	lib/lrama/states.rb:1865	if -> unless	0	return {} if @grammar.parse_lac_full?	specific to Lrama
+none	lib/lrama/states.rb:1866	delete	0	return Hash.new(true) if @grammar.before_reduce || @grammar.after_reduce || !@grammar.error_tokens.empty?	specific to Lrama
+none	lib/lrama/states.rb:1866	if -> unless	0	return Hash.new(true) if @grammar.before_reduce || @grammar.after_reduce || !@grammar.error_tokens.empty?	specific to Lrama
+none	lib/lrama/states.rb:1866	true -> false	0	return Hash.new(true) if @grammar.before_reduce || @grammar.after_reduce || !@grammar.error_tokens.empty?	specific to Lrama
+none	lib/lrama/states.rb:1866	|| -> &&	0	return Hash.new(true) if @grammar.before_reduce || @grammar.after_reduce || !@grammar.error_tokens.empty?	specific to Lrama
+none	lib/lrama/states.rb:1866	|| -> &&	1	return Hash.new(true) if @grammar.before_reduce || @grammar.after_reduce || !@grammar.error_tokens.empty?	specific to Lrama
+none	lib/lrama/states.rb:1872	any? -> all?	0	mutable[state] = state.reduces.any? { |reduce| reduce.rule.token_code } ||	specific to Lrama
+none	lib/lrama/states.rb:1872	|| -> &&	0	mutable[state] = state.reduces.any? { |reduce| reduce.rule.token_code } ||	specific to Lrama
+none	lib/lrama/states.rb:1873	any? -> all?	0	state.term_transitions.any? { |shift| shift.next_sym.error_symbol? }	specific to Lrama
+tables	lib/lrama/states.rb:1888	delete	0	next unless lookbacks
+tables	lib/lrama/states.rb:1888	unless -> if	0	next unless lookbacks
+none	lib/lrama/states.rb:1891	delete	0	next if lookaheads.zero?	open decision
+tables	lib/lrama/states.rb:1891	if -> unless	0	next if lookaheads.zero?
+none	lib/lrama/states.rb:1893	!= -> ==	0	check_follow = !mutable[state] && lookaheads != all_terminals	open decision
+none	lib/lrama/states.rb:1893	&& -> ||	0	check_follow = !mutable[state] && lookaheads != all_terminals	open decision
+none	lib/lrama/states.rb:1895	& -> |	0	next if check_follow && (@follow_sets.fetch(goto) & lookaheads).zero?	open decision
+tables	lib/lrama/states.rb:1895	&& -> ||	0	next if check_follow && (@follow_sets.fetch(goto) & lookaheads).zero?
+none	lib/lrama/states.rb:1895	delete	0	next if check_follow && (@follow_sets.fetch(goto) & lookaheads).zero?	open decision
+tables	lib/lrama/states.rb:1895	if -> unless	0	next if check_follow && (@follow_sets.fetch(goto) & lookaheads).zero?
+tables	lib/lrama/states.rb:1899	all? -> any?	0	shifts_selected = rule.rhs.all? do |symbol|
+tables	lib/lrama/states.rb:1902	if -> unless	0	required << step if step.is_a?(State::Action::Goto)
+tables	lib/lrama/states.rb:1903	&& -> ||	0	!(step.is_a?(State::Action::Shift) && step.not_selected)
+tables	lib/lrama/states.rb:1905	if -> unless	0	pending << [goto, required] if shifts_selected
+none	lib/lrama/states.rb:1914	delete	0	next if viable.include?(goto)	no effect on results
+tables	lib/lrama/states.rb:1914	if -> unless	0	next if viable.include?(goto)
+none	lib/lrama/states.rb:1916	&& -> ||	0	required.pop while !required.empty? && viable.include?(required.last)	open decision
+tables	lib/lrama/states.rb:1917	if -> unless	0	if (dependency = required.last)
+tables	lib/lrama/states.rb:1921	|| -> &&	0	pending.concat(waiting.delete(goto) || [])
+tables	lib/lrama/states.rb:1932	& -> |	0	used = state.term_bits & ~state.not_selected_shifts
+none	lib/lrama/states.rb:1936	& -> |	0	selected[reduce.rule] = lookaheads & ~used	open decision
+tables	lib/lrama/states.rb:1939	if -> unless	0	if (default = state.default_reduction_rule)
+none	lib/lrama/states.rb:1940	& -> |	0	selected[default] |= ((1 << terms.size) - 1) & ~used	open decision

@@ -1,0 +1,103 @@
+# How the text of the dissertation leads to the requirements. The source is Joel E. Denny,
+# "PSLR(1): Pseudo-Scannerless Minimal LR(1) for the Deterministic Parsing of Composite
+# Languages", Clemson University, 2010.
+#
+# kind:
+#   require  says what an implementation must do
+#   term     defines a term which the named requirements use
+#   means    is one way to do it. The named requirements check the result
+#   future   is left as future work by the source
+#   excluded is ruled out by the source
+#   manual   is not checked by this tool
+#   related  describes related work
+#
+# All numbered clauses from 2.2.1 to 5.2.3 are listed. Those starting with § are plain text.
+"2.2.1": { kind: term, title: The set of input characters, requirements: [LEX-04] }
+"2.2.2": { kind: require, title: The text of a token is not empty, requirements: [LEX-01, LEX-02] }
+"2.2.3": { kind: term, title: Prefix, requirements: [LEX-01] }
+"2.2.4": { kind: term, title: The set M of matches, requirements: [LEX-01, SCAN-01] }
+"2.2.5": { kind: term, title: "Kinds of conflicts (complete, pairwise, identity, length, length of one token)", requirements: [RES-01, PREC-08] }
+"2.2.6": { kind: term, title: "The precedence of Lex (longest match, declaration order)", requirements: [ERR-03, PREC-10] }
+"2.2.7": { kind: term, title: Context-free grammar, requirements: [LR-01] }
+"2.2.8": { kind: term, title: Grammar with a symbol for the end, requirements: [SCAN-03] }
+"2.2.9": { kind: term, title: LR(1) item, requirements: [LR-01] }
+"2.2.10": { kind: term, title: LR(1) actions, requirements: [LR-01, ACC-02] }
+"2.2.11": { kind: term, title: LR(1) state, requirements: [LR-01] }
+"2.2.12": { kind: require, title: The tokens acc which a state accepts, requirements: [ACC-01, ACC-02, ACC-03] }
+"3.1.1": { kind: require, title: Pseudo-scanner, requirements: [SCAN-01, SCAN-05, ERR-01] }
+"3.2.1": { kind: term, title: Pseudo-scanner conflict, requirements: [RES-04] }
+"3.2.2": { kind: require, title: The longest match among matches of one token, requirements: [PREC-08] }
+"3.2.3": { kind: require, title: The operators `<-` `-~` `<~`, requirements: [PREC-01, PREC-02, PREC-03, PREC-13] }
+"3.2.4": { kind: require, title: The operators `-<` `<<` `-s` `<s`, requirements: [PREC-04, PREC-05, PREC-06, PREC-07, PREC-13] }
+"3.2.5": { kind: require, title: The function which selects the best match, requirements: [PREC-11, SCAN-02] }
+"3.2.6": { kind: term, title: Orders of the matches, requirements: [PREC-11] }
+"3.2.7": { kind: term, title: The function which compares two matches after the other, requirements: [PREC-11] }
+"3.2.8": { kind: term, title: The order of comparing changes the result (ambiguous), requirements: [PREC-11] }
+"3.2.9": { kind: term, title: Resolved conflict, requirements: [PREC-11, RES-04] }
+"3.2.10": { kind: term, title: Consistent operators, requirements: [PREC-11] }
+"3.2.11": { kind: means, title: Theorem about consistent operators, requirements: [PREC-08, PREC-11] }
+"3.2.12": { kind: require, title: Tokens which a scanner state accepts, requirements: [LEX-03] }
+"3.2.13": { kind: means, title: state_to_accepting_state, requirements: [SCAN-02] }
+"3.2.14": { kind: means, title: scanner_accepts, requirements: [SCAN-02] }
+"3.2.15": { kind: means, title: length_precedences, requirements: [SCAN-02, PREC-02, PREC-04] }
+"3.2.16": { kind: require, title: pseudo_scan, requirements: [SCAN-02, SCAN-03, SCAN-04] }
+"3.2.17": { kind: term, title: Conflict profile, requirements: [RES-01, RES-05] }
+"3.2.18": { kind: require, title: Resolution of each profile (three cases), requirements: [RES-01, RES-02, RES-04] }
+"3.2.19": { kind: means, title: compute_scanner_accepts, requirements: [RES-04] }
+"3.2.20": { kind: require, title: resolve, requirements: [RES-02, RES-03, RES-04, RES-05] }
+"3.3.1": { kind: require, title: Set of tied tokens, requirements: [TIE-01] }
+"3.3.2": { kind: require, title: acc with tied tokens, requirements: [TIE-02] }
+"3.3.3": { kind: require, title: Tie candidates, requirements: [TIE-04] }
+"3.4.1": { kind: require, title: When states may be merged, requirements: [LR-03, LR-05] }
+"3.4.2": { kind: means, title: Theorem that merging keeps the best match, requirements: [LR-03] }
+"3.4.3": { kind: require, title: Simplified condition for merging, requirements: [LR-03, LR-05, RES-07] }
+"5.1.1": { kind: related, title: LM conflict (Nawrocki) }
+"5.2.1": { kind: related, title: Accept sets with characters (Keynes) }
+"5.2.2": { kind: related, title: Accept sets of LR(2) (Keynes) }
+"5.2.3": { kind: related, title: Rules for resolving conflicts (Keynes) }
+
+"§3.1": { kind: require, title: The parser state selects the token, requirements: [SCAN-01, SCAN-05] }
+"§3.2.1 a": { kind: require, title: All conflicts which the user has not resolved are reported, requirements: [PREC-10, RES-04] }
+"§3.2.1 b": { kind: require, title: A useless `%lex-prec` is reported, requirements: [RES-06] }
+"§3.2.1 c": { kind: require, title: Precedence is not transitive, requirements: [PREC-09] }
+"§3.2.1 d": { kind: require, title: Only different lengths of one token are resolved silently, requirements: [PREC-08] }
+"§3.2.5": { kind: excluded, title: The operator `><` contradicts itself and is not made }
+"§3.2.7 a": { kind: require, title: "The whole conflict is resolved, not pairs of tokens", requirements: [RES-01] }
+"§3.2.7 b": { kind: require, title: No conflict is reported if no token matches the whole input, requirements: [RES-05] }
+"§3.2.7 c": { kind: means, title: Each entry of scanner_accepts is set only once, requirements: [SCAN-02] }
+"§3.3 a": { kind: require, title: A tie with a set covers only conflicting pairs, requirements: [TIE-03] }
+"§3.3 b": { kind: require, title: "`%lex-no-tie` stops the report of a candidate", requirements: [TIE-05] }
+"§3.3 c": { kind: require, title: The predefined set `yyall`, requirements: [PREC-12, TIE-05] }
+"§3.3 d": { kind: require, title: A tie can select a token which the parser does not accept, requirements: [TIE-02] }
+"§3.3 e": { kind: future, title: Ties in one direction }
+"§3.3 f": { kind: require, title: "`%lex-no-tie` is symmetric but not transitive", requirements: [TIE-05] }
+"§3.3 g": { kind: require, title: "`%lex-no-tie` must not name a pair which is tied by transitivity", requirements: [TIE-06] }
+"§3.4 a": { kind: require, title: No inadequacy relative to LR(1), requirements: [LR-01, LR-02] }
+"§3.4 b": { kind: require, title: No inadequacy relative to PSLR(1), requirements: [LR-03, LR-04, LR-07] }
+"§3.4.2": { kind: means, title: The phases of IELR(1), requirements: [LR-01, LR-06] }
+"§3.4.3 a": { kind: means, title: Annotations and the condition for merging are extended, requirements: [LR-03, LR-04] }
+"§3.4.3 b": { kind: means, title: Checking pairs of tokens may split more than needed, requirements: [LR-06] }
+"§3.4.3 c": { kind: require, title: "States which are both unresolved are merged, and their reports may mix", requirements: [RES-07] }
+"§3.4.3 d": { kind: require, title: Canonical LR(1) can be used instead, requirements: [LR-08] }
+"§3.5.1 a": { kind: require, title: "If something matches, it is selected without noticing the error", requirements: [ERR-01] }
+"§3.5.1 b": { kind: require, title: "If nothing matches, the row for all tokens is used", requirements: [ERR-02, ERR-03] }
+"§3.5.1 c": { kind: require, title: "If nothing matches there either, a token of one character is returned", requirements: [ERR-04] }
+"§3.5.2 a": { kind: require, title: An exploratory parse checks the lookahead (LAC), requirements: [ERR-05, ERR-07] }
+"§3.5.2 b": { kind: require, title: "An exploratory parse finds the expected tokens, too", requirements: [ERR-06] }
+"§3.5.2 c": { kind: require, title: States with only a default reduction do not request a lookahead, requirements: [SCAN-05] }
+"§3.5.2 d": { kind: require, title: Where the behavior equals that of canonical LR(1), requirements: [LR-01, LR-02, ERR-05] }
+"§3.5.2 e": { kind: require, title: "With `%nonassoc`, tables of canonical LR(1) need LAC, too", requirements: [ERR-05, LR-08] }
+"§3.6 a": { kind: require, title: "`YYLAYOUT` is recognized in every state and discarded", requirements: [LAY-01, LAY-02] }
+"§3.6 b": { kind: require, title: "`%lex-prec` resolves conflicts with layout, too", requirements: [LAY-03] }
+"§3.6 c": { kind: means, title: Layout splits no states, requirements: [LR-05] }
+"§3.6 d": { kind: require, title: Token actions make the values for the parser, requirements: [ACT-01, ACT-02] }
+"§3.6 e": { kind: require, title: The text of consecutive layout is given to the action of the next token, requirements: [LAY-04, LAY-05] }
+"§3.6 f": { kind: future, title: Values of layout other than text }
+"§3.6 g": { kind: future, title: Tokens which use nonterminals (`%lex`) }
+"§3.6 h": { kind: manual, title: One `%token-action` for all tokens of a type }
+"§3.6 i": { kind: manual, title: Layout tokens can not have an action }
+"§3.6 j": { kind: excluded, title: Layout nonterminals are not inserted between tokens automatically }
+"§3.7": { kind: future, title: Declarations with a limited scope }
+"§4.1": { kind: require, title: A token without a regular expression is reported as an error, requirements: [LEX-05] }
+"§4.4": { kind: require, title: "The numbers of states of the template argument list (18, 19, 22)", requirements: [LR-06, LR-08] }
+"§6": { kind: future, title: Precedence declarations for nonterminals }
