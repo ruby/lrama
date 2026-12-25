@@ -13,7 +13,7 @@ module Lrama
 
     type rule_id = Integer
 
-    type pslr_pair = [ State, State::lookahead_set, State::lookahead_set ]
+    type acceptable_tokens_key = [ State, Array[Bitmap::bitmap], Array[Grammar::Symbol], bool, bool ]
 
     @grammar: Grammar
 
@@ -63,7 +63,9 @@ module Lrama
 
     @pslr_compatibility_checker: State::ScannerAccepts::CompatibilityChecker?
 
-    @pslr_successors: Hash[pslr_pair, bool]
+    @pslr_compatibility: PslrCompatibility?
+
+    @acceptable_token_names: Hash[acceptable_tokens_key, Set[String]]
 
     include Lrama::Tracer::Duration
 
@@ -468,10 +470,6 @@ module Lrama
     # @rbs (State state, State::lookahead_set filtered_lookaheads, ?State::lookahead_set pslr_lookaheads) -> bool
     def compatible_split_state?: (State state, State::lookahead_set filtered_lookaheads, ?State::lookahead_set pslr_lookaheads) -> bool
 
-    # Shared shift prefixes must preserve scanner decisions made after those shifts.
-    # @rbs (State state, State::lookahead_set left, State::lookahead_set right) -> bool
-    def pslr_compatible_successors?: (State state, State::lookahead_set left, State::lookahead_set right) -> bool
-
     # Canonical LR(1) compatibility for %define pslr.tables canonical-lr:
     # states merge only when their kernel lookahead sets are identical,
     # so unresolved-conflict reports are not merged across contexts.
@@ -484,6 +482,9 @@ module Lrama
     # PSLR compatibility based on complete pseudo-scanner conflict profiles.
     # @rbs (Set[String] left_acc, Set[String] right_acc) -> bool
     def pslr_compatible_accept_sets?: (Set[String] left_acc, Set[String] right_acc) -> bool
+
+    # @rbs () -> void
+    def build_pslr_compatibility: () -> void
 
     # @rbs (State state, ?State::lookahead_set filtered_lookaheads, ?expand_ties: bool, ?include_layout: bool) -> Set[String]
     def acceptable_tokens_for_pslr: (State state, ?State::lookahead_set filtered_lookaheads, ?expand_ties: bool, ?include_layout: bool) -> Set[String]

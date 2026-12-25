@@ -35,6 +35,9 @@ module Lrama
 
         # @rbs (parser_state_id: Integer?, scanner_state_id: Integer, shorter_tokens: Array[String], selected_shorter_token: String?, current_tokens: Array[String], ?witness: String?) -> void
         def initialize: (parser_state_id: Integer?, scanner_state_id: Integer, shorter_tokens: Array[String], selected_shorter_token: String?, current_tokens: Array[String], ?witness: String?) -> void
+
+        # @rbs (Integer parser_state_id) -> Conflict
+        def in_parser_state: (Integer parser_state_id) -> Conflict
       end
 
       class ProfileOutcome
@@ -141,8 +144,11 @@ module Lrama
       end
 
       class CompatibilityChecker
-        # @rbs (ScannerFSA scanner_fsa, Grammar::LexPrec lex_prec, LengthPrecedences length_prec) -> void
-        def initialize: (ScannerFSA scanner_fsa, Grammar::LexPrec lex_prec, LengthPrecedences length_prec) -> void
+        # Compares only matches of `token_names` if they are given, and leaves out
+        # inputs which also match other tokens.
+        #
+        # @rbs (ScannerFSA scanner_fsa, Grammar::LexPrec lex_prec, LengthPrecedences length_prec, ?Set[String]? token_names) -> void
+        def initialize: (ScannerFSA scanner_fsa, Grammar::LexPrec lex_prec, LengthPrecedences length_prec, ?Set[String]? token_names) -> void
 
         # @rbs (Set[String] left_tokens, Set[String] right_tokens) -> bool
         def compatible?: (Set[String] left_tokens, Set[String] right_tokens) -> bool

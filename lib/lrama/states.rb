@@ -14,6 +14,7 @@ module Lrama
   class States
     class StateLimitExceeded < StandardError; end
 
+    autoload :PslrCompatibility, File.expand_path("states/pslr_compatibility", File.dirname(__FILE__))
     autoload :Splitter, File.expand_path("states/splitter", File.dirname(__FILE__))
 
     # TODO: rbs-inline 0.11.0 doesn't support instance variables.
@@ -23,7 +24,7 @@ module Lrama
     # @rbs!
     #   type state_id = Integer
     #   type rule_id = Integer
-    #   type pslr_pair = [State, State::lookahead_set, State::lookahead_set]
+    #   type acceptable_tokens_key = [State, Array[Bitmap::bitmap], Array[Grammar::Symbol], bool, bool]
     #
     #   @grammar: Grammar
     #   @tracer: Tracer
@@ -49,7 +50,8 @@ module Lrama
     #   @max_states: Integer?
     #   @max_state_ratio: Float?
     #   @pslr_compatibility_checker: State::ScannerAccepts::CompatibilityChecker?
-    #   @pslr_successors: Hash[pslr_pair, bool]
+    #   @pslr_compatibility: PslrCompatibility?
+    #   @acceptable_token_names: Hash[acceptable_tokens_key, Set[String]]
 
     include Lrama::Tracer::Duration
 
@@ -155,7 +157,7 @@ module Lrama
       @tracer = tracer
 
       @states = []
-      @pslr_successors = {}
+      @acceptable_token_names = {}
       if pslr_defined?
         @max_states = pslr_max_states
         @max_state_ratio = pslr_max_state_ratio
@@ -285,8 +287,9 @@ module Lrama
       report_duration(:build_length_precedences) { build_length_precedences }
       report_duration(:compute_inadequacy_annotations) { compute_inadequacy_annotations }
       # Phase 3a: PSLR split (Scanner FSA-based)
+      report_duration(:build_pslr_compatibility) { build_pslr_compatibility }
       report_duration(:split_states) { split_states }
-      @pslr_successors.clear
+      @pslr_compatibility = nil
       # Phase 3b: Lexer context classification + context-based split.
       # Lrama/Ruby extension, not part of the PSLR dissertation core.
       # No-op unless %lexer-context directives are present.
@@ -1595,54 +1598,7 @@ module Lrama
       return true unless @scanner_fsa
       return true unless state.lookaheads_recomputed
 
-      pslr_compatible_successors?(state, state.item_lookahead_set, pslr_lookaheads)
-    end
-
-    # Shared shift prefixes must preserve scanner decisions made after those shifts.
-    # @rbs (State state, State::lookahead_set left, State::lookahead_set right) -> bool
-    def pslr_compatible_successors?(state, left, right)
-      return true if left == right
-
-      root = [state.lalr_isocore, left, right] #: pslr_pair
-      pending = [root]
-      parents = { root => nil } #: Hash[pslr_pair, pslr_pair?]
-
-      while (pair = pending.pop)
-        compatible = @pslr_successors[pair]
-        next if compatible
-
-        current, left, right = pair
-        if compatible.nil?
-          left_acc = acceptable_tokens_for_pslr(current, left)
-          right_acc = acceptable_tokens_for_pslr(current, right)
-          compatible = pslr_compatible_accept_sets?(left_acc, right_acc)
-        end
-        unless compatible
-          # Only the path to this conflict is known to be incompatible.
-          cursor = pair #: pslr_pair?
-          while cursor
-            @pslr_successors[cursor] = false
-            cursor = parents[cursor]
-          end
-          return false
-        end
-
-        current.transitions.each do |transition|
-          successor = transition.to_state.lalr_isocore
-          a = current.propagate_lookaheads(successor, nil, lookaheads: left)
-          b = current.propagate_lookaheads(successor, nil, lookaheads: right)
-          next if a == b
-
-          child = [successor, a, b] #: pslr_pair
-          next if parents.key?(child)
-
-          parents[child] = pair
-          pending << child
-        end
-      end
-
-      parents.each_key { |visited| @pslr_successors[visited] = true }
-      true
+      @pslr_compatibility.compatible?(state, state.item_lookahead_set, pslr_lookaheads)
     end
 
     # Canonical LR(1) compatibility for %define pslr.tables canonical-lr:
@@ -1699,11 +1655,29 @@ module Lrama
       @pslr_compatibility_checker.compatible?(left_acc, right_acc)
     end
 
+    # @rbs () -> void
+    def build_pslr_compatibility
+      return unless @scanner_fsa
+
+      @pslr_compatibility = PslrCompatibility.new(@states, @grammar, @scanner_fsa, @length_precedences)
+    end
+
     # @rbs (State state, ?State::lookahead_set filtered_lookaheads, ?expand_ties: bool, ?include_layout: bool) -> Set[String]
     def acceptable_tokens_for_pslr(state, filtered_lookaheads = nil, expand_ties: true, include_layout: true)
-      tokens = State::ScannerAccepts.acceptable_tokens(state, symbols, filtered_lookaheads)
-      tokens = @grammar.expand_lexical_ties(tokens) if expand_ties
-      tokens | layout_token_names_for_pslr(include_layout: include_layout)
+      lookaheads = filtered_lookaheads || state.item_lookahead_set
+      # Isocores differ only in what their reductions and nonassociative errors accept.
+      key = [
+        state.lalr_isocore,
+        state.reduces.map { |reduce| state.acceptable_pslr_reduce_lookahead(reduce, lookaheads) },
+        state.pslr_error_tokens(filtered_lookaheads),
+        expand_ties,
+        include_layout
+      ] #: acceptable_tokens_key
+      @acceptable_token_names[key] ||= begin
+        tokens = State::ScannerAccepts.acceptable_tokens(state, symbols, filtered_lookaheads)
+        tokens = @grammar.expand_lexical_ties(tokens) if expand_ties
+        (tokens | layout_token_names_for_pslr(include_layout: include_layout)).freeze
+      end
     end
 
     # @rbs (?include_layout: bool) -> Set[String]
@@ -1723,6 +1697,7 @@ module Lrama
       @scanner_fsa = ScannerFSA.new(token_patterns)
       @grammar.finalize_lexical_ties!(@scanner_fsa)
       @pslr_compatibility_checker = nil
+      @acceptable_token_names.clear
     end
 
     # Build length precedences table
@@ -1784,6 +1759,7 @@ module Lrama
     # @rbs (Hash[State, Array[State::transition]] transitions) -> Array[State::PslrInadequacy]
     def detect_pslr_inadequacies(transitions)
       inadequacies = []
+      actual = {}.compare_by_identity #: Hash[State, Set[String]]
 
       transitions.each do |state, outgoing|
         outgoing.each do |transition|
@@ -1791,7 +1767,7 @@ module Lrama
 
           propagating_lookaheads = state.propagate_lookaheads(next_state.lalr_isocore, nil)
           expected_acc = acceptable_tokens_for_pslr(next_state, propagating_lookaheads)
-          actual_acc = acceptable_tokens_for_pslr(next_state)
+          actual_acc = (actual[next_state] ||= acceptable_tokens_for_pslr(next_state))
 
           next if pslr_compatible_accept_sets?(expected_acc, actual_acc)
 

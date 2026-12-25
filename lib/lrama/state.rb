@@ -613,7 +613,11 @@ module Lrama
     #
     # @rbs (lookahead_set filtered_lookahead, ?dominant_contributions incoming_contributions) -> bool
     def is_compatible?(filtered_lookahead, incoming_contributions = {})
-      return true if !lookaheads_recomputed || filtered_lookahead == item_lookahead_set
+      return true unless lookaheads_recomputed
+
+      # Other lookaheads do not contribute to any annotation.
+      filters = lookahead_set_filters
+      return true if kernels.all? {|kernel| (filtered_lookahead[kernel] ^ item_lookahead_set[kernel]) & filters[kernel] == 0 }
 
       # Annotations are fixed during state splitting.
       stored_contributions = (@dominant_contributions ||= {})

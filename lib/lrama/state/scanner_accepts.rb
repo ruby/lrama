@@ -41,6 +41,18 @@ module Lrama
           @current_tokens = current_tokens
           @witness = witness
         end
+
+        # @rbs (Integer parser_state_id) -> Conflict
+        def in_parser_state(parser_state_id)
+          self.class.new(
+            parser_state_id: parser_state_id,
+            scanner_state_id: scanner_state_id,
+            shorter_tokens: shorter_tokens,
+            selected_shorter_token: selected_shorter_token,
+            current_tokens: current_tokens,
+            witness: witness
+          )
+        end
       end
 
       class ProfileOutcome
@@ -333,9 +345,13 @@ module Lrama
       end
 
       class CompatibilityChecker
-        # @rbs (ScannerFSA scanner_fsa, Grammar::LexPrec lex_prec, LengthPrecedences length_prec) -> void
-        def initialize(scanner_fsa, lex_prec, length_prec)
+        # Compares only matches of `token_names` if they are given, and leaves out
+        # inputs which also match other tokens.
+        #
+        # @rbs (ScannerFSA scanner_fsa, Grammar::LexPrec lex_prec, LengthPrecedences length_prec, ?Set[String]? token_names) -> void
+        def initialize(scanner_fsa, lex_prec, length_prec, token_names = nil)
           @scanner_fsa = scanner_fsa
+          @token_names = token_names
           @resolver = ProfileResolver.new(lex_prec, length_prec)
           @cache = {} #: Hash[[Set[String], Set[String]], bool]
         end
@@ -362,6 +378,7 @@ module Lrama
             state_id, left_shorter, left_selected, right_shorter, right_selected = entry
             state = @scanner_fsa.states[state_id]
             next unless state
+            next if @token_names && !state.accepting_tokens.all? { |token_pattern| @token_names.include?(token_pattern.name) }
 
             left_current = tokens_accepted_by(state, left_acc)
             right_current = tokens_accepted_by(state, right_acc)
@@ -408,6 +425,7 @@ module Lrama
         @fallback_table = {}
         @fallback_profiles = []
         @conflicts = []
+        @computers = {} #: Hash[Set[String], CompleteProfileComputer]
       end
 
       # @rbs (ScannerFSA scanner_fsa, Grammar::LexPrec lex_prec, LengthPrecedences length_prec, Set[String] acceptable_tokens) -> [Hash[Integer, Grammar::TokenPattern], Array[Conflict]]
@@ -450,20 +468,20 @@ module Lrama
 
       # @rbs (State parser_state) -> void
       def compute_for_parser_state(parser_state)
-        computer = CompleteProfileComputer.new(
+        acceptable_tokens = compute_acc_sp(parser_state)
+        # The table depends on nothing but the acceptable tokens, which many parser states share.
+        computer = @computers[acceptable_tokens] ||= CompleteProfileComputer.new(
           @scanner_fsa,
           @lex_prec,
           @length_prec,
-          compute_acc_sp(parser_state),
-          parser_state.id,
+          acceptable_tokens,
           track_rule_usage: true
-        )
-        computer.compute
+        ).tap(&:compute)
 
         computer.table.each do |scanner_state_id, token_pattern|
           @table[[parser_state.id, scanner_state_id]] = token_pattern
         end
-        @conflicts.concat(computer.conflicts)
+        @conflicts.concat(computer.conflicts.map { |conflict| conflict.in_parser_state(parser_state.id) })
       end
 
       # @rbs () -> void

@@ -4092,6 +4092,7 @@ RSpec.describe Lrama::States do
 
     before do
       allow(mock_state).to receive(:acceptable_pslr_reduce_lookahead) { |_reduce, lookaheads| lookaheads.fetch(kernel_item) }
+      allow(mock_state).to receive(:lalr_isocore).and_return(mock_state)
     end
 
     it "derives different PSLR signatures from different propagated lookaheads" do
@@ -4109,9 +4110,10 @@ RSpec.describe Lrama::States do
     end
 
     it "treats states with different PSLR signatures as incompatible during splitting" do
-      allow(mock_state).to receive(:lalr_isocore).and_return(mock_state)
-      allow(mock_state).to receive(:id).and_return(0)
+      compatibility = instance_double(Lrama::States::PslrCompatibility)
+      states.instance_variable_set(:@pslr_compatibility, compatibility)
       filtered_lookaheads = { kernel_item => grammar.find_symbol_by_s_value!("RANGLE").number_bitmap }
+      allow(compatibility).to receive(:compatible?).with(mock_state, mock_state.item_lookahead_set, filtered_lookaheads).and_return(false)
       expect(states.send(:compatible_split_state?, mock_state, filtered_lookaheads)).to be false
     end
 

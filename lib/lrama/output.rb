@@ -826,14 +826,18 @@ module Lrama
 
       # Rows share a profile when the same future accepting states can replace the winner.
       profiles = {}
+      length_precedences = @context.states.length_precedences
+      # Whether a match of the token replaces the winner, for each winner.
+      replaceable = Hash.new do |hash, token|
+        hash[token] = patterns.map {|winner| length_precedences.normal_precedes?(winner.name, token.name) }
+      end
+      profile_rows = {}
       normal_profiles = @context.states.states.map do |parser_state|
-        [nil, *patterns].map do |winner|
+        tokens = accepting_states.map {|state| scanner_accepts[parser_state.id, state.id] }
+        profile_rows[tokens] ||= [nil, *patterns.each_index].map do |winner|
           mask = 0
-          accepting_states.each_with_index do |state, index|
-            token = scanner_accepts[parser_state.id, state.id]
-            if token && (!winner || @context.states.length_precedences.normal_precedes?(winner.name, token.name))
-              mask |= 1 << index
-            end
+          tokens.each_with_index do |token, index|
+            mask |= 1 << index if token && (!winner || replaceable[token][winner])
           end
           profiles[mask] ||= profiles.size
         end

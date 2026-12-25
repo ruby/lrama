@@ -1,0 +1,141 @@
+# Generated from lib/lrama/states/pslr_compatibility.rb with RBS::Inline
+
+module Lrama
+  class States
+    # Decides whether two lookahead sets of a state give the same pseudo-scanner in
+    # the state and in all states after it. The definition compares the acceptable
+    # tokens (acc(sp)) of the two sides along every path of shifts and gotos.
+    #
+    # A path maps each lookahead of a kernel item independently of the other ones,
+    # and most of them never change what a pseudo-scanner selects. So this class
+    # first computes, from the LALR(1) states, the lookaheads of each kernel item
+    # which can. Lookahead sets which are the same on them are compatible without
+    # following a path, and paths are followed with nothing but them.
+    #
+    # What a pseudo-scanner selects for an input depends only on the tokens which match
+    # its prefixes. So paths are followed separately for each group of tokens which can
+    # match the prefixes of one input. The number of the combinations of lookaheads
+    # adds up over the groups instead of multiplying.
+    #
+    # A token matters in a state only if the state can also accept a token which has a
+    # scanner conflict with it. States are split by subsets of the LALR(1) lookahead
+    # sets, so the tokens which an LALR(1) state can accept are an upper bound.
+    class PslrCompatibility
+      type kernel_lookaheads = Array[Bitmap::bitmap]
+
+      # The lookahead set is the union of the bitmap and the sets of the kernel items of the indexes.
+      type source = [ Bitmap::bitmap, Array[Integer] ]
+
+      type error_check = [ Bitmap::bitmap, Array[[ Integer, bool ]] ]
+
+      type pair = [ Integer, kernel_lookaheads, kernel_lookaheads ]
+
+      @symbols: Array[Grammar::Symbol]
+
+      @grammar: Grammar
+
+      @groups: Array[Group]
+
+      @index: Hash[State, Integer]
+
+      @shifts: Array[Bitmap::bitmap]
+
+      @reductions: Array[Array[source]]
+
+      @error_checks: Array[Array[error_check]]
+
+      @lanes: Array[Array[[ Integer, Array[source] ]]]
+
+      @relevant: Array[Array[Bitmap::bitmap]]
+
+      @compatible: Hash[pair, bool]
+
+      # Tokens which can match prefixes of the same input, with what is known about them so far.
+      class Group
+        attr_reader names: Set[String]
+
+        attr_reader terms: Bitmap::bitmap
+
+        attr_reader checker: State::ScannerAccepts::CompatibilityChecker
+
+        attr_reader compatible: Hash[pair, bool]
+
+        attr_reader tokens: Hash[Bitmap::bitmap, Set[String]]
+
+        # @rbs (Set[String] names, Bitmap::bitmap terms, State::ScannerAccepts::CompatibilityChecker checker) -> void
+        def initialize: (Set[String] names, Bitmap::bitmap terms, State::ScannerAccepts::CompatibilityChecker checker) -> void
+      end
+
+      # `states` must be LALR(1) states with their goto tables, before any state is split.
+      #
+      # @rbs (Array[State] states, Grammar grammar, ScannerFSA scanner_fsa, LengthPrecedences length_precedences) -> void
+      def initialize: (Array[State] states, Grammar grammar, ScannerFSA scanner_fsa, LengthPrecedences length_precedences) -> void
+
+      # @rbs (State state, State::lookahead_set left, State::lookahead_set right) -> bool
+      def compatible?: (State state, State::lookahead_set left, State::lookahead_set right) -> bool
+
+      private
+
+      # Shared shift prefixes must preserve scanner decisions made after those shifts.
+      #
+      # @rbs (Group group, pair root) -> bool
+      def compatible_paths?: (Group group, pair root) -> bool
+
+      # @rbs (Array[source] sources, kernel_lookaheads lookaheads, Array[Bitmap::bitmap] relevant, Bitmap::bitmap terms) -> kernel_lookaheads
+      def propagate: (Array[source] sources, kernel_lookaheads lookaheads, Array[Bitmap::bitmap] relevant, Bitmap::bitmap terms) -> kernel_lookaheads
+
+      # @rbs (source source, kernel_lookaheads lookaheads) -> Bitmap::bitmap
+      def lookahead_set: (source source, kernel_lookaheads lookaheads) -> Bitmap::bitmap
+
+      # @rbs (Group group, Integer index, kernel_lookaheads lookaheads) -> Set[String]
+      def acceptable_tokens: (Group group, Integer index, kernel_lookaheads lookaheads) -> Set[String]
+
+      # @rbs (State state, State::Action::Reduce reduce) -> source
+      def reduction_source: (State state, State::Action::Reduce reduce) -> source
+
+      # Definition 3.39 (compute_goto_follow_set)
+      #
+      # @rbs (State state, Grammar::Symbol nterm) -> source
+      def goto_source: (State state, Grammar::Symbol nterm) -> source
+
+      # Definition 3.40 (propagate_lookaheads)
+      #
+      # @rbs (State state, State successor) -> [Integer, Array[source]]
+      def lane: (State state, State successor) -> [ Integer, Array[source] ]
+
+      # Shifts by nonassociative tokens which a reduction can turn into errors, with the
+      # indexes of the reductions which decide first. See State#pslr_error_tokens.
+      #
+      # @rbs (State state) -> Array[error_check]
+      def error_checks: (State state) -> Array[error_check]
+
+      # @rbs (Array[State] states, ScannerFSA scanner_fsa) -> void
+      def compute_relevant: (Array[State] states, ScannerFSA scanner_fsa) -> void
+
+      # A lookahead also matters if a state after it uses it.
+      #
+      # @rbs (Array[kernel_lookaheads] lookaheads) -> void
+      def propagate_relevant: (Array[kernel_lookaheads] lookaheads) -> void
+
+      # The largest sets of tokens which match prefixes of one input.
+      #
+      # @rbs (ScannerFSA scanner_fsa) -> Array[Set[String]]
+      def token_groups: (ScannerFSA scanner_fsa) -> Array[Set[String]]
+
+      # @rbs (Set[String] names) -> Bitmap::bitmap
+      def terms_of: (Set[String] names) -> Bitmap::bitmap
+
+      # The terms which are always accepted together.
+      #
+      # @rbs () -> Array[Bitmap::bitmap]
+      def tied_terms: () -> Array[Bitmap::bitmap]
+
+      # For the number of each term, the terms with which it has scanner conflicts, and last the
+      # terms which have scanner conflicts with layout tokens. Tied tokens are accepted together,
+      # so conflicts between them do not depend on lookaheads.
+      #
+      # @rbs (ScannerFSA scanner_fsa) -> Array[Bitmap::bitmap]
+      def scanner_rivals: (ScannerFSA scanner_fsa) -> Array[Bitmap::bitmap]
+    end
+  end
+end
