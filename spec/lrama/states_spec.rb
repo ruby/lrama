@@ -4058,16 +4058,10 @@ RSpec.describe Lrama::States do
 
     let(:states) { Lrama::States.new(grammar, Lrama::Tracer.new(Lrama::Logger.new)) }
     let(:kernel_item) { instance_double(Lrama::State::Item, end_of_rule?: true) }
-    let(:reduce) { instance_double(Lrama::State::Action::Reduce, item: kernel_item, look_ahead: [grammar.find_symbol_by_s_value!("RSHIFT")]) }
     let(:mock_state) do
       instance_double(
         Lrama::State,
-        is_compatible?: true,
-        pslr_error_tokens: [],
-        lookaheads_recomputed: true,
         kernels: [kernel_item],
-        term_transitions: [],
-        reduces: [reduce],
         item_lookahead_set: { kernel_item => grammar.find_symbol_by_s_value!("RSHIFT").number_bitmap },
       )
     end
@@ -4091,8 +4085,7 @@ RSpec.describe Lrama::States do
     end
 
     before do
-      allow(mock_state).to receive(:acceptable_pslr_reduce_lookahead) { |_reduce, lookaheads| lookaheads.fetch(kernel_item) }
-      allow(mock_state).to receive(:lalr_isocore).and_return(mock_state)
+      allow(mock_state).to receive(:acceptable_pslr_terms) { |lookaheads| (lookaheads || mock_state.item_lookahead_set).fetch(kernel_item) }
     end
 
     it "derives different PSLR signatures from different propagated lookaheads" do
@@ -4107,14 +4100,6 @@ RSpec.describe Lrama::States do
       expect(current.map(&:last)).not_to include("RANGLE")
       expect(filtered.map(&:last)).to include("RANGLE")
       expect(filtered.map(&:last)).not_to include("RSHIFT")
-    end
-
-    it "treats states with different PSLR signatures as incompatible during splitting" do
-      compatibility = instance_double(Lrama::States::PslrCompatibility)
-      states.instance_variable_set(:@pslr_compatibility, compatibility)
-      filtered_lookaheads = { kernel_item => grammar.find_symbol_by_s_value!("RANGLE").number_bitmap }
-      allow(compatibility).to receive(:compatible?).with(mock_state, mock_state.item_lookahead_set, filtered_lookaheads).and_return(false)
-      expect(states.send(:compatible_split_state?, mock_state, filtered_lookaheads)).to be false
     end
 
     it "uses lexical precedence when comparing PSLR accept sets" do
@@ -4154,34 +4139,11 @@ RSpec.describe Lrama::States do
       allow(states).to receive(:acceptable_tokens_for_pslr).with(next_state, propagated).and_return(Set["RANGLE"])
       allow(states).to receive(:acceptable_tokens_for_pslr).with(next_state).and_return(Set["RSHIFT"])
       allow(states).to receive(:acceptable_tokens_for_pslr).with(matching_state).and_return(Set["RANGLE"])
-      inadequacies = states.send(:detect_pslr_inadequacies, { from_state => [transition] })
+      inadequacies = states.send(:detect_pslr_inadequacies, [[from_state, transition]])
 
       expect(inadequacies.size).to eq(1)
       expect(inadequacies.first.details[:matching_state_id]).to eq(8)
       expect(inadequacies.first.details[:transition_symbol]).to eq("RSHIFT")
-    end
-
-    it "merges propagated lookaheads into an existing split state" do
-      current_lookaheads = { kernel_item => grammar.find_symbol_by_s_value!("RSHIFT").number_bitmap }
-      incoming_lookaheads = { kernel_item => grammar.find_symbol_by_s_value!("RANGLE").number_bitmap }
-      target_state = instance_double(Lrama::State, lookaheads_recomputed: true)
-      transition = instance_double(Lrama::State::Action::Shift, to_state: target_state)
-      split_state = instance_double(
-        Lrama::State,
-        kernels: [kernel_item],
-        item_lookahead_set: current_lookaheads,
-        transitions: [transition],
-      )
-
-      allow(split_state).to receive(:item_lookahead_set=)
-      allow(states).to receive(:compute_state)
-
-      states.send(:merge_lookaheads, split_state, incoming_lookaheads)
-
-      expect(split_state).to have_received(:item_lookahead_set=).with(
-        kernel_item => current_lookaheads[kernel_item] | incoming_lookaheads[kernel_item],
-      )
-      expect(states).to have_received(:compute_state).with(split_state, transition, target_state)
     end
   end
 

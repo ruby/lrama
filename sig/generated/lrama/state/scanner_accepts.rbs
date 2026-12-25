@@ -162,9 +162,17 @@ module Lrama
         def tokens_accepted_by: (ScannerFSA::State fsa_state, Set[String] accepted_names) -> Set[String]
       end
 
-      FALLBACK_ROW_ID: Integer
+      type row = Hash[Integer, Grammar::TokenPattern]
 
-      attr_reader table: Hash[[ Integer, Integer ], Grammar::TokenPattern?]
+      @rows: Hash[Integer, row]
+
+      @selections: Hash[Set[String], [ row, Array[Conflict] ]]
+
+      @computers: Hash[Set[String], CompleteProfileComputer]
+
+      @contested_names: Set[String]?
+
+      FALLBACK_ROW_ID: Integer
 
       attr_reader fallback_table: Hash[Integer, Grammar::TokenPattern]
 
@@ -187,6 +195,15 @@ module Lrama
       # @rbs (Integer parser_state_id, Integer accepting_state_id) -> Grammar::TokenPattern?
       def []: (Integer parser_state_id, Integer accepting_state_id) -> Grammar::TokenPattern?
 
+      # The token which the parser state selects in each scanner state. Parser states which
+      # accept the same tokens share the row.
+      #
+      # @rbs (Integer parser_state_id) -> row
+      def row: (Integer parser_state_id) -> row
+
+      # @rbs () -> Hash[[Integer, Integer], Grammar::TokenPattern]
+      def table: () -> Hash[[ Integer, Integer ], Grammar::TokenPattern]
+
       # @rbs () -> bool
       def unresolved_conflicts?: () -> bool
 
@@ -195,11 +212,17 @@ module Lrama
       # @rbs (State parser_state) -> void
       def compute_for_parser_state: (State parser_state) -> void
 
+      # A token without scanner conflicts never matches the same input as another token, so
+      # its part of the row does not depend on the other tokens and is computed once.
+      #
+      # @rbs (Set[String] acceptable_tokens) -> [row, Array[Conflict]]
+      def select_tokens: (Set[String] acceptable_tokens) -> [ row, Array[Conflict] ]
+
+      # @rbs (Set[String] acceptable_tokens) -> CompleteProfileComputer
+      def compute_profiles: (Set[String] acceptable_tokens) -> CompleteProfileComputer
+
       # @rbs () -> void
       def compute_fallback_row: () -> void
-
-      # @rbs (State parser_state) -> Set[String]
-      def compute_acc_sp: (State parser_state) -> Set[String]
 
       # @rbs (Set[String] tokens) -> Set[String]
       def expand_lexical_ties: (Set[String] tokens) -> Set[String]

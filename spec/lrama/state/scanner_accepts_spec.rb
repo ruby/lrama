@@ -636,18 +636,45 @@ RSpec.describe Lrama::State::ScannerAccepts do
         symbols: []
       )
 
-      acc_sp = scanner_accepts.send(:compute_acc_sp, parser_state(0, ["DIV"]))
+      scanner_accepts.build
 
-      expect(acc_sp).to contain_exactly("DIV", "YYLAYOUT_WS")
+      accepting = scanner_fsa.states.find {|state| state.accepting_tokens.map(&:name).include?("LAYOUT_ALIAS") }
+      expect(scanner_accepts[0, accepting.id].name).to eq("YYLAYOUT_WS")
+      expect(scanner_accepts.conflicts).to be_empty
+    end
+  end
+
+  describe "tokens without scanner conflicts" do
+    # Whether the row of a parser state is the one of the complete computation for its tokens.
+    it "selects them as when all acceptable tokens are considered together" do
+      tokens = [
+        token_pattern("ID", "[a-z]+", 0),
+        token_pattern("IF", "if", 1),
+        token_pattern("NUM", "[0-9]+", 2),
+        token_pattern("PLUS", "\\+", 3),
+        token_pattern("INC", "\\+\\+", 4),
+      ]
+      scanner_fsa = Lrama::ScannerFSA.new(tokens)
+      lex_prec = Lrama::Grammar::LexPrec.new
+      lex_prec.add_rule(left_token: ident("ID"), operator: Lrama::Grammar::LexPrec::IDENTITY_RIGHT_LONGEST, right_token: ident("IF"), lineno: 1)
+      length_prec = Lrama::LengthPrecedences.new(lex_prec)
+      sets = (0..tokens.size).flat_map { |size| tokens.map(&:name).combination(size).to_a }
+      states = sets.each_with_index.map { |names, id| parser_state(id, names) }
+      scanner_accepts = described_class.new(states, scanner_fsa, lex_prec, length_prec, symbols: [])
+
+      scanner_accepts.build
+
+      expect(scanner_fsa.contested_names).to contain_exactly("ID", "IF", "PLUS", "INC")
+      sets.each_with_index do |names, id|
+        table, conflicts = described_class.compute_for_acceptable_tokens(scanner_fsa, lex_prec, length_prec, names.to_set)
+        expect(scanner_accepts.row(id)).to eq(table), names.inspect
+        expect(scanner_accepts.conflicts.count { |conflict| conflict.parser_state_id == id }).to eq(conflicts.size), names.inspect
+      end
+      expect(scanner_accepts.conflicts).not_to be_empty
     end
   end
 
   describe "pure reduce states" do
-    let(:rangle) { token_pattern("RANGLE", ">", 0) }
-    let(:rshift) { token_pattern("RSHIFT", ">>", 1) }
-    let(:scanner_fsa) { Lrama::ScannerFSA.new([rangle, rshift]) }
-    let(:lex_prec) { Lrama::Grammar::LexPrec.new }
-    let(:length_prec) { Lrama::LengthPrecedences.new(lex_prec) }
     let(:reduce) { instance_double(Lrama::State::Action::Reduce) }
     let(:parser_state) do
       instance_double(
@@ -660,18 +687,10 @@ RSpec.describe Lrama::State::ScannerAccepts do
     end
 
     it "uses propagated item lookaheads when explicit reduce lookahead is absent" do
-      symbols = [rangle, rshift].map { |token| instance_double(Lrama::Grammar::Symbol, name: token.name) }
+      symbols = %w[RANGLE RSHIFT].map { |name| instance_double(Lrama::Grammar::Symbol, name: name) }
       allow(parser_state).to receive(:acceptable_pslr_reduce_lookahead).with(reduce, {}).and_return(0b11)
 
-      scanner_accepts = Lrama::State::ScannerAccepts.new(
-        [parser_state],
-        scanner_fsa,
-        lex_prec,
-        length_prec,
-        symbols: symbols
-      )
-
-      expect(scanner_accepts.send(:compute_acc_sp, parser_state).to_a).to contain_exactly("RANGLE", "RSHIFT")
+      expect(described_class.acceptable_tokens(parser_state, symbols)).to contain_exactly("RANGLE", "RSHIFT")
     end
   end
 end

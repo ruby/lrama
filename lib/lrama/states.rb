@@ -14,7 +14,9 @@ module Lrama
   class States
     class StateLimitExceeded < StandardError; end
 
+    autoload :LookaheadLanes, File.expand_path("states/lookahead_lanes", File.dirname(__FILE__))
     autoload :PslrCompatibility, File.expand_path("states/pslr_compatibility", File.dirname(__FILE__))
+    autoload :PslrSplitter, File.expand_path("states/pslr_splitter", File.dirname(__FILE__))
     autoload :Splitter, File.expand_path("states/splitter", File.dirname(__FILE__))
 
     # TODO: rbs-inline 0.11.0 doesn't support instance variables.
@@ -24,7 +26,7 @@ module Lrama
     # @rbs!
     #   type state_id = Integer
     #   type rule_id = Integer
-    #   type acceptable_tokens_key = [State, Array[Bitmap::bitmap], Array[Grammar::Symbol], bool, bool]
+    #   type acceptable_tokens_key = [Bitmap::bitmap, bool, bool]
     #
     #   @grammar: Grammar
     #   @tracer: Tracer
@@ -50,6 +52,7 @@ module Lrama
     #   @max_states: Integer?
     #   @max_state_ratio: Float?
     #   @pslr_compatibility_checker: State::ScannerAccepts::CompatibilityChecker?
+    #   @lookahead_lanes: LookaheadLanes?
     #   @pslr_compatibility: PslrCompatibility?
     #   @acceptable_token_names: Hash[acceptable_tokens_key, Set[String]]
 
@@ -271,7 +274,7 @@ module Lrama
     # Based on Section 3.4 of the PSLR dissertation
     #
     # IELR splits states on the compact automaton (Splitter). PSLR also has to
-    # compare pseudo-scanners, so it splits State objects directly.
+    # compare pseudo-scanners, so it has its own splitting (PslrSplitter).
     #
     # @rbs () -> void
     def compute_pslr
@@ -289,7 +292,6 @@ module Lrama
       # Phase 3a: PSLR split (Scanner FSA-based)
       report_duration(:build_pslr_compatibility) { build_pslr_compatibility }
       report_duration(:split_states) { split_states }
-      @pslr_compatibility = nil
       # Phase 3b: Lexer context classification + context-based split.
       # Lrama/Ruby extension, not part of the PSLR dissertation core.
       # No-op unless %lexer-context directives are present.
@@ -314,6 +316,8 @@ module Lrama
         report_duration(:build_scanner_accepts) { build_scanner_accepts(transitions.keys) }
         report_duration(:handle_pslr_inadequacies) { handle_pslr_inadequacies(transitions) }
       end
+      @lookahead_lanes = nil
+      @pslr_compatibility = nil
       finalize_pslr_metrics
     end
 
@@ -1456,11 +1460,11 @@ module Lrama
     #
     # @rbs () -> void
     def split_states
-      @states.each do |state|
-        state.transitions.each do |transition|
-          compute_state(state, transition, transition.to_state)
-        end
+      lanes = @lookahead_lanes #: LookaheadLanes
+      splitter = PslrSplitter.new(@states, lanes, @pslr_compatibility, canonical: @grammar.pslr_canonical_tables?) do |original|
+        copy_split_state(original, {})
       end
+      splitter.split
     end
 
     # Traverse pairs of parser state and lexer context. Reusing each pair also
@@ -1528,7 +1532,6 @@ module Lrama
       state.lalr_isocore = base
       base.ielr_isocores << state
       state.ielr_isocores = base.ielr_isocores
-      state.lookaheads_recomputed = true
       state.item_lookahead_set = lookaheads
       state
     end
@@ -1545,66 +1548,6 @@ module Lrama
         scanner_fsa_state_count: 0,
         inadequacies_count: 0
       }
-    end
-
-    # @rbs (State state, State::lookahead_set filtered_lookaheads) -> void
-    def merge_lookaheads(state, filtered_lookaheads)
-      return if state.kernels.all? {|item| (filtered_lookaheads[item] & ~state.item_lookahead_set[item]) == 0 }
-
-      state.item_lookahead_set = state.item_lookahead_set.merge(filtered_lookaheads) {|_, v1, v2| v1 | v2 }
-      state.transitions.each do |transition|
-        # The main splitting loop will initialize the remaining successors.
-        break unless transition.to_state.lookaheads_recomputed
-        compute_state(state, transition, transition.to_state)
-      end
-    end
-
-    # Definition 3.47 (compute_state). Isocores also need compatible pseudo-scanners,
-    # which depend on all lookaheads and not only on the ones of the annotations.
-    #
-    # @rbs (State state, State::Action::Shift | State::Action::Goto transition, State next_state) -> void
-    def compute_state(state, transition, next_state)
-      filtered = state.propagate_lookaheads(next_state)
-      lookaheads = state.propagate_lookaheads(next_state, nil)
-      isocore = next_state.ielr_isocores.find do |candidate|
-        compatible_split_state?(candidate, filtered, lookaheads)
-      end
-
-      if isocore.nil?
-        isocore = copy_split_state(next_state.lalr_isocore, lookaheads)
-        state.update_transition(transition, isocore)
-      elsif !isocore.lookaheads_recomputed
-        isocore.lookaheads_recomputed = true
-        isocore.item_lookahead_set = lookaheads
-      else
-        merge_lookaheads(isocore, lookaheads)
-        state.update_transition(transition, isocore) unless state.transition(transition.next_sym).equal?(isocore)
-      end
-    end
-
-    # @rbs (State state, State::lookahead_set filtered_lookaheads, ?State::lookahead_set pslr_lookaheads) -> bool
-    def compatible_split_state?(state, filtered_lookaheads, pslr_lookaheads = nil)
-      pslr_lookaheads ||= filtered_lookaheads
-
-      if @grammar.pslr_canonical_tables?
-        return false unless canonical_lookaheads_match?(state, pslr_lookaheads)
-      else
-        return false unless state.is_compatible?(filtered_lookaheads)
-      end
-      return true unless @scanner_fsa
-      return true unless state.lookaheads_recomputed
-
-      @pslr_compatibility.compatible?(state, state.item_lookahead_set, pslr_lookaheads)
-    end
-
-    # Canonical LR(1) compatibility for %define pslr.tables canonical-lr:
-    # states merge only when their kernel lookahead sets are identical,
-    # so unresolved-conflict reports are not merged across contexts.
-    # @rbs (State state, State::lookahead_set filtered_lookaheads) -> bool
-    def canonical_lookaheads_match?(state, filtered_lookaheads)
-      return true unless state.lookaheads_recomputed
-
-      state.item_lookahead_set == filtered_lookaheads
     end
 
     # @rbs (State state, ?State::lookahead_set filtered_lookaheads) -> Array[[Integer, String?]]
@@ -1653,24 +1596,18 @@ module Lrama
 
     # @rbs () -> void
     def build_pslr_compatibility
+      lanes = @lookahead_lanes = LookaheadLanes.new(@states)
       return unless @scanner_fsa
 
-      @pslr_compatibility = PslrCompatibility.new(@states, @grammar, @scanner_fsa, @length_precedences)
+      @pslr_compatibility = PslrCompatibility.new(@states, lanes, @grammar, @scanner_fsa, @length_precedences)
     end
 
     # @rbs (State state, ?State::lookahead_set filtered_lookaheads, ?expand_ties: bool, ?include_layout: bool) -> Set[String]
     def acceptable_tokens_for_pslr(state, filtered_lookaheads = nil, expand_ties: true, include_layout: true)
-      lookaheads = filtered_lookaheads || state.item_lookahead_set
-      # Isocores differ only in what their reductions and nonassociative errors accept.
-      key = [
-        state.lalr_isocore,
-        state.reduces.map { |reduce| state.acceptable_pslr_reduce_lookahead(reduce, lookaheads) },
-        state.pslr_error_tokens(filtered_lookaheads),
-        expand_ties,
-        include_layout
-      ] #: acceptable_tokens_key
+      terms = state.acceptable_pslr_terms(filtered_lookaheads)
+      key = [terms, expand_ties, include_layout] #: acceptable_tokens_key
       @acceptable_token_names[key] ||= begin
-        tokens = State::ScannerAccepts.acceptable_tokens(state, symbols, filtered_lookaheads)
+        tokens = terms_of_bitmap(terms).map(&:name).to_set
         tokens = @grammar.expand_lexical_ties(tokens) if expand_ties
         (tokens | layout_token_names_for_pslr(include_layout: include_layout)).freeze
       end
@@ -1724,7 +1661,7 @@ module Lrama
     # Detects and splits states where pseudo-scanner behavior differs
     # @rbs (Hash[State, Array[State::transition]] transitions) -> void
     def handle_pslr_inadequacies(transitions)
-      @pslr_inadequacies = detect_pslr_inadequacies(transitions)
+      @pslr_inadequacies = detect_pslr_inadequacies(scanner_changing_transitions(transitions))
       return if @pslr_inadequacies.empty?
 
       @tracer.warn("Detected #{@pslr_inadequacies.size} unresolved PSLR inadequacies") if @tracer.respond_to?(:warn)
@@ -1751,43 +1688,52 @@ module Lrama
       }
     end
 
-    # Detect PSLR inadequacies in isocore groups
-    # @rbs (Hash[State, Array[State::transition]] transitions) -> Array[State::PslrInadequacy]
-    def detect_pslr_inadequacies(transitions)
-      inadequacies = []
-      actual = {}.compare_by_identity #: Hash[State, Set[String]]
+    # Transitions to a state which selects other tokens than the lookaheads of the
+    # transition alone would.
+    #
+    # @rbs (Hash[State, Array[State::transition]] transitions) -> Array[[State, State::transition]]
+    def scanner_changing_transitions(transitions)
+      lanes = @lookahead_lanes #: LookaheadLanes
+      compatibility = @pslr_compatibility #: PslrCompatibility
+      actual = {}.compare_by_identity #: Hash[State, Bitmap::bitmap]
 
-      transitions.each do |state, outgoing|
-        outgoing.each do |transition|
+      transitions.flat_map do |state, outgoing|
+        outgoing.reject do |transition|
           next_state = transition.to_state
-
-          propagating_lookaheads = state.propagate_lookaheads(next_state.lalr_isocore, nil)
-          expected_acc = acceptable_tokens_for_pslr(next_state, propagating_lookaheads)
-          actual_acc = (actual[next_state] ||= acceptable_tokens_for_pslr(next_state))
-
-          next if pslr_compatible_accept_sets?(expected_acc, actual_acc)
-
-          matching_state = next_state.ielr_isocores.find do |candidate|
-            pslr_compatible_accept_sets?(acceptable_tokens_for_pslr(candidate), expected_acc)
-          end
-
-          inadequacies << State::PslrInadequacy.new(
-            type: State::PslrInadequacy::PSLR_RELATIVE,
-            state: next_state,
-            conflicting_states: [matching_state, next_state].compact.uniq,
-            details: {
-              reason: "Transition reaches a state with an incompatible PSLR scanner profile",
-              from_state_id: state.id,
-              transition_symbol: transition.next_sym.name,
-              expected_profile: pslr_state_signature(next_state, propagating_lookaheads),
-              actual_profile: pslr_state_signature(next_state),
-              matching_state_id: matching_state&.id
-            }
-          )
-        end
+          expected = lanes.accepted_terms(lanes.index(next_state), lanes.propagate(state, transition))
+          compatibility.same_scanner?(expected, actual[next_state] ||= next_state.acceptable_pslr_terms)
+        end.map { |transition| [state, transition] }
       end
+    end
 
-      inadequacies
+    # Detect PSLR inadequacies in isocore groups
+    # @rbs (Array[[State, State::transition]] transitions) -> Array[State::PslrInadequacy]
+    def detect_pslr_inadequacies(transitions)
+      transitions.each_with_object([]) do |(state, transition), inadequacies|
+        next_state = transition.to_state
+        propagating_lookaheads = state.propagate_lookaheads(next_state.lalr_isocore, nil)
+        expected_acc = acceptable_tokens_for_pslr(next_state, propagating_lookaheads)
+        actual_acc = acceptable_tokens_for_pslr(next_state)
+        next if pslr_compatible_accept_sets?(expected_acc, actual_acc)
+
+        matching_state = next_state.ielr_isocores.find do |candidate|
+          pslr_compatible_accept_sets?(acceptable_tokens_for_pslr(candidate), expected_acc)
+        end
+
+        inadequacies << State::PslrInadequacy.new(
+          type: State::PslrInadequacy::PSLR_RELATIVE,
+          state: next_state,
+          conflicting_states: [matching_state, next_state].compact.uniq,
+          details: {
+            reason: "Transition reaches a state with an incompatible PSLR scanner profile",
+            from_state_id: state.id,
+            transition_symbol: transition.next_sym.name,
+            expected_profile: pslr_state_signature(next_state, propagating_lookaheads),
+            actual_profile: pslr_state_signature(next_state),
+            matching_state_id: matching_state&.id
+          }
+        )
+      end
     end
 
     # @rbs (Array[State] parser_states) -> void
@@ -1799,7 +1745,8 @@ module Lrama
       return if pairs.empty?
 
       candidates = Set.new
-      parser_states.each do |state|
+      states = parser_states.uniq(&:acceptable_pslr_terms)
+      states.each do |state|
         pre_tie_tokens = acceptable_tokens_for_pslr(state, nil, expand_ties: false, include_layout: false)
         pairs.each do |left, right|
           next unless pre_tie_tokens.include?(left) ^ pre_tie_tokens.include?(right)

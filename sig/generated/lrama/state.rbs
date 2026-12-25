@@ -8,8 +8,6 @@ module Lrama
 
     type lookahead_set = Hash[Item, Bitmap::bitmap]
 
-    type dominant_contributions = Hash[InadequacyAnnotation, Array[InadequacyAnnotation::action]?]
-
     type item_pair = [ State, Item ]
 
     type item_lookahead_dependencies = Hash[Integer, Array[[ State, Item, Array[item_pair] ]]]
@@ -48,8 +46,6 @@ module Lrama
 
     @kernel_indices: Hash[Item, Integer]?
 
-    @dominant_contributions: dominant_contributions?
-
     EMPTY: Array[untyped]
 
     attr_accessor id: Integer
@@ -72,6 +68,8 @@ module Lrama
 
     attr_writer goto_follows: Hash[Action::Goto, Bitmap::bitmap]
 
+    attr_writer item_lookahead_set: lookahead_set
+
     # The transitions of a state which States creates are kept in a compact
     # form ("core"): the transitions coming only from closure items are shared
     # with all states of the same closure (SharedClosure), and the state stores
@@ -92,9 +90,7 @@ module Lrama
 
     attr_writer term_bits: Bitmap::bitmap
 
-    # The following ones are only used by PSLR.
-    attr_accessor lookaheads_recomputed: bool
-
+    # Only used by PSLR.
     attr_accessor lexer_context: Integer?
 
     # @rbs (Integer id, Grammar::Symbol accessing_symbol, Array[Item] kernels) -> void
@@ -167,6 +163,12 @@ module Lrama
     # @rbs (transition transition, State next_state) -> void
     def update_transition: (transition transition, State next_state) -> void
 
+    # Redirects transitions and keeps the goto tables of the state, but not the lists
+    # of predecessors. `next_states` are in the order of the transitions.
+    #
+    # @rbs (Array[State] next_states) -> void
+    def redirect_transitions: (Array[State] next_states) -> void
+
     # @rbs (State other) -> bool
     def ==: (State other) -> bool
 
@@ -191,6 +193,12 @@ module Lrama
 
     # @rbs (Action::Reduce reduce, ?lookahead_set lookaheads) -> Bitmap::bitmap
     def acceptable_pslr_reduce_lookahead: (Action::Reduce reduce, ?lookahead_set lookaheads) -> Bitmap::bitmap
+
+    # The terms on which the state has an action other than an error, with its own or the
+    # given lookaheads: acc(sp) without lexical ties and layout tokens.
+    #
+    # @rbs (?lookahead_set? lookaheads) -> Bitmap::bitmap
+    def acceptable_pslr_terms: (?lookahead_set? lookaheads) -> Bitmap::bitmap
 
     # @rbs (?lookahead_set? lookaheads) -> Array[Grammar::Symbol]
     def pslr_error_tokens: (?lookahead_set? lookaheads) -> Array[Grammar::Symbol]
@@ -264,11 +272,6 @@ module Lrama
     # @rbs (State next_state, ?lookahead_set? filters, ?lookaheads: lookahead_set?) -> lookahead_set
     def propagate_lookaheads: (State next_state, ?lookahead_set? filters, ?lookaheads: lookahead_set?) -> lookahead_set
 
-    # Definition 3.43 (is_compatible)
-    #
-    # @rbs (lookahead_set filtered_lookahead, ?dominant_contributions incoming_contributions) -> bool
-    def is_compatible?: (lookahead_set filtered_lookahead, ?dominant_contributions incoming_contributions) -> bool
-
     # Definition 3.38 (lookahead_set_filters)
     #
     # @rbs () -> lookahead_set
@@ -316,9 +319,6 @@ module Lrama
 
     # @rbs (Array[State] pending, item_lookahead_dependencies dependencies) -> void
     def collect_item_lookahead_dependencies: (Array[State] pending, item_lookahead_dependencies dependencies) -> void
-
-    # @rbs (lookahead_set k) -> void
-    def item_lookahead_set=: (lookahead_set k) -> void
 
     # @rbs (Item item) -> Array[[State, Item]]
     def predecessors_with_item: (Item item) -> Array[[ State, Item ]]

@@ -24,7 +24,6 @@ module Lrama
     #   type conflict = State::ShiftReduceConflict | State::ReduceReduceConflict
     #   type transition = Action::Shift | Action::Goto
     #   type lookahead_set = Hash[Item, Bitmap::bitmap]
-    #   type dominant_contributions = Hash[InadequacyAnnotation, Array[InadequacyAnnotation::action]?]
     #   type item_pair = [State, Item]
     #   type item_lookahead_dependencies = Hash[Integer, Array[[State, Item, Array[item_pair]]]]
     #   type annotation_key = [Integer, Grammar::Symbol, Array[InadequacyAnnotation::action], Hash[InadequacyAnnotation::action, Bitmap::bitmap?]]
@@ -45,7 +44,6 @@ module Lrama
     #   @predecessor_set: Hash[State, bool]?
     #   @item_index: Hash[[Grammar::Symbol, Integer?, Integer], Array[Item]]?
     #   @kernel_indices: Hash[Item, Integer]?
-    #   @dominant_contributions: dominant_contributions?
 
     EMPTY = [].freeze #: Array[untyped]
 
@@ -60,6 +58,7 @@ module Lrama
     attr_writer :follow_kernel_items #: Hash[Action::Goto, Hash[Item, bool]]
     attr_writer :always_follows #: Hash[Action::Goto, Bitmap::bitmap]
     attr_writer :goto_follows #: Hash[Action::Goto, Bitmap::bitmap]
+    attr_writer :item_lookahead_set #: lookahead_set
 
     # The transitions of a state which States creates are kept in a compact
     # form ("core"): the transitions coming only from closure items are shared
@@ -76,8 +75,7 @@ module Lrama
     attr_accessor :not_selected_shifts #: Bitmap::bitmap
     attr_writer :term_bits #: Bitmap::bitmap
 
-    # The following ones are only used by PSLR.
-    attr_accessor :lookaheads_recomputed #: bool
+    # Only used by PSLR.
     attr_accessor :lexer_context #: Integer?
 
     # @rbs (Integer id, Grammar::Symbol accessing_symbol, Array[Item] kernels) -> void
@@ -119,9 +117,7 @@ module Lrama
       @inadequacy_list = nil
       @lhs_contributions = nil
       @lookahead_set_filters = nil
-      @lookaheads_recomputed = false
       @lexer_context = nil
-      @dominant_contributions = nil
     end
 
     # @rbs (SharedClosure? shared_closure, Array[Integer] own_syms, Array[Array[Item]] own_to_items, Array[State] own_dests, Array[Action::Reduce] reduces) -> void
@@ -333,6 +329,36 @@ module Lrama
       next_state.append_predecessor(self)
     end
 
+    # Redirects transitions and keeps the goto tables of the state, but not the lists
+    # of predecessors. `next_states` are in the order of the transitions.
+    #
+    # @rbs (Array[State] next_states) -> void
+    def redirect_transitions(next_states)
+      own = @own_syms
+      own_syms = [] #: Array[Integer]
+      own_to_items = [] #: Array[Array[Item]]
+      own_dests = [] #: Array[State]
+      list = transitions.each_with_index.map do |current, i|
+        sym = current.next_sym
+        next_state = next_states[i]
+        redirected = !current.to_state.equal?(next_state)
+        if redirected || own.include?(sym.number)
+          own_syms << sym.number
+          own_to_items << current.to_items
+          own_dests << next_state
+        end
+        next current unless redirected
+
+        transition = current.class.new(self, sym, current.to_items, next_state)
+        [@follow_kernel_items, @always_follows, @goto_follows].each do |table|
+          table[transition] = table.delete(current) if table&.key?(current)
+        end
+        transition
+      end
+      replace_core_transitions(own_syms, own_to_items, own_dests)
+      @transitions = list
+    end
+
     # @rbs (State other) -> bool
     def ==(other)
       self.id == other.id
@@ -404,6 +430,18 @@ module Lrama
       else
         lookaheads.fetch(reduce.item, 0)
       end
+    end
+
+    # The terms on which the state has an action other than an error, with its own or the
+    # given lookaheads: acc(sp) without lexical ties and layout tokens.
+    #
+    # @rbs (?lookahead_set? lookaheads) -> Bitmap::bitmap
+    def acceptable_pslr_terms(lookaheads = nil)
+      sets = lookaheads || item_lookahead_set
+      bits = term_bits
+      reduces.each { |reduce| bits |= acceptable_pslr_reduce_lookahead(reduce, sets) }
+      pslr_error_tokens(lookaheads).each { |token| bits &= ~token.number_bitmap }
+      bits
     end
 
     # @rbs (?lookahead_set? lookaheads) -> Array[Grammar::Symbol]
@@ -607,31 +645,6 @@ module Lrama
         sets[next_kernel] = filter ? lookahead_sets & filter : lookahead_sets
       }
       sets
-    end
-
-    # Definition 3.43 (is_compatible)
-    #
-    # @rbs (lookahead_set filtered_lookahead, ?dominant_contributions incoming_contributions) -> bool
-    def is_compatible?(filtered_lookahead, incoming_contributions = {})
-      return true unless lookaheads_recomputed
-
-      # Other lookaheads do not contribute to any annotation.
-      filters = lookahead_set_filters
-      return true if kernels.all? {|kernel| (filtered_lookahead[kernel] ^ item_lookahead_set[kernel]) & filters[kernel] == 0 }
-
-      # Annotations are fixed during state splitting.
-      stored_contributions = (@dominant_contributions ||= {})
-      @lalr_isocore.annotation_list.all? {|annotation|
-        a = stored_contributions.fetch(annotation) {
-          stored_contributions[annotation] = annotation.dominant_contribution(item_lookahead_set, kernels)
-        }
-        next true if a.nil?
-
-        b = incoming_contributions.fetch(annotation) {
-          incoming_contributions[annotation] = annotation.dominant_contribution(filtered_lookahead, kernels)
-        }
-        b.nil? || a == b
-      }
     end
 
     # Definition 3.38 (lookahead_set_filters)
@@ -858,12 +871,6 @@ module Lrama
           predecessors.each { |predecessor, _| pending << predecessor }
         end
       end
-    end
-
-    # @rbs (lookahead_set k) -> void
-    def item_lookahead_set=(k)
-      @item_lookahead_set = k
-      @dominant_contributions = nil
     end
 
     # @rbs (Item item) -> Array[[State, Item]]

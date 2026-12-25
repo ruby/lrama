@@ -405,9 +405,16 @@ module Lrama
         end
       end
 
+      # @rbs!
+      #   type row = Hash[Integer, Grammar::TokenPattern]
+      #
+      #   @rows: Hash[Integer, row]
+      #   @selections: Hash[Set[String], [row, Array[Conflict]]]
+      #   @computers: Hash[Set[String], CompleteProfileComputer]
+      #   @contested_names: Set[String]?
+
       FALLBACK_ROW_ID = -1 #: Integer
 
-      attr_reader :table #: Hash[[Integer, Integer], Grammar::TokenPattern?]
       attr_reader :fallback_table #: Hash[Integer, Grammar::TokenPattern]
       attr_reader :fallback_profiles #: Array[Hash[Integer, [Integer, Grammar::TokenPattern?]]]
       attr_reader :conflicts #: Array[Conflict]
@@ -421,11 +428,13 @@ module Lrama
         @length_prec = length_prec
         @lex_tie = lex_tie
         @layout_token_names = layout_token_names.to_set
-        @table = {}
+        @rows = {}
         @fallback_table = {}
         @fallback_profiles = []
         @conflicts = []
-        @computers = {} #: Hash[Set[String], CompleteProfileComputer]
+        @selections = {}
+        @computers = {}
+        @contested_names = nil
       end
 
       # @rbs (ScannerFSA scanner_fsa, Grammar::LexPrec lex_prec, LengthPrecedences length_prec, Set[String] acceptable_tokens) -> [Hash[Integer, Grammar::TokenPattern], Array[Conflict]]
@@ -456,7 +465,24 @@ module Lrama
 
       # @rbs (Integer parser_state_id, Integer accepting_state_id) -> Grammar::TokenPattern?
       def [](parser_state_id, accepting_state_id)
-        @table[[parser_state_id, accepting_state_id]]
+        row(parser_state_id)[accepting_state_id]
+      end
+
+      # The token which the parser state selects in each scanner state. Parser states which
+      # accept the same tokens share the row.
+      #
+      # @rbs (Integer parser_state_id) -> row
+      def row(parser_state_id)
+        @rows[parser_state_id] || {}
+      end
+
+      # @rbs () -> Hash[[Integer, Integer], Grammar::TokenPattern]
+      def table
+        table = {} #: Hash[[Integer, Integer], Grammar::TokenPattern]
+        @rows.each do |parser_state_id, row|
+          row.each { |scanner_state_id, token_pattern| table[[parser_state_id, scanner_state_id]] = token_pattern }
+        end
+        table
       end
 
       # @rbs () -> bool
@@ -468,20 +494,41 @@ module Lrama
 
       # @rbs (State parser_state) -> void
       def compute_for_parser_state(parser_state)
-        acceptable_tokens = compute_acc_sp(parser_state)
-        # The table depends on nothing but the acceptable tokens, which many parser states share.
-        computer = @computers[acceptable_tokens] ||= CompleteProfileComputer.new(
+        # The row depends on nothing but the acceptable tokens, which many parser states share.
+        tokens = self.class.acceptable_tokens(parser_state, @symbols)
+        row, conflicts = (@selections[tokens] ||= select_tokens(expand_lexical_ties(tokens) | @layout_token_names))
+        @rows[parser_state.id] = row
+        @conflicts.concat(conflicts.map { |conflict| conflict.in_parser_state(parser_state.id) })
+      end
+
+      # A token without scanner conflicts never matches the same input as another token, so
+      # its part of the row does not depend on the other tokens and is computed once.
+      #
+      # @rbs (Set[String] acceptable_tokens) -> [row, Array[Conflict]]
+      def select_tokens(acceptable_tokens)
+        contested_names = (@contested_names ||= @scanner_fsa.contested_names)
+        contested, others = acceptable_tokens.partition { |name| contested_names.include?(name) }
+        computers = [contested.to_set, *others.map { |name| Set[name] }].map { |names| compute_profiles(names) }
+        if computers.all? { |computer| computer.conflicts.empty? }
+          row = {} #: row
+          computers.each { |computer| row.update(computer.table) }
+          return [row, []]
+        end
+
+        # Report conflicts in the order of all acceptable tokens.
+        computer = compute_profiles(acceptable_tokens)
+        [computer.table, computer.conflicts]
+      end
+
+      # @rbs (Set[String] acceptable_tokens) -> CompleteProfileComputer
+      def compute_profiles(acceptable_tokens)
+        @computers[acceptable_tokens] ||= CompleteProfileComputer.new(
           @scanner_fsa,
           @lex_prec,
           @length_prec,
           acceptable_tokens,
           track_rule_usage: true
         ).tap(&:compute)
-
-        computer.table.each do |scanner_state_id, token_pattern|
-          @table[[parser_state.id, scanner_state_id]] = token_pattern
-        end
-        @conflicts.concat(computer.conflicts.map { |conflict| conflict.in_parser_state(parser_state.id) })
       end
 
       # @rbs () -> void
@@ -508,14 +555,8 @@ module Lrama
 
           scanner_state_id = state.id
           @fallback_table[scanner_state_id] = token_pattern
-          @table[[FALLBACK_ROW_ID, scanner_state_id]] = token_pattern
         end
-      end
-
-      # @rbs (State parser_state) -> Set[String]
-      def compute_acc_sp(parser_state)
-        tokens = self.class.acceptable_tokens(parser_state, @symbols)
-        expand_lexical_ties(tokens) | @layout_token_names
+        @rows[FALLBACK_ROW_ID] = @fallback_table
       end
 
       # @rbs (Set[String] tokens) -> Set[String]

@@ -51,6 +51,11 @@ module Lrama
     # @rbs (String input) -> Array[{state: State, position: Integer, token: Grammar::TokenPattern}]
     def scan: (String input) -> Array[{ state: State, position: Integer, token: Grammar::TokenPattern }]
 
+    # The names of the tokens which have a scanner conflict with another token.
+    #
+    # @rbs () -> Set[String]
+    def contested_names: () -> Set[String]
+
     # Returns token pairs that can be in an identity or length scanner conflict.
     # Pair keys are sorted token names.
     # @rbs () -> Set[[String, String]]

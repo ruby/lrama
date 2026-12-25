@@ -385,6 +385,18 @@ RSpec.describe Lrama::ScannerFSA do
     end
   end
 
+  describe "#contested_names" do
+    it "returns the names of the tokens which conflict with another token" do
+      rangle = token_pattern("RANGLE", ">", order: 0)
+      rshift = token_pattern("RSHIFT", ">>", order: 1)
+      dot = token_pattern("DOT", "\\.", order: 2)
+      comma = token_pattern("COMMA", ",", order: 3)
+      fsa = Lrama::ScannerFSA.new([rangle, rshift, dot, comma])
+
+      expect(fsa.contested_names).to eq(Set["RANGLE", "RSHIFT"])
+    end
+  end
+
   describe "#acc_ss" do
     it "returns empty array for non-accepting state" do
       id = Lrama::Lexer::Token::Ident.new(s_value: "AB")

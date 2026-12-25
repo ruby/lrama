@@ -95,6 +95,13 @@ module Lrama
       results
     end
 
+    # The names of the tokens which have a scanner conflict with another token.
+    #
+    # @rbs () -> Set[String]
+    def contested_names
+      pairwise_conflict_pairs.to_a.flatten.to_set
+    end
+
     # Returns token pairs that can be in an identity or length scanner conflict.
     # Pair keys are sorted token names.
     # @rbs () -> Set[[String, String]]

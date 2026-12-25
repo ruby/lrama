@@ -18,6 +18,7 @@ RSpec.describe Lrama::States::PslrCompatibility do
   def compatibility(states)
     described_class.new(
       states.states,
+      Lrama::States::LookaheadLanes.new(states.states),
       states.instance_variable_get(:@grammar),
       states.scanner_fsa,
       states.length_precedences

@@ -1,0 +1,80 @@
+# Generated from lib/lrama/states/lookahead_lanes.rb with RBS::Inline
+
+module Lrama
+  class States
+    # How lookahead sets of kernel items reach the reductions of a state and the kernel
+    # items of its successors. Splitting states does not change it, so the tables are
+    # computed once from the LALR(1) states and shared by all isocores.
+    #
+    # Lookahead sets of a state are arrays of bitmaps in the order of State#kernels, and
+    # states are identified by the index of their LALR(1) isocore.
+    class LookaheadLanes
+      type kernel_lookaheads = Array[Bitmap::bitmap]
+
+      # The lookahead set is the union of the bitmap and the sets of the kernel items of the indexes.
+      type source = [ Bitmap::bitmap, Array[Integer] ]
+
+      type error_check = [ Bitmap::bitmap, Array[[ Integer, bool ]] ]
+
+      type lane = [ Integer, Array[source] ]
+
+      @index: Hash[State, Integer]
+
+      @positions: Array[Hash[Integer, Integer]?]
+
+      # The shifted terms of each state.
+      attr_reader shifts: Array[Bitmap::bitmap]
+
+      # The lookahead sets of the reductions of each state, in the order of State#reduces.
+      attr_reader reductions: Array[Array[source]]
+
+      attr_reader error_checks: Array[Array[error_check]]
+
+      # The successors of each state with the lookahead sets of their kernel items,
+      # in the order of State#transitions.
+      attr_reader successors: Array[Array[lane]]
+
+      # @rbs (source source, kernel_lookaheads lookaheads) -> Bitmap::bitmap
+      def self.lookahead_set: (source source, kernel_lookaheads lookaheads) -> Bitmap::bitmap
+
+      # `states` must be LALR(1) states with their goto tables, before any state is split.
+      #
+      # @rbs (Array[State] states) -> void
+      def initialize: (Array[State] states) -> void
+
+      # @rbs (State state) -> Integer
+      def index: (State state) -> Integer
+
+      # The lookahead sets which the state passes on by the transition.
+      #
+      # @rbs (State state, State::transition transition) -> kernel_lookaheads
+      def propagate: (State state, State::transition transition) -> kernel_lookaheads
+
+      # The terms on which a state with the lookahead sets has an action other than an error.
+      #
+      # @rbs (Integer index, kernel_lookaheads lookaheads) -> Bitmap::bitmap
+      def accepted_terms: (Integer index, kernel_lookaheads lookaheads) -> Bitmap::bitmap
+
+      private
+
+      # @rbs (State state, State::Action::Reduce reduce) -> source
+      def reduction_source: (State state, State::Action::Reduce reduce) -> source
+
+      # Definition 3.39 (compute_goto_follow_set)
+      #
+      # @rbs (State state, Grammar::Symbol nterm) -> source
+      def goto_source: (State state, Grammar::Symbol nterm) -> source
+
+      # Definition 3.40 (propagate_lookaheads)
+      #
+      # @rbs (State state, State successor) -> lane
+      def lane: (State state, State successor) -> lane
+
+      # Shifts by nonassociative tokens which a reduction can turn into errors, with the
+      # indexes of the reductions which decide first. See State#pslr_error_tokens.
+      #
+      # @rbs (State state) -> Array[error_check]
+      def error_checks_of: (State state) -> Array[error_check]
+    end
+  end
+end

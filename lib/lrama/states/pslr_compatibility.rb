@@ -22,207 +22,76 @@ module Lrama
     # scanner conflict with it. States are split by subsets of the LALR(1) lookahead
     # sets, so the tokens which an LALR(1) state can accept are an upper bound.
     class PslrCompatibility
+      autoload :TokenGroup, File.expand_path("pslr_compatibility/token_group", File.dirname(__FILE__))
+
       # @rbs!
-      #   type kernel_lookaheads = Array[Bitmap::bitmap]
-      #   # The lookahead set is the union of the bitmap and the sets of the kernel items of the indexes.
-      #   type source = [Bitmap::bitmap, Array[Integer]]
-      #   type error_check = [Bitmap::bitmap, Array[[Integer, bool]]]
-      #   type pair = [Integer, kernel_lookaheads, kernel_lookaheads]
+      #   type kernel_lookaheads = LookaheadLanes::kernel_lookaheads
       #
       #   @symbols: Array[Grammar::Symbol]
       #   @grammar: Grammar
-      #   @groups: Array[Group]
-      #   @index: Hash[State, Integer]
-      #   @shifts: Array[Bitmap::bitmap]
-      #   @reductions: Array[Array[source]]
-      #   @error_checks: Array[Array[error_check]]
-      #   @lanes: Array[Array[[Integer, Array[source]]]]
-      #   @relevant: Array[Array[Bitmap::bitmap]]
-      #   @compatible: Hash[pair, bool]
+      #   @groups: Array[TokenGroup]
+      #   @lanes: LookaheadLanes
+      #   @relevant: Array[kernel_lookaheads]
+      #   @compatible: Hash[[Integer, kernel_lookaheads, kernel_lookaheads], bool]
 
-      # Tokens which can match prefixes of the same input, with what is known about them so far.
-      class Group
-        attr_reader :names #: Set[String]
-        attr_reader :terms #: Bitmap::bitmap
-        attr_reader :checker #: State::ScannerAccepts::CompatibilityChecker
-        attr_reader :compatible #: Hash[pair, bool]
-        attr_reader :tokens #: Hash[Bitmap::bitmap, Set[String]]
-
-        # @rbs (Set[String] names, Bitmap::bitmap terms, State::ScannerAccepts::CompatibilityChecker checker) -> void
-        def initialize(names, terms, checker)
-          @names = names
-          @terms = terms
-          @checker = checker
-          @compatible = {}
-          @tokens = {}
+      # @rbs (Array[State] states, LookaheadLanes lanes, Grammar grammar, ScannerFSA scanner_fsa, LengthPrecedences length_precedences) -> void
+      def initialize(states, lanes, grammar, scanner_fsa, length_precedences)
+        @lanes = lanes
+        @grammar = grammar
+        @symbols = grammar.symbols
+        @compatible = {}
+        compute_relevant(states, scanner_fsa)
+        @groups = token_groups(scanner_fsa).map do |names|
+          checker = State::ScannerAccepts::CompatibilityChecker.new(scanner_fsa, grammar.lex_prec, length_precedences, names)
+          TokenGroup.new(terms_of(names), checker, lanes, @relevant) { |terms| tokens_of(terms) & names }
         end
       end
 
-      # `states` must be LALR(1) states with their goto tables, before any state is split.
+      # The lookaheads of each kernel item which can change what a pseudo-scanner selects.
       #
-      # @rbs (Array[State] states, Grammar grammar, ScannerFSA scanner_fsa, LengthPrecedences length_precedences) -> void
-      def initialize(states, grammar, scanner_fsa, length_precedences)
-        @grammar = grammar
-        @symbols = grammar.symbols
-        index = {} #: Hash[State, Integer]
-        @index = index.compare_by_identity
-        states.each_with_index { |state, i| @index[state] = i }
-        @shifts = states.map { |state| state.term_transitions.reduce(0) { |bits, shift| bits | 1 << shift.next_sym.number } }
-        @reductions = states.map { |state| state.reduces.map { |reduce| reduction_source(state, reduce) } }
-        @error_checks = states.map { |state| error_checks(state) }
-        @lanes = states.map { |state| state.transitions.map { |transition| lane(state, transition.to_state) } }
-        @groups = token_groups(scanner_fsa).map do |names|
-          checker = State::ScannerAccepts::CompatibilityChecker.new(scanner_fsa, grammar.lex_prec, length_precedences, names)
-          Group.new(names, terms_of(names), checker)
-        end
-        @compatible = {}
-        compute_relevant(states, scanner_fsa)
+      # @rbs (State state) -> kernel_lookaheads
+      def relevant_lookaheads(state)
+        @relevant[@lanes.index(state)]
       end
 
       # @rbs (State state, State::lookahead_set left, State::lookahead_set right) -> bool
       def compatible?(state, left, right)
-        index = @index.fetch(state.lalr_isocore)
-        relevant = @relevant[index]
         kernels = state.kernels
-        a = kernels.each_with_index.map { |kernel, i| left.fetch(kernel) & relevant[i] }
-        b = kernels.each_with_index.map { |kernel, i| right.fetch(kernel) & relevant[i] }
+        compatible_lookaheads?(@lanes.index(state), left.fetch_values(*kernels), right.fetch_values(*kernels))
+      end
+
+      # @rbs (Integer index, kernel_lookaheads left, kernel_lookaheads right) -> bool
+      def compatible_lookaheads?(index, left, right)
+        relevant = @relevant[index]
+        a = left.each_with_index.map { |bits, i| bits & relevant[i] }
+        b = right.each_with_index.map { |bits, i| bits & relevant[i] }
         return true if a == b
 
-        pair = [index, a, b] #: pair
-        @compatible.fetch(pair) do
-          @compatible[pair] = @groups.all? do |group|
-            left_group = a.map { |bits| bits & group.terms }
-            right_group = b.map { |bits| bits & group.terms }
-            left_group == right_group || compatible_paths?(group, [index, left_group, right_group])
-          end
+        key = [index, a, b] #: [Integer, kernel_lookaheads, kernel_lookaheads]
+        @compatible.fetch(key) do
+          different = 0
+          a.each_with_index { |bits, i| different |= bits ^ b[i] }
+          @compatible[key] = @groups.all? { |group| different & group.terms == 0 || group.compatible?(index, a, b) }
         end
+      end
+
+      # Whether pseudo-scanners of two states which accept the terms select the same tokens,
+      # without the states after them.
+      #
+      # @rbs (Bitmap::bitmap left, Bitmap::bitmap right) -> bool
+      def same_scanner?(left, right)
+        different = left ^ right
+        @groups.all? { |group| different & group.terms == 0 || group.same_scanner?(left, right) }
       end
 
       private
 
-      # Shared shift prefixes must preserve scanner decisions made after those shifts.
+      # The tokens which a state accepts with the terms.
       #
-      # @rbs (Group group, pair root) -> bool
-      def compatible_paths?(group, root)
-        compatible_pairs = group.compatible
-        pending = [root]
-        parents = { root => nil } #: Hash[pair, pair?]
-
-        while (pair = pending.pop)
-          compatible = compatible_pairs[pair]
-          next if compatible
-
-          index, left, right = pair
-          if compatible.nil?
-            compatible = group.checker.compatible?(acceptable_tokens(group, index, left), acceptable_tokens(group, index, right))
-          end
-          unless compatible
-            # Only the path to this conflict is known to be incompatible.
-            cursor = pair #: pair?
-            while cursor
-              compatible_pairs[cursor] = false
-              cursor = parents[cursor]
-            end
-            return false
-          end
-
-          @lanes[index].each do |successor, sources|
-            relevant = @relevant[successor]
-            a = propagate(sources, left, relevant, group.terms)
-            b = propagate(sources, right, relevant, group.terms)
-            next if a == b
-
-            child = [successor, a, b] #: pair
-            next if parents.key?(child)
-
-            parents[child] = pair
-            pending << child
-          end
-        end
-
-        parents.each_key { |visited| compatible_pairs[visited] = true }
-        true
-      end
-
-      # @rbs (Array[source] sources, kernel_lookaheads lookaheads, Array[Bitmap::bitmap] relevant, Bitmap::bitmap terms) -> kernel_lookaheads
-      def propagate(sources, lookaheads, relevant, terms)
-        sources.each_with_index.map { |source, i| lookahead_set(source, lookaheads) & relevant[i] & terms }
-      end
-
-      # @rbs (source source, kernel_lookaheads lookaheads) -> Bitmap::bitmap
-      def lookahead_set(source, lookaheads)
-        bits, indexes = source
-        indexes.each { |i| bits |= lookaheads[i] }
-        bits
-      end
-
-      # @rbs (Group group, Integer index, kernel_lookaheads lookaheads) -> Set[String]
-      def acceptable_tokens(group, index, lookaheads)
-        reductions = @reductions[index].map { |source| lookahead_set(source, lookaheads) }
-        bits = reductions.reduce(@shifts[index]) { |a, b| a | b }
-        @error_checks[index].each do |token, checks|
-          reduction, error = checks.find { |i, _| reductions[i] & token != 0 }
-          bits &= ~token if reduction && error
-        end
-        bits &= group.terms
-
-        group.tokens[bits] ||= begin
-          names = Bitmap.to_array(bits).map { |number| @symbols[number].name }.to_set
-          (@grammar.expand_lexical_ties(names) | @grammar.layout_token_names) & group.names
-        end
-      end
-
-      # @rbs (State state, State::Action::Reduce reduce) -> source
-      def reduction_source(state, reduce)
-        return goto_source(state, reduce.item.lhs) if reduce.item.position.zero?
-
-        [0, [state.kernel_indices.fetch(reduce.item)]]
-      end
-
-      # Definition 3.39 (compute_goto_follow_set)
-      #
-      # @rbs (State state, Grammar::Symbol nterm) -> source
-      def goto_source(state, nterm)
-        return [0, []] if nterm.accept_symbol?
-
-        goto = state.transitions_by_symbol_number.fetch(nterm.number) #: State::Action::Goto
-        follows = state.follow_kernel_items[goto]
-        indexes = state.kernels.each_index.select { |i| follows[state.kernels[i]] }
-        [state.always_follows[goto], indexes]
-      end
-
-      # Definition 3.40 (propagate_lookaheads)
-      #
-      # @rbs (State state, State successor) -> [Integer, Array[source]]
-      def lane(state, successor)
-        sources = successor.kernels.map do |kernel|
-          next goto_source(state, kernel.lhs) unless kernel.position > 1
-
-          index = state.kernels.index { |item| item.predecessor_item_of?(kernel) } #: Integer
-          [0, [index]] #: source
-        end
-        [@index.fetch(successor), sources]
-      end
-
-      # Shifts by nonassociative tokens which a reduction can turn into errors, with the
-      # indexes of the reductions which decide first. See State#pslr_error_tokens.
-      #
-      # @rbs (State state) -> Array[error_check]
-      def error_checks(state)
-        reduces = state.reduces_in_rule_order
-        state.term_transitions.each_with_object([]) do |shift, result|
-          token = shift.next_sym
-          precedence = token.precedence
-          next unless precedence && precedence.type == :nonassoc
-
-          checks = reduces.each_with_object([]) do |reduce, list|
-            which = State.resolve_shift_reduce(precedence, reduce.rule.precedence)
-            next unless which == :reduce || which == :error
-
-            list << [state.reduces.index { |other| other.equal?(reduce) }, which == :error]
-          end
-          result << [1 << token.number, checks] if checks.any? { |_, error| error }
-        end
+      # @rbs (Bitmap::bitmap terms) -> Set[String]
+      def tokens_of(terms)
+        names = Bitmap.to_array(terms).map { |number| @symbols[number].name }.to_set
+        @grammar.expand_lexical_ties(names) | @grammar.layout_token_names
       end
 
       # @rbs (Array[State] states, ScannerFSA scanner_fsa) -> void
@@ -233,19 +102,19 @@ module Lrama
         ties = tied_terms
 
         @relevant = states.each_index.map do |i|
-          reductions = @reductions[i].map { |source| lookahead_set(source, lookaheads[i]) }
-          accepted = reductions.reduce(@shifts[i]) { |a, b| a | b }
+          reductions = @lanes.reductions[i].map { |source| LookaheadLanes.lookahead_set(source, lookaheads[i]) }
+          accepted = reductions.reduce(@lanes.shifts[i]) { |a, b| a | b }
           matters = 0
           Bitmap.each(accepted) { |number| matters |= 1 << number if accepted & rivals[number] != 0 }
           matters |= accepted & layout_rivals
 
           # The state accepts these tokens, and the ones tied to them, with any lookahead set.
-          always = @reductions[i].reduce(@shifts[i]) { |bits, (follows, _)| bits | follows }
-          @error_checks[i].each { |token, _| always &= ~token }
+          always = @lanes.reductions[i].reduce(@lanes.shifts[i]) { |bits, (follows, _)| bits | follows }
+          @lanes.error_checks[i].each { |token, _| always &= ~token }
           ties.each { |tied| always |= tied if always & tied != 0 }
 
           result = Array.new(states[i].kernels.size, 0) #: Array[Bitmap::bitmap]
-          @reductions[i].each do |_, indexes|
+          @lanes.reductions[i].each do |_, indexes|
             indexes.each { |index| result[index] |= matters & ~always & lookaheads[i][index] }
           end
           result
@@ -257,8 +126,8 @@ module Lrama
       #
       # @rbs (Array[kernel_lookaheads] lookaheads) -> void
       def propagate_relevant(lookaheads)
-        predecessors = Array.new(@lanes.size) { [] } #: Array[Array[[Integer, Array[source]]]]
-        @lanes.each_with_index do |lanes, i|
+        predecessors = Array.new(@relevant.size) { [] } #: Array[Array[LookaheadLanes::lane]]
+        @lanes.successors.each_with_index do |lanes, i|
           lanes.each { |successor, sources| predecessors[successor] << [i, sources] }
         end
 

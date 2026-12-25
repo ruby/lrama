@@ -21,93 +21,46 @@ module Lrama
     # scanner conflict with it. States are split by subsets of the LALR(1) lookahead
     # sets, so the tokens which an LALR(1) state can accept are an upper bound.
     class PslrCompatibility
-      type kernel_lookaheads = Array[Bitmap::bitmap]
-
-      # The lookahead set is the union of the bitmap and the sets of the kernel items of the indexes.
-      type source = [ Bitmap::bitmap, Array[Integer] ]
-
-      type error_check = [ Bitmap::bitmap, Array[[ Integer, bool ]] ]
-
-      type pair = [ Integer, kernel_lookaheads, kernel_lookaheads ]
+      type kernel_lookaheads = LookaheadLanes::kernel_lookaheads
 
       @symbols: Array[Grammar::Symbol]
 
       @grammar: Grammar
 
-      @groups: Array[Group]
+      @groups: Array[TokenGroup]
 
-      @index: Hash[State, Integer]
+      @lanes: LookaheadLanes
 
-      @shifts: Array[Bitmap::bitmap]
+      @relevant: Array[kernel_lookaheads]
 
-      @reductions: Array[Array[source]]
+      @compatible: Hash[[ Integer, kernel_lookaheads, kernel_lookaheads ], bool]
 
-      @error_checks: Array[Array[error_check]]
+      # @rbs (Array[State] states, LookaheadLanes lanes, Grammar grammar, ScannerFSA scanner_fsa, LengthPrecedences length_precedences) -> void
+      def initialize: (Array[State] states, LookaheadLanes lanes, Grammar grammar, ScannerFSA scanner_fsa, LengthPrecedences length_precedences) -> void
 
-      @lanes: Array[Array[[ Integer, Array[source] ]]]
-
-      @relevant: Array[Array[Bitmap::bitmap]]
-
-      @compatible: Hash[pair, bool]
-
-      # Tokens which can match prefixes of the same input, with what is known about them so far.
-      class Group
-        attr_reader names: Set[String]
-
-        attr_reader terms: Bitmap::bitmap
-
-        attr_reader checker: State::ScannerAccepts::CompatibilityChecker
-
-        attr_reader compatible: Hash[pair, bool]
-
-        attr_reader tokens: Hash[Bitmap::bitmap, Set[String]]
-
-        # @rbs (Set[String] names, Bitmap::bitmap terms, State::ScannerAccepts::CompatibilityChecker checker) -> void
-        def initialize: (Set[String] names, Bitmap::bitmap terms, State::ScannerAccepts::CompatibilityChecker checker) -> void
-      end
-
-      # `states` must be LALR(1) states with their goto tables, before any state is split.
+      # The lookaheads of each kernel item which can change what a pseudo-scanner selects.
       #
-      # @rbs (Array[State] states, Grammar grammar, ScannerFSA scanner_fsa, LengthPrecedences length_precedences) -> void
-      def initialize: (Array[State] states, Grammar grammar, ScannerFSA scanner_fsa, LengthPrecedences length_precedences) -> void
+      # @rbs (State state) -> kernel_lookaheads
+      def relevant_lookaheads: (State state) -> kernel_lookaheads
 
       # @rbs (State state, State::lookahead_set left, State::lookahead_set right) -> bool
       def compatible?: (State state, State::lookahead_set left, State::lookahead_set right) -> bool
 
+      # @rbs (Integer index, kernel_lookaheads left, kernel_lookaheads right) -> bool
+      def compatible_lookaheads?: (Integer index, kernel_lookaheads left, kernel_lookaheads right) -> bool
+
+      # Whether pseudo-scanners of two states which accept the terms select the same tokens,
+      # without the states after them.
+      #
+      # @rbs (Bitmap::bitmap left, Bitmap::bitmap right) -> bool
+      def same_scanner?: (Bitmap::bitmap left, Bitmap::bitmap right) -> bool
+
       private
 
-      # Shared shift prefixes must preserve scanner decisions made after those shifts.
+      # The tokens which a state accepts with the terms.
       #
-      # @rbs (Group group, pair root) -> bool
-      def compatible_paths?: (Group group, pair root) -> bool
-
-      # @rbs (Array[source] sources, kernel_lookaheads lookaheads, Array[Bitmap::bitmap] relevant, Bitmap::bitmap terms) -> kernel_lookaheads
-      def propagate: (Array[source] sources, kernel_lookaheads lookaheads, Array[Bitmap::bitmap] relevant, Bitmap::bitmap terms) -> kernel_lookaheads
-
-      # @rbs (source source, kernel_lookaheads lookaheads) -> Bitmap::bitmap
-      def lookahead_set: (source source, kernel_lookaheads lookaheads) -> Bitmap::bitmap
-
-      # @rbs (Group group, Integer index, kernel_lookaheads lookaheads) -> Set[String]
-      def acceptable_tokens: (Group group, Integer index, kernel_lookaheads lookaheads) -> Set[String]
-
-      # @rbs (State state, State::Action::Reduce reduce) -> source
-      def reduction_source: (State state, State::Action::Reduce reduce) -> source
-
-      # Definition 3.39 (compute_goto_follow_set)
-      #
-      # @rbs (State state, Grammar::Symbol nterm) -> source
-      def goto_source: (State state, Grammar::Symbol nterm) -> source
-
-      # Definition 3.40 (propagate_lookaheads)
-      #
-      # @rbs (State state, State successor) -> [Integer, Array[source]]
-      def lane: (State state, State successor) -> [ Integer, Array[source] ]
-
-      # Shifts by nonassociative tokens which a reduction can turn into errors, with the
-      # indexes of the reductions which decide first. See State#pslr_error_tokens.
-      #
-      # @rbs (State state) -> Array[error_check]
-      def error_checks: (State state) -> Array[error_check]
+      # @rbs (Bitmap::bitmap terms) -> Set[String]
+      def tokens_of: (Bitmap::bitmap terms) -> Set[String]
 
       # @rbs (Array[State] states, ScannerFSA scanner_fsa) -> void
       def compute_relevant: (Array[State] states, ScannerFSA scanner_fsa) -> void

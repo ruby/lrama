@@ -820,9 +820,11 @@ module Lrama
       scanner_accepts = @context.states.scanner_accepts_table
       token_pattern_indexes = @context.states.token_patterns.each_with_index.to_h
       accepting_ids = pslr_accepting_states.map(&:id)
+      patterns = {}.compare_by_identity
       @context.states.states.map do |parser_state|
-        accepting_ids.map do |id|
-          token = scanner_accepts[parser_state.id, id]
+        row = scanner_accepts.row(parser_state.id)
+        patterns[row] ||= accepting_ids.map do |id|
+          token = row[id]
           token ? token_pattern_indexes.fetch(token) : -1
         end
       end
