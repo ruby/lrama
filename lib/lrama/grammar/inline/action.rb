@@ -84,12 +84,15 @@ module Lrama
         #
         # @rbs (Lexer::Token::Tag? explicit_tag) -> Integer?
         def forwarded_position(explicit_tag)
-          position = @rhs.forwarded_position(@rule.name)
-          return position unless position && explicit_tag
+          forwarded = @rhs.forwarded_value(@rule.name)
+          return unless forwarded
+
+          position, symbol = forwarded
+          return position unless explicit_tag
 
           node = @source.rhs.fetch(@index)
           bindings = Binding.new(@rule.parameters, node.is_a?(Node::RuleRhs::InstantiateRule) ? node.args : [])
-          symbol = bindings.resolve_symbol(@rhs.symbols.fetch(position - 1))
+          symbol = bindings.resolve_symbol(symbol)
           position if @source.parameterized_resolver.value_tag(symbol)&.member == explicit_tag.member
         end
 
@@ -104,10 +107,7 @@ module Lrama
           @uses_location = @logical_locations
           find_location_successors
           @on_stack = needs_saved_result?(custom_location)
-          if code
-            caller_line = @source.action&.code&.line || code.line
-            @inline_code = "\n#line #{code.line}\n#{inner_code(code)}\n#line #{caller_line}\n"
-          end
+          @inline_code = inner_code(code) if code
         end
 
         # @rbs () -> void
@@ -159,12 +159,12 @@ module Lrama
           initial_value = outer.initial_value if outer.is_a?(ExpandedAction)
           if initial_value
             code = GeneratedCode.new(s_value: initial_value, location: location)
-            rewrite_outer(code).s_value
-          elsif @index == 0 && @binds_value
-            @on_stack ? stack_value(@size + 1) : @value
-          elsif @index == 0 && @forwarded && @forwarded > 1
-            stack_value(@forwarded)
+            return rewrite_outer(code).s_value
           end
+          return unless @index.zero?
+          return @on_stack ? stack_value(@size + 1) : @value if @binds_value
+
+          stack_value(value_position) if value_position > 1
         end
 
         # @rbs (Node::RuleRhs::Action? outer, Lexer::Location location) -> Lexer::Token::UserCode?
@@ -266,7 +266,7 @@ module Lrama
 
         # @rbs (Lexer::Token::UserCode code) -> String
         def inner_code(code)
-          replace_references(code) do |ref|
+          text = code.replace_references do |ref|
             if ref.name == "$" && ref.type == :dollar
               value(ref)
             elsif ref.name == "$" && ref.type == :at
@@ -275,6 +275,8 @@ module Lrama
               ref.spelling(ref.index + @index)
             end
           end
+          caller_line = @source.action&.code&.line || code.line
+          "\n#line #{code.line}\n#{text}\n#line #{caller_line}\n"
         end
 
         # @rbs (String? previous, ?String location_setup) -> String
@@ -324,7 +326,7 @@ module Lrama
           if code.s_value.include?("(yyvsp[1 + $:")
             code = GeneratedCode.new(s_value: code.s_value, location: code.location)
           end
-          text = replace_references(code) do |ref|
+          text = code.replace_references do |ref|
             next unless ref.index && ref.index > @index
             next rewrite_inline_reference(code, ref) if ref.index == @index + 1
 
@@ -337,16 +339,12 @@ module Lrama
         def rewrite_inline_reference(code, ref)
           case ref.type
           when :stack_value
-            return stack_value(value_position) unless @binds_value
-
-            return @on_stack ? stack_value(ref.index + offset) : "(#{@value})"
+            return rewrite_inline_stack_value(ref)
           when :dollar
             return rewrite_inline_value(code, ref)
           when :at
-            if @size != 1 || @uses_location
-              @uses_location = true
-              return @on_stack ? ref.spelling(ref.index + offset) : @location
-            end
+            @uses_location ||= @size != 1
+            return @location if @uses_location && !@on_stack
           when :index
             return ref.spelling(value_position) if @forwarded
           end
@@ -360,6 +358,13 @@ module Lrama
           @index + (@forwarded || 1)
         end
 
+        # @rbs (Reference ref) -> String
+        def rewrite_inline_stack_value(ref)
+          return stack_value(value_position) unless @binds_value
+
+          @on_stack ? stack_value(ref.index + offset) : "(#{@value})"
+        end
+
         # @rbs (Lexer::Token::UserCode code, Reference ref) -> String?
         def rewrite_inline_value(code, ref)
           return @on_stack ? ref.spelling(ref.index + offset) : value(ref) if @binds_value
@@ -368,16 +373,6 @@ module Lrama
             code.invalid_ref(ref, "Empty inline rule '#{@rule.name}' must assign to $$ before its value can be read.")
           end
           ref.spelling(value_position, ref.ex_tag || @tag)
-        end
-
-        # @rbs (Lexer::Token::UserCode code) { (Reference) -> String? } -> String
-        def replace_references(code)
-          text = code.s_value.dup
-          code.references.reverse_each do |ref|
-            replacement = yield ref
-            text[ref.first_column...ref.last_column] = replacement if replacement
-          end
-          text
         end
 
         # @rbs (Integer position) -> String
