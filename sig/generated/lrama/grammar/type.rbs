@@ -7,12 +7,16 @@ module Lrama
 
       @tag: Lexer::Token::Tag?
 
+      @location: Lexer::Location?
+
       attr_reader id: Grammar::Symbol::Id
 
       attr_reader tag: Lexer::Token::Tag?
 
-      # @rbs (id: Grammar::Symbol::Id, tag: Lexer::Token::Tag?) -> void
-      def initialize: (id: Grammar::Symbol::Id, tag: Lexer::Token::Tag?) -> void
+      attr_reader location: Lexer::Location?
+
+      # @rbs (id: Grammar::Symbol::Id, tag: Lexer::Token::Tag?, ?location: Lexer::Location?) -> void
+      def initialize: (id: Grammar::Symbol::Id, tag: Lexer::Token::Tag?, ?location: Lexer::Location?) -> void
 
       # @rbs (Grammar::Type other) -> bool
       def ==: (Grammar::Type other) -> bool

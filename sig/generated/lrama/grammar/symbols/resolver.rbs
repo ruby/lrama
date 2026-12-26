@@ -85,9 +85,6 @@ module Lrama
 
         private
 
-        # @rbs (Grammar::Symbol::Id id) -> Grammar::Symbol
-        def find_nterm_by_id!: (Grammar::Symbol::Id id) -> Grammar::Symbol
-
         # @rbs (bool api_token_raw) -> void
         def fill_terms_number: (bool api_token_raw) -> void
 
