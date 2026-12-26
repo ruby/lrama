@@ -10,5 +10,10 @@ module Lrama
 
     # @rbs (Lrama::Grammar grammar) -> void
     def warn_inline_midrules: (Lrama::Grammar grammar) -> void
+
+    private
+
+    # @rbs (Lrama::Grammar grammar) -> void
+    def warn_ignored_inline_directives: (Lrama::Grammar grammar) -> void
   end
 end

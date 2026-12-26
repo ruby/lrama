@@ -81,6 +81,62 @@ RSpec.describe Lrama::Command do
       expect(File.read(outfile)).not_to include('"plus" =')
     end
 
+    context "when declarations name an inline rule" do
+      let(:source) do
+        <<~YACC
+          %union { int i; long l; }
+          %token <i> A
+          %destructor { free_it($$); } value
+          %printer { print_it($$); } value
+          %destructor { free_token($$); } <i>
+          %printer { print_token($$); } <i>
+          %type <l> value effective
+          %rule %inline value <i>: A { $$ = $1 + 1; };
+          %rule %inline effective: A { $$ = $1 + 1; };
+          %%
+          start: value effective { consume($1, $2); };
+        YACC
+      end
+
+      it "warns at the declarations that inlining ignores" do
+        _, stderr, status = Open3.capture3(RbConfig.ruby, exe_path("lrama"), "-W", *o_option,
+                                          "-", "input.y", stdin_data: source)
+
+        expect(status).to be_success
+        expect(stderr.lines.grep(/^warning:/)).to eq([
+          "warning: input.y:3:29: %destructor for inline rule 'value' is ignored because it has no parser symbol\n",
+          "warning: input.y:4:27: %printer for inline rule 'value' is ignored because it has no parser symbol\n",
+          "warning: input.y:7:10: %type <l> for inline rule 'value' is ignored because the rule declares <i>\n",
+        ])
+        expect(File.read(outfile)).to include("free_token(", "print_token(", "consume(yyinline_1.i, yyinline_2.l)")
+        expect(File.read(outfile)).not_to include("free_it(", "print_it(")
+      end
+
+      it "uses the declarations when inlining is disabled" do
+        _, stderr, status = Open3.capture3(RbConfig.ruby, exe_path("lrama"), "-W", "--no-inline", *o_option,
+                                          "-", "input.y", stdin_data: source)
+
+        expect([status.exitstatus, stderr]).to eq([0, ""])
+        expect(File.read(outfile)).to include("free_it(", "print_it(")
+      end
+
+      it "suppresses the diagnostics with -Wnone" do
+        _, stderr, status = Open3.capture3(RbConfig.ruby, exe_path("lrama"), "-W", "-Wnone", "-o", File::NULL,
+                                          "-", "input.y", stdin_data: source)
+
+        expect([status.exitstatus, stderr]).to eq([0, ""])
+      end
+
+      it "keeps the declarations on a surviving symbol of the same name" do
+        _, stderr, status = Open3.capture3(RbConfig.ruby, exe_path("lrama"), "-W", *o_option,
+                                          "-", "input.y", stdin_data: source + "value: A;\n")
+
+        expect(status).to be_success
+        expect(stderr).not_to include("is ignored")
+        expect(File.read(outfile)).to include("free_it(", "print_it(")
+      end
+    end
+
     it "warns when the bundled skeleton ignores a definition" do
       source = "%define lr.type canonical-lr\n%define lr.typo ielr\n%define parse.lac full\n%%\ns: 'a';\n"
       _, err, status = Open3.capture3(RbConfig.ruby, exe_path("lrama"), *o_option, "-", "input.y", stdin_data: source)
