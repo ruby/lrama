@@ -41,6 +41,17 @@ RSpec.describe Lrama::Grammar::Inline::Action do
     expect(pipeline.compute_states(grammar).sr_conflicts_count).to eq(0)
   end
 
+  it "does not enable locations for a midrule action that follows an inline rule" do
+    grammar = pipeline.build_grammar(<<~YACC, "inline.y")
+      %token A
+      %rule %inline group: '(' A ')';
+      %%
+      start: group { consume(); } A;
+    YACC
+
+    expect(grammar.locations).to be_falsey
+  end
+
   it "uses a %type declaration for an inline semantic value" do
     grammar = pipeline.build_grammar(<<~YACC, "inline.y")
       %union { int i; }

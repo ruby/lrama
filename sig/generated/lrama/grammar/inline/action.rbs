@@ -86,9 +86,6 @@ module Lrama
         # @rbs (Lexer::Token::UserCode code, Reference ref) -> String?
         def rewrite_inline_value: (Lexer::Token::UserCode code, Reference ref) -> String?
 
-        # @rbs (Lexer::Token::UserCode code) { (Reference) -> String? } -> String
-        def replace_references: (Lexer::Token::UserCode code) { (Reference) -> String? } -> String
-
         # @rbs (Integer position) -> String
         def stack_value: (Integer position) -> String
 

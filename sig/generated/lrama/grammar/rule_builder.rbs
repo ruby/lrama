@@ -47,6 +47,9 @@ module Lrama
 
       attr_reader precedence_sym: Grammar::Symbol?
 
+      # @rbs (Array[RuleBuilder] builders) -> Array[RuleBuilder]
+      def self.expand_inline_rules: (Array[RuleBuilder] builders) -> Array[RuleBuilder]
+
       # @rbs (Counter rule_counter, Counter midrule_action_counter, Grammar::Parameterized::Resolver parameterized_resolver, ?Integer position_in_original_rule_rhs, ?lhs_tag: Lexer::Token::Tag?, ?skip_preprocess_references: bool) -> void
       def initialize: (Counter rule_counter, Counter midrule_action_counter, Grammar::Parameterized::Resolver parameterized_resolver, ?Integer position_in_original_rule_rhs, ?lhs_tag: Lexer::Token::Tag?, ?skip_preprocess_references: bool) -> void
 
@@ -93,9 +96,6 @@ module Lrama
 
       # @rbs (Node::RuleRhs::Action node, Integer index) -> RuleBuilder
       def build_midrule: (Node::RuleRhs::Action node, Integer index) -> RuleBuilder
-
-      # @rbs () -> void
-      def resolve_inline_rules: () -> void
 
       # @rbs () -> void
       def numberize_references: () -> void

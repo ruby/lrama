@@ -88,13 +88,9 @@ module Lrama
 
       # @rbs (Node::RuleRhs::InstantiateRule instantiate_rule) -> Array[String]
       def instantiate_rule_arg_names(instantiate_rule)
+        # The arguments belong to the caller, so this rule's parameters do not apply to them.
         instantiate_rule.args.flat_map do |arg|
-          resolved = resolve_symbol(arg)
-          if resolved.is_a?(Node::RuleRhs::InstantiateRule)
-            [resolved.name] + resolved.args.map { |arg| arg.name }
-          else
-            [resolved.name]
-          end
+          arg.is_a?(Node::RuleRhs::InstantiateRule) ? [arg.name] + arg.args.map(&:name) : [arg.name]
         end
       end
     end

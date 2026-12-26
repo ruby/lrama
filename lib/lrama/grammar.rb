@@ -653,8 +653,10 @@ module Lrama
               when Node::RuleRhs::Symbol, Node::RuleRhs::InstantiateRule
                 builder.rhs << rhs_node
               when Node::RuleRhs::Action
-                if node.is_inline || rhs_node.equal?(last)
+                if rhs_node.equal?(last)
                   builder.action = rhs_node
+                elsif node.is_inline
+                  raise ParseError, rhs_node.location.generate_error_message("Midrule actions are not supported in inline rule '#{node.name}'")
                 else
                   builder.rhs << rhs_node
                 end
@@ -863,15 +865,7 @@ module Lrama
 
     # @rbs () -> void
     def resolve_inline_rules
-      while @rule_builders.any?(&:has_inline_rules?) do
-        @rule_builders = @rule_builders.flat_map do |builder|
-          if builder.has_inline_rules?
-            Inline::Resolver.new(builder).resolve
-          else
-            builder
-          end
-        end
-      end
+      @rule_builders = RuleBuilder.expand_inline_rules(@rule_builders)
     end
 
     # @rbs () -> void

@@ -33,6 +33,16 @@ module Lrama
       attr_reader :action #: Node::RuleRhs::Action?
       attr_reader :precedence_sym #: Grammar::Symbol?
 
+      # @rbs (Array[RuleBuilder] builders) -> Array[RuleBuilder]
+      def self.expand_inline_rules(builders)
+        while builders.any?(&:has_inline_rules?)
+          builders = builders.flat_map do |builder|
+            builder.has_inline_rules? ? Inline::Resolver.new(builder).resolve : [builder]
+          end
+        end
+        builders
+      end
+
       # @rbs (Counter rule_counter, Counter midrule_action_counter, Grammar::Parameterized::Resolver parameterized_resolver, ?Integer position_in_original_rule_rhs, ?lhs_tag: Lexer::Token::Tag?, ?skip_preprocess_references: bool) -> void
       def initialize(rule_counter, midrule_action_counter, parameterized_resolver, position_in_original_rule_rhs = nil, lhs_tag: nil, skip_preprocess_references: false)
         @rule_counter = rule_counter
@@ -91,7 +101,6 @@ module Lrama
       def setup_rules
         preprocess_references unless @skip_preprocess_references
         process_rhs
-        resolve_inline_rules
         build_rules
       end
 
@@ -142,7 +151,6 @@ module Lrama
       def build_rules
         symbols = @replaced_rhs #: Array[Grammar::Symbol::Id]
         locations = @replaced_rhs_locations #: Array[Lexer::Location?]
-        return if has_inline_rules?
 
         rule = Rule.new(
           id: @rule_counter.increment,
@@ -207,8 +215,10 @@ module Lrama
                   rule_builder.add_rhs(r.resolve_action(bindings, action))
                 end
                 rule_builder.complete_input
-                rule_builder.setup_rules
-                @rule_builders_for_parameterized << rule_builder
+                RuleBuilder.expand_inline_rules([rule_builder]).each do |builder|
+                  builder.setup_rules
+                  @rule_builders_for_parameterized << builder
+                end
               end
             end
             replaced_rhs_locations << node.location
@@ -241,21 +251,6 @@ module Lrama
         builder.complete_input
         builder.setup_rules
         builder
-      end
-
-      # @rbs () -> void
-      def resolve_inline_rules
-        while @rule_builders_for_parameterized.any?(&:has_inline_rules?) do
-          @rule_builders_for_parameterized = @rule_builders_for_parameterized.flat_map do |rule_builder|
-            if rule_builder.has_inline_rules?
-              inlined_builders = Inline::Resolver.new(rule_builder).resolve
-              inlined_builders.each { |builder| builder.setup_rules }
-              inlined_builders
-            else
-              rule_builder
-            end
-          end
-        end
       end
 
       # @rbs () -> void

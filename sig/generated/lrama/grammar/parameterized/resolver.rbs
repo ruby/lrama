@@ -4,6 +4,9 @@ module Lrama
   class Grammar
     class Parameterized
       class Resolver
+        # Bound growing recursive calls such as nest(list(X)) before they exhaust the Ruby stack.
+        MAX_INSTANCE_SIZE: Integer
+
         attr_reader inline_counter: Counter
 
         attr_accessor locations: bool
@@ -24,7 +27,7 @@ module Lrama
 
         @created_lhs: Hash[String, Grammar::Symbol::Id]
 
-        @inline_rules: Hash[String, Hash[Integer, Rule]]?
+        @last_rules: Hash[String, Hash[Integer, Rule]]?
 
         # @rbs () -> void
         def initialize: () -> void
@@ -38,6 +41,9 @@ module Lrama
         # @rbs (Node::RuleRhs::InstantiateRule instantiate_rule) -> Rule?
         def find_rule: (Node::RuleRhs::InstantiateRule instantiate_rule) -> Rule?
 
+        # The last definition of a name and arity wins, so a grammar can replace
+        # an inline rule of the standard library with an ordinary one.
+        #
         # @rbs (Node::RuleRhs::value node) -> Rule?
         def find_inline: (Node::RuleRhs::value node) -> Rule?
 
@@ -51,6 +57,9 @@ module Lrama
         def redefined_rules: () -> Array[Rule]
 
         private
+
+        # @rbs () -> Hash[String, Hash[Integer, Rule]]
+        def last_rules: () -> Hash[String, Hash[Integer, Rule]]
 
         # @rbs (Array[Rule] rules, Node::RuleRhs::InstantiateRule instantiate_rule) -> Array[Rule]
         def select_rules: (Array[Rule] rules, Node::RuleRhs::InstantiateRule instantiate_rule) -> Array[Rule]
