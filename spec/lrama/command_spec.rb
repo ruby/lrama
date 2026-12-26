@@ -112,6 +112,15 @@ RSpec.describe Lrama::Command do
         expect(File.read(outfile)).not_to include("free_it(", "print_it(")
       end
 
+      it "warns about an ignored %nterm tag" do
+        _, stderr, status = Open3.capture3(RbConfig.ruby, exe_path("lrama"), "-W", *o_option,
+                                          "-", "input.y", stdin_data: source.sub("%type <l> value effective", "%nterm <l> value effective"))
+
+        expect(status).to be_success
+        expect(stderr).to include("warning: input.y:7:11: %nterm <l> for inline rule 'value' is ignored because the rule declares <i>\n")
+        expect(stderr).not_to include("'effective'")
+      end
+
       it "uses the declarations when inlining is disabled" do
         _, stderr, status = Open3.capture3(RbConfig.ruby, exe_path("lrama"), "-W", "--no-inline", *o_option,
                                           "-", "input.y", stdin_data: source)

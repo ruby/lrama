@@ -62,7 +62,12 @@ module Lrama
         def find_inline(node)
           validate_size(node)
           arity = node.is_a?(Node::RuleRhs::InstantiateRule) ? node.args.length : 0
-          rule = last_rules.dig(node.name, arity)
+          find_inline_by_name(node.name, arity)
+        end
+
+        # @rbs (String name, Integer arity) -> Rule?
+        def find_inline_by_name(name, arity)
+          rule = last_rules.dig(name, arity)
           rule if rule&.inline?
         end
 
