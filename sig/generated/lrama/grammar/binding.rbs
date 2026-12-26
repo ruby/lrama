@@ -5,10 +5,12 @@ module Lrama
     class Binding
       @actual_args: Array[Node::RuleRhs::value]
 
+      @resolver: Parameterized::Resolver
+
       @param_to_arg: Hash[String, Node::RuleRhs::value?]
 
-      # @rbs (Array[Lexer::Token::Base] params, Array[Node::RuleRhs::value] actual_args) -> void
-      def initialize: (Array[Lexer::Token::Base] params, Array[Node::RuleRhs::value] actual_args) -> void
+      # @rbs (Array[Lexer::Token::Base] params, Array[Node::RuleRhs::value] actual_args, Parameterized::Resolver resolver) -> void
+      def initialize: (Array[Lexer::Token::Base] params, Array[Node::RuleRhs::value] actual_args, Parameterized::Resolver resolver) -> void
 
       # @rbs (Node::RuleRhs::value sym) -> Node::RuleRhs::value
       def resolve_symbol: (Node::RuleRhs::value sym) -> Node::RuleRhs::value
@@ -21,7 +23,8 @@ module Lrama
       # @rbs (Node::RuleRhs::InstantiateRule sym) -> Node::RuleRhs::InstantiateRule
       def create_instantiate_rule: (Node::RuleRhs::InstantiateRule sym) -> Node::RuleRhs::InstantiateRule
 
-      # A parameter may stand for a rule and be applied: `F(X)`.
+      # A parameter may stand for a rule and be applied: `F(X)`. One which stands for a symbol
+      # does not hide a rule of the same name, which a suffix such as `X*` may also call.
       #
       # @rbs (Node::RuleRhs::InstantiateRule sym) -> String
       def resolve_rule_name: (Node::RuleRhs::InstantiateRule sym) -> String

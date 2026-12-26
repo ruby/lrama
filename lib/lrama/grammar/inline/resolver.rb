@@ -79,7 +79,7 @@ module Lrama
               if node.inline_ancestors.include?(call)
                 raise Validator::RecursiveInlineError, node.location.generate_error_message("Recursive inline definition detected: #{call}.")
               end
-              bindings = Binding.new(rule.parameters, node.is_a?(Node::RuleRhs::InstantiateRule) ? node.args : [])
+              bindings = @rule_builder.parameterized_resolver.bind(rule, (node.args if node.is_a?(Node::RuleRhs::InstantiateRule)).to_a)
               rhs.symbols.each do |sym|
                 # Other expansions share the symbols of the definition.
                 resolved = bindings.resolve_symbol(sym).dup

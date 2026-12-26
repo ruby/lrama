@@ -386,6 +386,47 @@ RSpec.describe Lrama::Grammar do
       expect(rules_of(source, "apply_twice_A")).to eq([%w[B A A]])
     end
 
+    ["list*", "list(list)"].each do |call|
+      it "calls the rule in #{call} when a parameter named list stands for a symbol" do
+        ["", "%inline "].each do |inline|
+          source = <<~GRAMMAR
+            %token A B
+            %rule #{inline}block(list): B #{call} ;
+            %%
+            program: B block(A) ;
+          GRAMMAR
+
+          grammar = Lrama::Pipeline.new.build_grammar(source, "shadow.y")
+          expect(grammar.rules.flat_map { |rule| rule.rhs.map { |symbol| symbol.id.name } }).to include("list_A")
+        end
+      end
+    end
+
+    it 'prefers the rule passed as an argument to a rule named like the parameter' do
+      source = <<~GRAMMAR
+        %token A B
+        %rule wrap(X): '(' X ')' ;
+        %rule twice(X): X X ;
+        %rule %inline apply(wrap, X): wrap(X) ;
+        %%
+        program: apply(twice, A) ;
+      GRAMMAR
+
+      expect(rules_of(source, "program")).to eq([%w[twice_A]])
+    end
+
+    it 'locates an argument that is not a rule' do
+      source = <<~GRAMMAR
+        %token A
+        %rule apply(F): F(A) ;
+        %%
+        program: apply(A) ;
+      GRAMMAR
+
+      expect { Lrama::Pipeline.new.build_grammar(source, "argument.y") }
+        .to raise_error(/\Aargument\.y:4:15: The argument for 'F' must be the name of a parameterized rule\.$/)
+    end
+
     it 'gives an instance the type of the value which its actions pass on' do
       source = <<~GRAMMAR
         %union { int i; char *s; }

@@ -96,7 +96,7 @@ module Lrama
           return position unless explicit_tag
 
           node = @source.rhs.fetch(@index)
-          bindings = Binding.new(@rule.parameters, node.is_a?(Node::RuleRhs::InstantiateRule) ? node.args : [])
+          bindings = @source.parameterized_resolver.bind(@rule, (node.args if node.is_a?(Node::RuleRhs::InstantiateRule)).to_a)
           symbol = bindings.resolve_symbol(symbol)
           position if @source.parameterized_resolver.value_tag(symbol)&.member == explicit_tag.member
         end
