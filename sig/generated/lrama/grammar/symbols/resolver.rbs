@@ -91,6 +91,12 @@ module Lrama
         # @rbs (bool api_token_raw) -> void
         def fill_terms_number: (bool api_token_raw) -> void
 
+        # @rbs (Grammar::Symbol sym, Hash[Integer, bool] named_token_ids) -> void
+        def fill_character_token_id: (Grammar::Symbol sym, Hash[Integer, bool] named_token_ids) -> void
+
+        # @rbs (Grammar::Symbol sym) -> void
+        def fill_number: (Grammar::Symbol sym) -> void
+
         # @rbs () -> void
         def fill_nterms_number: () -> void
 
@@ -102,6 +108,20 @@ module Lrama
 
         # @rbs () -> void
         def validate_alias_name_uniqueness!: () -> void
+
+        # A string literal used before the token which has it as an alias is that token.
+        #
+        # @rbs (Grammar::Symbol literal, Grammar::Symbol? sym, Grammar::Symbol::Id id, Integer? token_id) -> Grammar::Symbol?
+        def merge_literal: (Grammar::Symbol literal, Grammar::Symbol? sym, Grammar::Symbol::Id id, Integer? token_id) -> Grammar::Symbol?
+
+        # @rbs (Grammar::Symbol sym, Grammar::Symbol::Id id, String? alias_name, Lexer::Token::Tag? tag, Integer? token_id, Lexer::Location? location) -> void
+        def redeclare_term: (Grammar::Symbol sym, Grammar::Symbol::Id id, String? alias_name, Lexer::Token::Tag? tag, Integer? token_id, Lexer::Location? location) -> void
+
+        # @rbs (Grammar::Symbol::Id id, Lexer::Location? previous, Lexer::Location? location) -> bot
+        def raise_type_redeclaration: (Grammar::Symbol::Id id, Lexer::Location? previous, Lexer::Location? location) -> bot
+
+        # @rbs (String message, Lexer::Location? location) -> bot
+        def raise_error: (String message, Lexer::Location? location) -> bot
 
         # @rbs (?keep_index: bool) -> void
         def reset_symbols: (?keep_index: bool) -> void
