@@ -11,6 +11,7 @@ module Lrama
         attr_reader :inline_counter #: Counter
         attr_accessor :locations #: bool
         attr_accessor :union_defined #: bool
+        attr_accessor :declared_tags #: Hash[String, Lexer::Token::Tag?]
         attr_accessor :inline_tags #: Hash[String, Lexer::Token::Tag?]
         attr_reader :inline_midrules #: Hash[Lexer::Location, String]
         attr_reader :inline_stack_builders #: Hash[Inline::Action::StackAction, RuleBuilder]
@@ -27,6 +28,7 @@ module Lrama
           @inline_counter = Counter.new(1)
           @locations = false
           @union_defined = false
+          @declared_tags = {}
           @inline_tags = {}
           @inline_midrules = {}
           @inline_stack_builders = {}
@@ -63,6 +65,25 @@ module Lrama
           rule if rule&.inline?
         end
 
+        # @rbs (Node::RuleRhs::value node, Rule rule) -> Lexer::Token::Tag?
+        def explicit_tag(node, rule)
+          tag = node.lhs_tag if node.is_a?(Node::RuleRhs::InstantiateRule)
+          tag || rule.tag || (declared_tags[rule.name] if rule.parameters.empty?)
+        end
+
+        # The type of a symbol or of the use of a rule. Without a type of its own, a rule has
+        # the type of the values which its alternatives only pass on, if they agree.
+        #
+        # @rbs (Node::RuleRhs::value node) -> Lexer::Token::Tag?
+        def value_tag(node)
+          common_tag(value_tags(node, Set.new))
+        end
+
+        # @rbs (Rule rule) -> Lexer::Token::Tag?
+        def rule_tag(rule)
+          rule.tag || declared_tags[rule.name] || common_tag(forwarded_tags(rule, [], Set.new))
+        end
+
         # @rbs (Node::RuleRhs::InstantiateRule node) -> Grammar::Symbol::Id?
         def created_lhs(node)
           @created_lhs[node.expression]
@@ -88,6 +109,41 @@ module Lrama
         end
 
         private
+
+        # @rbs (Node::RuleRhs::value node) -> void
+        def validate_size(node)
+          return unless node.is_a?(Node::RuleRhs::InstantiateRule) && node.size > MAX_INSTANCE_SIZE
+
+          raise node.location.generate_error_message("Expansion of parameterized rule `#{node.name}` exceeds #{MAX_INSTANCE_SIZE} symbols")
+        end
+
+        # @rbs (Array[Lexer::Token::Tag] tags) -> Lexer::Token::Tag?
+        def common_tag(tags)
+          tags.first if tags.uniq(&:member).one?
+        end
+
+        # Visit each use once, because alternatives can reach the same use on many paths.
+        #
+        # @rbs (Node::RuleRhs::value node, Set[String] visited) -> Array[Lexer::Token::Tag]
+        def value_tags(node, visited)
+          validate_size(node)
+          args = (node.args if node.is_a?(Node::RuleRhs::InstantiateRule)).to_a
+          rule = last_rules.dig(node.name, args.length)
+          tag = rule ? explicit_tag(node, rule) : declared_tags[node.name]
+          return [tag] if tag
+          return [] unless rule && visited.add?(node.is_a?(Node::RuleRhs::InstantiateRule) ? node.expression : node.name)
+
+          forwarded_tags(rule, args, visited)
+        end
+
+        # @rbs (Rule rule, Array[Node::RuleRhs::value] args, Set[String] visited) -> Array[Lexer::Token::Tag]
+        def forwarded_tags(rule, args, visited)
+          bindings = Binding.new(rule.parameters, args)
+          rule.rhs.flat_map do |rhs|
+            symbol = rhs.forwarded_symbol(rule.name)
+            symbol ? value_tags(bindings.resolve_symbol(symbol), visited) : []
+          end
+        end
 
         # @rbs () -> Hash[String, Hash[Integer, Rule]]
         def last_rules

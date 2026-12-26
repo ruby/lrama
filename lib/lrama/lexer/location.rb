@@ -70,6 +70,8 @@ module Lrama
 
           offset = new_offset
         end
+        # Code which inlining has rewritten is longer than its source.
+        return self if new_first_line == -1 || new_last_line == -1
 
         Location.new(
           grammar_file: grammar_file,

@@ -56,6 +56,12 @@ module Lrama
       # @rbs (Node::RuleRhs::rhs rhs) -> void
       def add_rhs: (Node::RuleRhs::rhs rhs) -> void
 
+      # Leave out an action which only repeats the default one. A value without a type has
+      # no member to assign, so pass on all of it.
+      #
+      # @rbs (Node::RuleRhs::Action action, Parameterized::Rule rule, Parameterized::Rhs rhs, Binding bindings) -> void
+      def add_parameterized_action: (Node::RuleRhs::Action action, Parameterized::Rule rule, Parameterized::Rhs rhs, Binding bindings) -> void
+
       # @rbs (Grammar::Symbol? precedence_sym) -> void
       def precedence_sym=: (Grammar::Symbol? precedence_sym) -> void
 

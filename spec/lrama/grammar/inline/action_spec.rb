@@ -57,12 +57,61 @@ RSpec.describe Lrama::Grammar::Inline::Action do
       %union { int i; }
       %token <i> A
       %type <i> value
-      %rule %inline value: A { $$ = $1; };
+      %rule %inline value: A { $$ = $1 + 1; };
       %%
       start: value { consume($1); };
     YACC
 
     expect(grammar.rules.last.translated_code(grammar)).to include("consume(yyinline_1.i)")
+  end
+
+  it "refers to the symbol whose value an inline rule passes on" do
+    grammar = pipeline.build_grammar(<<~YACC, "inline.y")
+      %union { int i; }
+      %token <i> A
+      %%
+      start: 'x' delimited('(', A, ')') { consume($2, $:2, @2); } A { finish($2, $:2, $4); };
+    YACC
+
+    midrule, start = grammar.rules.last(2).map { |rule| rule.translated_code(grammar) }
+    expect(midrule).to include("consume((yyvsp[-1].i), (-1 - 1), ")
+    expect(start).to include("finish((yyvsp[-3].i), (-3 - 1), (yyvsp[0].i));")
+    expect(pipeline.compute_states(grammar).sr_conflicts_count).to eq(0)
+  end
+
+  it "rejects ambiguous names in a forwarding action" do
+    source = <<~YACC
+      %token A
+      %rule %inline copy(X): X X { $$ = $X; };
+      %%
+      start: copy(A);
+    YACC
+
+    expect { pipeline.build_grammar(source, "inline.y") }.to raise_error(/Referring symbol `X` is duplicated/)
+  end
+
+  it "converts the value when the tag of the use names another member" do
+    grammar = pipeline.build_grammar(<<~YACC, "inline.y")
+      %union { int i; long l; }
+      %token <i> A
+      %%
+      start: preceded('+', A)<l> { consume($1); };
+    YACC
+
+    expect(grammar.rules.last.translated_code(grammar)).to include("yyinline_1.l = (yyvsp[0].i);", "consume(yyinline_1.l);")
+  end
+
+  it "locates a missing tag in the source of the enclosing action" do
+    source = <<~YACC
+      %union { int i; }
+      %rule %inline helper: '(' value ')' { $$ = $2; };
+      %%
+      start: helper { consume($1); };
+      value: '1';
+    YACC
+
+    grammar = pipeline.build_grammar(source, "inline.y")
+    expect { grammar.rules.each { |rule| rule.translated_code(grammar) } }.to raise_error(/\Ainline\.y:4:15: Tag is not specified for '\$2'/)
   end
 
   ["", "/* keep the default value */"].each do |action|

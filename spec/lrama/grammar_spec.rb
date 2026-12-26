@@ -372,6 +372,48 @@ RSpec.describe Lrama::Grammar do
       expect(rules_of(source, "program")).to eq([%w[swap_Y_X swap_Z_X]])
     end
 
+    it 'gives an instance the type of the value which its actions pass on' do
+      source = <<~GRAMMAR
+        %union { int i; char *s; }
+        %token <i> A
+        %token <s> B "b"
+        %rule second(X, Y): X Y { $$ = $2; } ;
+        %%
+        program: second(A, B) second(B, second(B, A)) option("b") { use($1, $2, $3); } ;
+      GRAMMAR
+
+      grammar = Lrama::Pipeline.new.build_grammar(source, "types.y")
+      tags = grammar.nterms.map { |nterm| [nterm.name, nterm.tag&.member] }.to_h
+      expect(tags).to include("second_A_B" => "s", "second_B_A" => "i", "second_B_second_B_A" => "i", 'option_"b"' => "s")
+    end
+
+    it 'infers a type once when many alternatives lead to the same use' do
+      rules = (1..40).map { |i| "%rule pass#{i}(X): pass#{i + 1}(X) { $$ = $1; } | T#{i} pass#{i + 1}(X) { $$ = $2; } ;" }
+      source = <<~GRAMMAR
+        %union { int i; }
+        %token <i> A
+        %token #{(1..40).map { |i| "T#{i}" }.join(" ")}
+        #{rules.join("\n")}
+        %rule pass41(X): X { $$ = $1; } ;
+        %%
+        program: pass1(A) { use($1); } ;
+      GRAMMAR
+
+      grammar = Timeout.timeout(10) { Lrama::Pipeline.new.build_grammar(source, "types.y") }
+      expect(grammar.nterms.find { |nterm| nterm.name == "pass1_A" }.tag.member).to eq("i")
+    end
+
+    it 'does not need a type for a value which nothing reads' do
+      source = <<~GRAMMAR
+        %union { int i; }
+        %token A
+        %%
+        program: delimited('(', A, ')') list(preceded(A, A)) ;
+      GRAMMAR
+
+      expect { Lrama::Pipeline.new.build_grammar(source, "values.y") }.not_to raise_error
+    end
+
     it 'reports an expansion that does not end' do
       ["nest(list(X))", "nest(both(X, X))", "nest(wrap(X))"].each do |instance|
         source = <<~GRAMMAR
@@ -385,6 +427,18 @@ RSpec.describe Lrama::Grammar do
 
         expect { Lrama::Pipeline.new.build_grammar(source, "nest.y") }.to raise_error(/\Anest\.y:4:19: Expansion of parameterized rule `nest` exceeds 200 symbols$/)
       end
+    end
+
+    it 'reports an expansion that does not end while inferring its type' do
+      source = <<~GRAMMAR
+        %union { int i; }
+        %token <i> A
+        %rule nest(X): nest(list(X)) { $$ = $1; } | nest(option(X)) { $$ = $1; } | X ;
+        %%
+        program: nest(A) ;
+      GRAMMAR
+
+      expect { Timeout.timeout(10) { Lrama::Pipeline.new.build_grammar(source, "nest.y") } }.to raise_error(/\Anest\.y:3:15: Expansion of parameterized rule `nest` exceeds 200 symbols$/)
     end
 
     it 'rejects a midrule action in an inline rule' do

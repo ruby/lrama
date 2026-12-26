@@ -20,6 +20,14 @@ module Lrama
         # @rbs () -> Array[Node::RuleRhs::value]
         def symbols: () -> Array[Node::RuleRhs::value]
 
+        # Position of the symbol whose value the action only passes on, as in `{ $$ = $2; }`.
+        #
+        # @rbs (String rule_name) -> Integer?
+        def forwarded_position: (String rule_name) -> Integer?
+
+        # @rbs (String rule_name) -> Node::RuleRhs::value?
+        def forwarded_symbol: (String rule_name) -> Node::RuleRhs::value?
+
         # @rbs (Grammar::Binding bindings, Node::RuleRhs::Action action) -> Node::RuleRhs::Action
         def resolve_action: (Grammar::Binding bindings, Node::RuleRhs::Action action) -> Node::RuleRhs::Action
       end

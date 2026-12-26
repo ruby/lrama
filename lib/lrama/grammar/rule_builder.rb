@@ -81,6 +81,24 @@ module Lrama
         @trailing_precedence = false
       end
 
+      # Leave out an action which only repeats the default one. A value without a type has
+      # no member to assign, so pass on all of it.
+      #
+      # @rbs (Node::RuleRhs::Action action, Parameterized::Rule rule, Parameterized::Rhs rhs, Binding bindings) -> void
+      def add_parameterized_action(action, rule, rhs, bindings)
+        resolved = rhs.resolve_action(bindings, action)
+        if (position = rhs.forwarded_position(rule.name)) && (symbol = rhs.forwarded_symbol(rule.name))
+          tag = @parameterized_resolver.value_tag(bindings.resolve_symbol(symbol))
+          if position == 1
+            return if !tag || !lhs_tag || tag.member == lhs_tag&.member
+          elsif !tag && !lhs_tag && @parameterized_resolver.union_defined
+            code = Lexer::Token::UserCode.new(s_value: " yyval = (yyvsp[1 + $:#{position}]); ", location: action.code.location)
+            resolved = Node::RuleRhs::Action.new(code: code, location: action.location)
+          end
+        end
+        add_rhs(resolved)
+      end
+
       # @rbs (Grammar::Symbol? precedence_sym) -> void
       def precedence_sym=(precedence_sym)
         @precedence_sym = precedence_sym
@@ -198,8 +216,9 @@ module Lrama
               bindings = Binding.new(parameterized_rule.parameters, node.args)
               lhs_id = @parameterized_resolver.create_lhs(node, bindings.concatenated_args_str(node))
               replaced_rhs << lhs_id
+              lhs_tag = @parameterized_resolver.declared_tags[lhs_id.name] || @parameterized_resolver.value_tag(node)
               parameterized_rule.rhs.each do |r|
-                rule_builder = RuleBuilder.new(@rule_counter, @midrule_action_counter, @parameterized_resolver, lhs_tag: node.lhs_tag || parameterized_rule.tag)
+                rule_builder = RuleBuilder.new(@rule_counter, @midrule_action_counter, @parameterized_resolver, lhs_tag: lhs_tag)
                 rule_builder.lhs = lhs_id
                 rule_builder.lhs_location = node.location
                 r.rhs.each do |part|
@@ -212,7 +231,7 @@ module Lrama
                 rule_builder.line = line
                 rule_builder.precedence_sym = r.precedence_sym
                 if (action = r.action)
-                  rule_builder.add_rhs(r.resolve_action(bindings, action))
+                  rule_builder.add_parameterized_action(action, parameterized_rule, r, bindings)
                 end
                 rule_builder.complete_input
                 RuleBuilder.expand_inline_rules([rule_builder]).each do |builder|

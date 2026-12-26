@@ -20,6 +20,12 @@ module Lrama
 
         private
 
+        # An explicit tag may name another union member than the forwarded symbol's,
+        # and then the value has to be converted by an assignment.
+        #
+        # @rbs (Lexer::Token::Tag? explicit_tag) -> Integer?
+        def forwarded_position: (Lexer::Token::Tag? explicit_tag) -> Integer?
+
         # @rbs (Node::RuleRhs::Action? inner) -> void
         def prepare_inline_action: (Node::RuleRhs::Action? inner) -> void
 
@@ -82,6 +88,11 @@ module Lrama
 
         # @rbs (Lexer::Token::UserCode code, Reference ref) -> String?
         def rewrite_inline_reference: (Lexer::Token::UserCode code, Reference ref) -> String?
+
+        # The symbol which stands for the inline rule when it computes no value.
+        #
+        # @rbs () -> Integer
+        def value_position: () -> Integer
 
         # @rbs (Lexer::Token::UserCode code, Reference ref) -> String?
         def rewrite_inline_value: (Lexer::Token::UserCode code, Reference ref) -> String?
