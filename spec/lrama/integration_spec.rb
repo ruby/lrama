@@ -508,6 +508,28 @@ RSpec.describe "integration" do
     end
   end
 
+  [[], ["--no-inline"]].each do |options|
+    it "passes values through standard library rules with #{options.first || 'inlining enabled'}" do
+      Dir.mktmpdir do |directory|
+        c_path = File.join(directory, "stdlib_values#{file_extension}")
+        obj_path = File.join(directory, "stdlib_values")
+        generate_object(fixture_path("integration/stdlib_values.y"), c_path, obj_path, command_args: options)
+
+        {
+          "d(4)5" => "4 5",
+          "m+4;5" => "4 4 5",
+          "b[4]" => "4",
+          "u94" => "4",
+          "a<4>" => "4",
+        }.each do |input, expected|
+          output, error, status = Open3.capture3(obj_path, input)
+          expect(status.success?).to be(true), "#{input}: #{error}"
+          expect(output).to eq(expected), "input #{input.inspect} produced #{output.inspect}"
+        end
+      end
+    end
+  end
+
   describe "user defined parameterized rules" do
     [false, true].each do |preprocess|
       it "preserves semantic actions after #{preprocess ? 'grammar preprocessing' : 'normal expansion'}" do

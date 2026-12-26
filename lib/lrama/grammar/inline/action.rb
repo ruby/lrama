@@ -19,11 +19,13 @@ module Lrama
           @rhs = rhs
           @index = index
           @size = rhs.symbols.length
-          @tag = tag
+          node = source.rhs.fetch(index) #: Node::RuleRhs::value
+          @tag = tag || source.parameterized_resolver.value_tag(node)
           @rule = rule
           @value = "yyinline_#{source.parameterized_resolver.inline_counter.increment}"
           @location = "#{@value}_loc"
-          prepare_inline_action(rhs.action)
+          @forwarded = forwarded_position(tag)
+          prepare_inline_action(@forwarded ? nil : rhs.action)
         end
 
         # @rbs () -> Node::RuleRhs::Action?
@@ -76,6 +78,23 @@ module Lrama
         end
 
         private
+
+        # An explicit tag may name another union member than the forwarded symbol's,
+        # and then the value has to be converted by an assignment.
+        #
+        # @rbs (Lexer::Token::Tag? explicit_tag) -> Integer?
+        def forwarded_position(explicit_tag)
+          forwarded = @rhs.forwarded_value(@rule.name)
+          return unless forwarded
+
+          position, symbol = forwarded
+          return position unless explicit_tag
+
+          node = @source.rhs.fetch(@index)
+          bindings = Binding.new(@rule.parameters, node.is_a?(Node::RuleRhs::InstantiateRule) ? node.args : [])
+          symbol = bindings.resolve_symbol(symbol)
+          position if @source.parameterized_resolver.value_tag(symbol)&.member == explicit_tag.member
+        end
 
         # @rbs (Node::RuleRhs::Action? inner) -> void
         def prepare_inline_action(inner)
@@ -140,10 +159,12 @@ module Lrama
           initial_value = outer.initial_value if outer.is_a?(ExpandedAction)
           if initial_value
             code = GeneratedCode.new(s_value: initial_value, location: location)
-            rewrite_outer(code).s_value
-          elsif @index == 0 && @binds_value
-            @on_stack ? stack_value(@size + 1) : @value
+            return rewrite_outer(code).s_value
           end
+          return unless @index.zero?
+          return @on_stack ? stack_value(@size + 1) : @value if @binds_value
+
+          stack_value(value_position) if value_position > 1
         end
 
         # @rbs (Node::RuleRhs::Action? outer, Lexer::Location location) -> Lexer::Token::UserCode?
@@ -318,18 +339,30 @@ module Lrama
         def rewrite_inline_reference(code, ref)
           case ref.type
           when :stack_value
-            return stack_value(ref.index) unless @binds_value
-
-            return @on_stack ? stack_value(ref.index + offset) : "(#{@value})"
+            return rewrite_inline_stack_value(ref)
           when :dollar
             return rewrite_inline_value(code, ref)
           when :at
-            if @size != 1 || @uses_location
-              @uses_location = true
-              return @on_stack ? ref.spelling(ref.index + offset) : @location
-            end
+            @uses_location ||= @size != 1
+            return @location if @uses_location && !@on_stack
+          when :index
+            return ref.spelling(value_position) if @forwarded
           end
           ref.spelling(ref.index + offset)
+        end
+
+        # The symbol which stands for the inline rule when it computes no value.
+        #
+        # @rbs () -> Integer
+        def value_position
+          @index + (@forwarded || 1)
+        end
+
+        # @rbs (Reference ref) -> String
+        def rewrite_inline_stack_value(ref)
+          return stack_value(value_position) unless @binds_value
+
+          @on_stack ? stack_value(ref.index + offset) : "(#{@value})"
         end
 
         # @rbs (Lexer::Token::UserCode code, Reference ref) -> String?
@@ -339,7 +372,7 @@ module Lrama
           if @tag && @size.zero? && @empty_action
             code.invalid_ref(ref, "Empty inline rule '#{@rule.name}' must assign to $$ before its value can be read.")
           end
-          ref.spelling(ref.index, ref.ex_tag || @tag)
+          ref.spelling(value_position, ref.ex_tag || @tag)
         end
 
         # @rbs (Integer position) -> String
@@ -369,7 +402,8 @@ module Lrama
           target = @on_stack ? "yyval" : @value
           return "#{target}.#{tag.member}" if tag.is_a?(Lexer::Token::Tag)
           if @source.parameterized_resolver.union_defined
-            raise "Tag is not specified for inline rule '#{@rule.name}'"
+            location = @source.rhs.fetch(@index).location
+            raise location.generate_error_message("Tag is not specified for inline rule '#{@rule.name}'")
           end
           target
         end

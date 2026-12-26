@@ -13,6 +13,8 @@ module Lrama
 
         attr_accessor union_defined: bool
 
+        attr_accessor declared_tags: Hash[String, Lexer::Token::Tag?]
+
         attr_accessor inline_tags: Hash[String, Lexer::Token::Tag?]
 
         attr_reader inline_midrules: Hash[Lexer::Location, String]
@@ -47,6 +49,18 @@ module Lrama
         # @rbs (Node::RuleRhs::value node) -> Rule?
         def find_inline: (Node::RuleRhs::value node) -> Rule?
 
+        # @rbs (Node::RuleRhs::value node, Rule rule) -> Lexer::Token::Tag?
+        def explicit_tag: (Node::RuleRhs::value node, Rule rule) -> Lexer::Token::Tag?
+
+        # The type of a symbol or of the use of a rule. Without a type of its own, a rule has
+        # the type of the values which its alternatives only pass on, if they agree.
+        #
+        # @rbs (Node::RuleRhs::value node) -> Lexer::Token::Tag?
+        def value_tag: (Node::RuleRhs::value node) -> Lexer::Token::Tag?
+
+        # @rbs (Rule rule) -> Lexer::Token::Tag?
+        def rule_tag: (Rule rule) -> Lexer::Token::Tag?
+
         # @rbs (Node::RuleRhs::InstantiateRule node) -> Grammar::Symbol::Id?
         def created_lhs: (Node::RuleRhs::InstantiateRule node) -> Grammar::Symbol::Id?
 
@@ -57,6 +71,20 @@ module Lrama
         def redefined_rules: () -> Array[Rule]
 
         private
+
+        # @rbs (Node::RuleRhs::value node) -> void
+        def validate_size: (Node::RuleRhs::value node) -> void
+
+        # @rbs (Array[Lexer::Token::Tag] tags) -> Lexer::Token::Tag?
+        def common_tag: (Array[Lexer::Token::Tag] tags) -> Lexer::Token::Tag?
+
+        # Visit each use once, because alternatives can reach the same use on many paths.
+        #
+        # @rbs (Node::RuleRhs::value node, Set[String] visited) -> Array[Lexer::Token::Tag]
+        def value_tags: (Node::RuleRhs::value node, Set[String] visited) -> Array[Lexer::Token::Tag]
+
+        # @rbs (Rule rule, Array[Node::RuleRhs::value] args, Set[String] visited) -> Array[Lexer::Token::Tag]
+        def forwarded_tags: (Rule rule, Array[Node::RuleRhs::value] args, Set[String] visited) -> Array[Lexer::Token::Tag]
 
         # @rbs () -> Hash[String, Hash[Integer, Rule]]
         def last_rules: () -> Hash[String, Hash[Integer, Rule]]

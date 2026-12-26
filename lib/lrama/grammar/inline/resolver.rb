@@ -39,8 +39,7 @@ module Lrama
             @rule_builder.parameterized_resolver,
             lhs_tag: @rule_builder.lhs_tag
           )
-          tag = node.is_a?(Node::RuleRhs::InstantiateRule) ? node.lhs_tag || rule.tag : rule.tag
-          tag ||= @rule_builder.parameterized_resolver.inline_tags[rule.name] if rule.parameters.empty?
+          tag = @rule_builder.parameterized_resolver.explicit_tag(node, rule)
           actions = Action.new(@rule_builder, rule, rhs, index, tag)
           resolve_rhs(builder, rhs, index, node, rule, actions)
           builder.lhs = @rule_builder.lhs

@@ -208,10 +208,10 @@ RSpec.describe Lrama::ErrorReporting::Machine do
   end
 
   it "resolves parameterized symbol arguments containing literal punctuation" do
-    g = pipeline.build_grammar("%%\nstart: separated_list(',', 'x');", "list.y")
+    g = pipeline.build_grammar("%%\nstart: separated_nonempty_list(',', 'x');", "list.y")
     s = pipeline.compute_states(g)
     v = Lrama::ErrorReporting::GrammarView.new(g, s, Lrama::Context.new(s))
-    expect(v.symbol_number("separated_list(',', 'x')")).to eq(g.rules.last.rhs.first.number)
+    expect(v.symbol_number("separated_nonempty_list(',', 'x')")).to eq(g.rules.last.rhs.first.number)
   end
 
   # Try one hypothetical terminal at a time and run the actual parser table.

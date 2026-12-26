@@ -1389,9 +1389,9 @@ RSpec.describe Lrama::Parser do
           it "expands parameterized rules" do
             expect(grammar.nterms.sort_by(&:number)).to match_symbols([
               Sym.new(id: Sym::Id.new(name: "$accept", kind: :ident), alias_name: nil, number: 5, tag: nil, term: false, token_id: 0, nullable: false),
-              Sym.new(id: Sym::Id.new(name: "option_number", kind: :ident), alias_name: nil, number: 6, tag: nil, term: false, token_id: 1, nullable: true),
+              Sym.new(id: Sym::Id.new(name: "option_number", kind: :ident), alias_name: nil, number: 6, tag: T::Tag.new(s_value: "<i>"), term: false, token_id: 1, nullable: true),
               Sym.new(id: Sym::Id.new(name: "program", kind: :ident), alias_name: nil, number: 7, tag: nil, term: false, token_id: 2, nullable: true),
-              Sym.new(id: Sym::Id.new(name: "option_number_alias", kind: :ident), alias_name: nil, number: 8, tag: nil, term: false, token_id: 3, nullable: true),
+              Sym.new(id: Sym::Id.new(name: "option_number_alias", kind: :ident), alias_name: nil, number: 8, tag: T::Tag.new(s_value: "<i>"), term: false, token_id: 3, nullable: true),
               Sym.new(id: Sym::Id.new(name: "alias", kind: :ident), alias_name: nil, number: 9, tag: nil, term: false, token_id: 4, nullable: true),
             ])
 
@@ -1412,6 +1412,7 @@ RSpec.describe Lrama::Parser do
                 id: 1,
                 lhs: grammar.find_symbol_by_s_value!("option_number"),
                 rhs: [],
+                lhs_tag: T::Tag.new(s_value: "<i>"),
                 token_code: nil,
                 nullable: true,
                 precedence_sym: nil,
@@ -1423,6 +1424,7 @@ RSpec.describe Lrama::Parser do
                 rhs: [
                   grammar.find_symbol_by_s_value!("number"),
                 ],
+                lhs_tag: T::Tag.new(s_value: "<i>"),
                 token_code: nil,
                 nullable: false,
                 precedence_sym: grammar.find_symbol_by_s_value!("number"),
@@ -1443,6 +1445,8 @@ RSpec.describe Lrama::Parser do
                 id: 4,
                 lhs: grammar.find_symbol_by_s_value!("option_number_alias"),
                 rhs: [],
+                lhs_tag: T::Tag.new(s_value: "<i>"),
+                token_code: nil,
                 nullable: true,
                 precedence_sym: nil,
                 lineno: 23,
@@ -1453,6 +1457,7 @@ RSpec.describe Lrama::Parser do
                 rhs: [
                   grammar.find_symbol_by_s_value!("number_alias"),
                 ],
+                lhs_tag: T::Tag.new(s_value: "<i>"),
                 nullable: false,
                 precedence_sym: grammar.find_symbol_by_s_value!("number_alias"),
                 lineno: 23,
@@ -1481,9 +1486,9 @@ RSpec.describe Lrama::Parser do
           it "expands parameterized rules" do
             expect(grammar.nterms.sort_by(&:number)).to match_symbols([
               Sym.new(id: Sym::Id.new(name: "$accept", kind: :ident), alias_name: nil, number: 5, tag: nil, term: false, token_id: 0, nullable: false),
-              Sym.new(id: Sym::Id.new(name: "option_number", kind: :ident), alias_name: nil, number: 6, tag: nil, term: false, token_id: 1, nullable: true),
+              Sym.new(id: Sym::Id.new(name: "option_number", kind: :ident), alias_name: nil, number: 6, tag: T::Tag.new(s_value: "<i>"), term: false, token_id: 1, nullable: true),
               Sym.new(id: Sym::Id.new(name: "program", kind: :ident), alias_name: nil, number: 7, tag: nil, term: false, token_id: 2, nullable: true),
-              Sym.new(id: Sym::Id.new(name: "option_number_alias", kind: :ident), alias_name: nil, number: 8, tag: nil, term: false, token_id: 3, nullable: true),
+              Sym.new(id: Sym::Id.new(name: "option_number_alias", kind: :ident), alias_name: nil, number: 8, tag: T::Tag.new(s_value: "<i>"), term: false, token_id: 3, nullable: true),
               Sym.new(id: Sym::Id.new(name: "alias", kind: :ident), alias_name: nil, number: 9, tag: nil, term: false, token_id: 4, nullable: true),
             ])
 
@@ -1504,6 +1509,7 @@ RSpec.describe Lrama::Parser do
                 id: 1,
                 lhs: grammar.find_symbol_by_s_value!("option_number"),
                 rhs: [],
+                lhs_tag: T::Tag.new(s_value: "<i>"),
                 token_code: nil,
                 nullable: true,
                 precedence_sym: nil,
@@ -1515,6 +1521,7 @@ RSpec.describe Lrama::Parser do
                 rhs: [
                   grammar.find_symbol_by_s_value!("number"),
                 ],
+                lhs_tag: T::Tag.new(s_value: "<i>"),
                 token_code: nil,
                 nullable: false,
                 precedence_sym: grammar.find_symbol_by_s_value!("number"),
@@ -1535,6 +1542,8 @@ RSpec.describe Lrama::Parser do
                 id: 4,
                 lhs: grammar.find_symbol_by_s_value!("option_number_alias"),
                 rhs: [],
+                lhs_tag: T::Tag.new(s_value: "<i>"),
+                token_code: nil,
                 nullable: true,
                 precedence_sym: nil,
                 lineno: 23,
@@ -1545,6 +1554,7 @@ RSpec.describe Lrama::Parser do
                 rhs: [
                   grammar.find_symbol_by_s_value!("number_alias"),
                 ],
+                lhs_tag: T::Tag.new(s_value: "<i>"),
                 nullable: false,
                 precedence_sym: grammar.find_symbol_by_s_value!("number_alias"),
                 lineno: 23,
@@ -1569,7 +1579,7 @@ RSpec.describe Lrama::Parser do
           it "expands parameterized rules" do
             expect(grammar.nterms.sort_by(&:number)).to match_symbols([
               Sym.new(id: Sym::Id.new(name: "$accept", kind: :ident), alias_name: nil, number: 6, tag: nil, term: false, token_id: 0, nullable: false),
-              Sym.new(id: Sym::Id.new(name: "option_bar", kind: :ident), alias_name: nil, number: 7, tag: nil, term: false, token_id: 1, nullable: true),
+              Sym.new(id: Sym::Id.new(name: "option_bar", kind: :ident), alias_name: nil, number: 7, tag: T::Tag.new(s_value: "<i>"), term: false, token_id: 1, nullable: true),
               Sym.new(id: Sym::Id.new(name: "program", kind: :ident), alias_name: nil, number: 8, tag: nil, term: false, token_id: 2, nullable: false),
             ])
 
@@ -1590,6 +1600,7 @@ RSpec.describe Lrama::Parser do
                 id: 1,
                 lhs: grammar.find_symbol_by_s_value!("option_bar"),
                 rhs: [],
+                lhs_tag: T::Tag.new(s_value: "<i>"),
                 token_code: nil,
                 nullable: true,
                 precedence_sym: nil,
@@ -1601,6 +1612,7 @@ RSpec.describe Lrama::Parser do
                 rhs: [
                   grammar.find_symbol_by_s_value!("bar")
                 ],
+                lhs_tag: T::Tag.new(s_value: "<i>"),
                 token_code: nil,
                 nullable: false,
                 precedence_sym: grammar.find_symbol_by_s_value!("bar"),
@@ -1686,6 +1698,7 @@ RSpec.describe Lrama::Parser do
                 lhs: grammar.find_symbol_by_s_value!("option_number_alias"),
                 rhs: [],
                 lhs_tag: T::Tag.new(s_value: "<i>"),
+                token_code: nil,
                 nullable: true,
                 precedence_sym: nil,
                 lineno: 23,
@@ -1767,8 +1780,7 @@ RSpec.describe Lrama::Parser do
           it "expands parameterized rules" do
             expect(grammar.nterms.sort_by(&:number)).to match_symbols([
               Sym.new(id: Sym::Id.new(name: "$accept", kind: :ident), alias_name: nil, number: 5, tag: nil, term: false, token_id: 0, nullable: false),
-              Sym.new(id: Sym::Id.new(name: "preceded_'('_number", kind: :ident), alias_name: nil, number: 6, tag: nil, term: false, token_id: 1, nullable: false),
-              Sym.new(id: Sym::Id.new(name: "program", kind: :ident), alias_name: nil, number: 7, tag: nil, term: false, token_id: 2, nullable: false),
+              Sym.new(id: Sym::Id.new(name: "program", kind: :ident), alias_name: nil, number: 6, tag: nil, term: false, token_id: 1, nullable: false),
             ])
 
             expect(grammar.rules).to eq([
@@ -1786,27 +1798,16 @@ RSpec.describe Lrama::Parser do
               ),
               Rule.new(
                 id: 1,
-                lhs: grammar.find_symbol_by_s_value!("preceded_'('_number"),
+                lhs: grammar.find_symbol_by_s_value!("program"),
                 rhs: [
                   grammar.find_symbol_by_number!(4),
                   grammar.find_symbol_by_s_value!("number"),
                 ],
-                token_code: T::UserCode.new(s_value: " $$ = $2; "),
+                token_code: T::UserCode.new(s_value: " yyval = (yyvsp[1 + $:2]); "),
                 nullable: false,
                 precedence_sym: grammar.find_symbol_by_s_value!("number"),
                 lineno: 19,
               ),
-              Rule.new(
-                id: 2,
-                lhs: grammar.find_symbol_by_s_value!("program"),
-                rhs: [
-                  grammar.find_symbol_by_s_value!("preceded_'('_number"),
-                ],
-                token_code: nil,
-                nullable: false,
-                precedence_sym: nil,
-                lineno: 19,
-              )
             ])
           end
         end
@@ -1817,8 +1818,7 @@ RSpec.describe Lrama::Parser do
           it "expands parameterized rules" do
             expect(grammar.nterms.sort_by(&:number)).to match_symbols([
               Sym.new(id: Sym::Id.new(name: "$accept", kind: :ident), alias_name: nil, number: 5, tag: nil, term: false, token_id: 0, nullable: false),
-              Sym.new(id: Sym::Id.new(name: "terminated_number_')'", kind: :ident), alias_name: nil, number: 6, tag: nil, term: false, token_id: 1, nullable: false),
-              Sym.new(id: Sym::Id.new(name: "program", kind: :ident), alias_name: nil, number: 7, tag: nil, term: false, token_id: 2, nullable: false),
+              Sym.new(id: Sym::Id.new(name: "program", kind: :ident), alias_name: nil, number: 6, tag: nil, term: false, token_id: 1, nullable: false),
             ])
 
             expect(grammar.rules).to eq([
@@ -1836,27 +1836,16 @@ RSpec.describe Lrama::Parser do
               ),
               Rule.new(
                 id: 1,
-                lhs: grammar.find_symbol_by_s_value!("terminated_number_')'"),
+                lhs: grammar.find_symbol_by_s_value!("program"),
                 rhs: [
                   grammar.find_symbol_by_s_value!("number"),
                   grammar.find_symbol_by_number!(4),
                 ],
-                token_code: T::UserCode.new(s_value: " $$ = $1; "),
+                token_code: nil,
                 nullable: false,
                 precedence_sym: grammar.find_symbol_by_number!(4),
                 lineno: 19,
               ),
-              Rule.new(
-                id: 2,
-                lhs: grammar.find_symbol_by_s_value!("program"),
-                rhs: [
-                  grammar.find_symbol_by_s_value!("terminated_number_')'"),
-                ],
-                token_code: nil,
-                nullable: false,
-                precedence_sym: nil,
-                lineno: 19,
-              )
             ])
           end
         end
@@ -1867,8 +1856,7 @@ RSpec.describe Lrama::Parser do
           it "expands parameterized rules" do
             expect(grammar.nterms.sort_by(&:number)).to match_symbols([
               Sym.new(id: Sym::Id.new(name: "$accept", kind: :ident), alias_name: nil, number: 6, tag: nil, term: false, token_id: 0, nullable: false),
-              Sym.new(id: Sym::Id.new(name: "delimited_'('_number_')'", kind: :ident), alias_name: nil, number: 7, tag: nil, term: false, token_id: 1, nullable: false),
-              Sym.new(id: Sym::Id.new(name: "program", kind: :ident), alias_name: nil, number: 8, tag: nil, term: false, token_id: 2, nullable: false),
+              Sym.new(id: Sym::Id.new(name: "program", kind: :ident), alias_name: nil, number: 7, tag: nil, term: false, token_id: 1, nullable: false),
             ])
 
             expect(grammar.rules).to eq([
@@ -1886,28 +1874,17 @@ RSpec.describe Lrama::Parser do
               ),
               Rule.new(
                 id: 1,
-                lhs: grammar.find_symbol_by_s_value!("delimited_'('_number_')'"),
+                lhs: grammar.find_symbol_by_s_value!("program"),
                 rhs: [
                   grammar.find_symbol_by_number!(4),
                   grammar.find_symbol_by_s_value!("number"),
                   grammar.find_symbol_by_number!(5),
                 ],
-                token_code: T::UserCode.new(s_value: " $$ = $2; "),
+                token_code: T::UserCode.new(s_value: " yyval = (yyvsp[1 + $:2]); "),
                 nullable: false,
                 precedence_sym: grammar.find_symbol_by_number!(5),
                 lineno: 19,
               ),
-              Rule.new(
-                id: 2,
-                lhs: grammar.find_symbol_by_s_value!("program"),
-                rhs: [
-                  grammar.find_symbol_by_s_value!("delimited_'('_number_')'"),
-                ],
-                token_code: nil,
-                nullable: false,
-                precedence_sym: nil,
-                lineno: 19,
-              )
             ])
           end
         end
@@ -2166,8 +2143,7 @@ RSpec.describe Lrama::Parser do
               Sym.new(id: Sym::Id.new(name: "$accept", kind: :ident), alias_name: nil, number: 5, tag: nil, term: false, token_id: 0, nullable: false),
               Sym.new(id: Sym::Id.new(name: "option_separated_nonempty_list_','_number", kind: :ident), alias_name: nil, number: 6, tag: nil, term: false, token_id: 1, nullable: true),
               Sym.new(id: Sym::Id.new(name: "separated_nonempty_list_','_number", kind: :ident), alias_name: nil, number: 7, tag: nil, term: false, token_id: 2, nullable: false),
-              Sym.new(id: Sym::Id.new(name: "separated_list_','_number", kind: :ident), alias_name: nil, number: 8, tag: nil, term: false, token_id: 3, nullable: true),
-              Sym.new(id: Sym::Id.new(name: "program", kind: :ident), alias_name: nil, number: 9, tag: nil, term: false, token_id: 4, nullable: true),
+              Sym.new(id: Sym::Id.new(name: "program", kind: :ident), alias_name: nil, number: 8, tag: nil, term: false, token_id: 3, nullable: true),
             ])
 
             expect(grammar.rules).to eq([
@@ -2229,20 +2205,9 @@ RSpec.describe Lrama::Parser do
               ),
               Rule.new(
                 id: 5,
-                lhs: grammar.find_symbol_by_s_value!("separated_list_','_number"),
-                rhs: [
-                  grammar.find_symbol_by_s_value!("option_separated_nonempty_list_','_number"),
-                ],
-                token_code: nil,
-                nullable: true,
-                precedence_sym: nil,
-                lineno: 19,
-              ),
-              Rule.new(
-                id: 6,
                 lhs: grammar.find_symbol_by_s_value!("program"),
                 rhs: [
-                  grammar.find_symbol_by_s_value!("separated_list_','_number"),
+                  grammar.find_symbol_by_s_value!("option_separated_nonempty_list_','_number"),
                 ],
                 token_code: nil,
                 nullable: true,
@@ -2381,7 +2346,7 @@ RSpec.describe Lrama::Parser do
                   grammar.find_symbol_by_s_value!("number"),
                 ],
                 lhs_tag: T::Tag.new(s_value: "<i>"),
-                token_code: T::UserCode.new(s_value: " $$ = $1; "),
+                token_code: nil,
                 nullable: false,
                 precedence_sym: grammar.find_symbol_by_s_value!("number"),
                 lineno: 24,
@@ -2404,7 +2369,7 @@ RSpec.describe Lrama::Parser do
                   grammar.find_symbol_by_s_value!("string"),
                 ],
                 lhs_tag: T::Tag.new(s_value: "<s>"),
-                token_code: T::UserCode.new(s_value: " $$ = $1; "),
+                token_code: nil,
                 nullable: false,
                 precedence_sym: grammar.find_symbol_by_s_value!("string"),
                 lineno: 25,
@@ -4174,7 +4139,7 @@ RSpec.describe Lrama::Parser do
           expression : op { consume($1); } ;
         GRAMMAR
 
-        expect { grammar.prepare }.to raise_error(RuntimeError, "Tag is not specified for inline rule 'op'")
+        expect { grammar.prepare }.to raise_error(RuntimeError, /\Ainline\.y:4:13: Tag is not specified for inline rule 'op'$/)
       end
 
       it "uses the location default for an actionless single-symbol inline rule" do

@@ -316,6 +316,9 @@ module Lrama
     # @rbs () -> Grammar::Symbol
     def append_special_symbols: () -> Grammar::Symbol
 
+    # @rbs () -> Hash[String, Lexer::Token::Tag?]
+    def declared_tags: () -> Hash[String, Lexer::Token::Tag?]
+
     # @rbs () -> void
     def validate_inline_rules: () -> void
 

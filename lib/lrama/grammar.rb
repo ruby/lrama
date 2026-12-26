@@ -332,6 +332,7 @@ module Lrama
     # @rbs () -> void
     def prepare
       @parameterized_resolver.union_defined = !@union.nil?
+      @parameterized_resolver.declared_tags = declared_tags
       validate_inline_rules
       if @no_inline
         convert_inline_rules_to_regular_rules
@@ -857,6 +858,15 @@ module Lrama
       @accept_symbol = term
     end
 
+    # @rbs () -> Hash[String, Lexer::Token::Tag?]
+    def declared_tags
+      tags = {} #: Hash[String, Lexer::Token::Tag?]
+      parameterized_rules.each { |rule| tags[rule.name] = rule.tag if rule.parameters.empty? }
+      terms.each { |term| [term.name, term.alias_name].compact.each { |name| tags[name] = term.tag } }
+      @types.each { |type| tags[type.id.name] = type.tag }
+      tags
+    end
+
     # @rbs () -> void
     def validate_inline_rules
       validator = Inline::Validator.new(@parameterized_resolver, @start_nterm)
@@ -871,6 +881,8 @@ module Lrama
     # @rbs () -> void
     def convert_inline_rules_to_regular_rules
       inline_rules, remaining_rules = @parameterized_resolver.rules.partition { |rule| rule.inline? && rule.parameters.empty? }
+      # The converted rules are no longer there to infer a tag from.
+      inline_rules.each { |rule| @parameterized_resolver.declared_tags[rule.name] = @parameterized_resolver.rule_tag(rule) }
       @parameterized_resolver.rules = remaining_rules.map do |rule|
         next rule unless rule.inline?
 
@@ -880,7 +892,7 @@ module Lrama
       inline_rules.each do |inline_rule|
         lhs = Grammar::Symbol::Id.new(name: inline_rule.name, kind: :ident)
         inline_rule.rhs.each do |rhs|
-          rule_builder = RuleBuilder.new(@rule_counter, @midrule_action_counter, @parameterized_resolver, lhs_tag: inline_rule.tag)
+          rule_builder = RuleBuilder.new(@rule_counter, @midrule_action_counter, @parameterized_resolver, lhs_tag: @parameterized_resolver.declared_tags[inline_rule.name])
           rule_builder.lhs = lhs
           rule_builder.lhs_location = rhs.location
           rule_builder.line = rhs.location&.first_line
@@ -888,7 +900,7 @@ module Lrama
           rhs.symbols.each { |sym| rule_builder.add_rhs(sym) }
           rule_builder.precedence_sym = rhs.precedence_sym
           if (action = rhs.action)
-            rule_builder.add_rhs(action)
+            rule_builder.add_parameterized_action(action, inline_rule, rhs, Binding.new([], []))
           end
           rule_builder.complete_input
           add_rule_builder(rule_builder)

@@ -387,6 +387,8 @@ A parameterized rule is declared with `%rule` in the declarations section. Its r
                        ;
 ```
 
+If an action only forwards a value, as in `{ $$ = $2; }`, Lrama can infer the result tag from that symbol. The forwarded tags must agree. An explicit tag on the call or rule takes precedence.
+
 ### Suffix operators
 
 Three suffixes instantiate rules from the standard library:
@@ -446,6 +448,8 @@ Unless the grammar declares `%no-stdlib`, Lrama loads these rules from `lib/lram
 | `nonempty_list(X)` | one or more `X` | none |
 | `separated_nonempty_list(separator, X)` | `X`, then zero or more `separator X` | none |
 | `separated_list(separator, X)` | nothing, or `separated_nonempty_list(separator, X)` | none |
+
+`preceded`, `terminated`, `delimited`, and `separated_list` expand inline. Their generated nonterminal names are unavailable unless you use `--no-inline`. Inlining can change precedence and the number of conflicts. It also repeats the symbols at each use, which can make the parser tables larger.
 
 The rules marked "none" have no action, so their values are whatever the C code leaves in `$$`; write your own rule when you need a value. With `%no-stdlib`, the suffixes `?`, `*` and `+` still refer to `option`, `list` and `nonempty_list`, which the grammar must then define. `-W` warns when a grammar redefines a standard-library rule.
 
