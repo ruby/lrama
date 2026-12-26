@@ -223,7 +223,7 @@ module Lrama
             if (created_lhs = @parameterized_resolver.created_lhs(node))
               replaced_rhs << created_lhs
             else
-              bindings = Binding.new(parameterized_rule.parameters, node.args)
+              bindings = @parameterized_resolver.bind(parameterized_rule, node.args)
               lhs_id = @parameterized_resolver.create_lhs(node, bindings.concatenated_args_str(node))
               replaced_rhs << lhs_id
               lhs_tag = @parameterized_resolver.declared_tags[lhs_id.name] || @parameterized_resolver.value_tag(node)

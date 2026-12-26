@@ -43,6 +43,12 @@ module Lrama
         # @rbs (Node::RuleRhs::InstantiateRule instantiate_rule) -> Rule?
         def find_rule: (Node::RuleRhs::InstantiateRule instantiate_rule) -> Rule?
 
+        # @rbs (Rule rule, Array[Node::RuleRhs::value] args) -> Binding
+        def bind: (Rule rule, Array[Node::RuleRhs::value] args) -> Binding
+
+        # @rbs (String name) -> bool
+        def applicable?: (String name) -> bool
+
         # The last definition of a name and arity wins, so a grammar can replace
         # an inline rule of the standard library with an ordinary one.
         #

@@ -900,7 +900,7 @@ module Lrama
           rhs.symbols.each { |sym| rule_builder.add_rhs(sym) }
           rule_builder.precedence_sym = rhs.precedence_sym
           if (action = rhs.action)
-            rule_builder.add_parameterized_action(action, inline_rule, rhs, Binding.new([], []))
+            rule_builder.add_parameterized_action(action, inline_rule, rhs, @parameterized_resolver.bind(inline_rule, []))
           elsif rhs.rhs.empty? && (location = rhs.location)
             rule_builder.add_zero_value(location)
           end
@@ -1130,7 +1130,7 @@ module Lrama
         rule = @parameterized_resolver.find_inline(node) || @parameterized_resolver.find_rule(node)
         return unless rule
 
-        bindings = Binding.new(rule.parameters, node.args)
+        bindings = @parameterized_resolver.bind(rule, node.args)
         [rule, node.expression, bindings]
       when Node::RuleRhs::Symbol
         rule = @parameterized_resolver.find_inline(node)

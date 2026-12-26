@@ -454,7 +454,7 @@ Unless the grammar declares `%no-stdlib`, Lrama loads these rules from `lib/lram
 
 An empty alternative in a parameterized rule defaults to zero when it has a semantic value and no action. To supply another default, pass an empty rule with an action as `none` in `option(X, none)`. With `%no-stdlib`, the suffixes `?`, `*` and `+` still refer to `option`, `list` and `nonempty_list`, which the grammar must then define. `-W` warns when a grammar redefines a standard-library rule.
 
-Lists use left recursion. To build a list value, pass rule names as arguments. Lrama substitutes the supplied rule for a parameter such as `first` in `first(X)`.
+Lists use left recursion. To build a list value, pass rule names as arguments. Lrama substitutes the supplied rule for a parameter such as `first` in `first(X)`. If the argument is not a parameterized rule, `first(X)` calls the rule named `first`.
 
 ```bison
 %rule %inline singleton(X) <node>: X { $$ = new_list($1); };

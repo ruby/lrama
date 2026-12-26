@@ -5,11 +5,13 @@ module Lrama
   class Grammar
     class Binding
       # @rbs @actual_args: Array[Node::RuleRhs::value]
+      # @rbs @resolver: Parameterized::Resolver
       # @rbs @param_to_arg: Hash[String, Node::RuleRhs::value?]
 
-      # @rbs (Array[Lexer::Token::Base] params, Array[Node::RuleRhs::value] actual_args) -> void
-      def initialize(params, actual_args)
+      # @rbs (Array[Lexer::Token::Base] params, Array[Node::RuleRhs::value] actual_args, Parameterized::Resolver resolver) -> void
+      def initialize(params, actual_args, resolver)
         @actual_args = actual_args
+        @resolver = resolver
         @param_to_arg = build_param_to_arg(params, @actual_args)
       end
 
@@ -43,15 +45,17 @@ module Lrama
         )
       end
 
-      # A parameter may stand for a rule and be applied: `F(X)`.
+      # A parameter may stand for a rule and be applied: `F(X)`. One which stands for a symbol
+      # does not hide a rule of the same name, which a suffix such as `X*` may also call.
       #
       # @rbs (Node::RuleRhs::InstantiateRule sym) -> String
       def resolve_rule_name(sym)
-        rule = @param_to_arg[sym.name]
-        return sym.name unless rule
-        return rule.name if rule.is_a?(Node::RuleRhs::Symbol)
+        arg = @param_to_arg[sym.name]
+        return sym.name unless arg
+        return arg.name if arg.is_a?(Node::RuleRhs::Symbol) && @resolver.applicable?(arg.name)
+        return sym.name if @resolver.applicable?(sym.name)
 
-        raise rule.location.generate_error_message("The argument for '#{sym.name}' must be the name of a parameterized rule.")
+        raise arg.location.generate_error_message("The argument for '#{sym.name}' must be the name of a parameterized rule.")
       end
 
       # @rbs (Array[Node::RuleRhs::value]) -> Array[Node::RuleRhs::value]

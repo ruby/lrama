@@ -55,6 +55,16 @@ module Lrama
           select_rules(@rules, instantiate_rule).last
         end
 
+        # @rbs (Rule rule, Array[Node::RuleRhs::value] args) -> Binding
+        def bind(rule, args)
+          Binding.new(rule.parameters, args, self)
+        end
+
+        # @rbs (String name) -> bool
+        def applicable?(name)
+          @rules.any? { |rule| rule.name == name && !rule.parameters.empty? }
+        end
+
         # The last definition of a name and arity wins, so a grammar can replace
         # an inline rule of the standard library with an ordinary one.
         #
@@ -137,7 +147,7 @@ module Lrama
 
         # @rbs (Rule rule, Array[Node::RuleRhs::value] args, Set[String] visited) -> Array[Lexer::Token::Tag]
         def forwarded_tags(rule, args, visited)
-          bindings = Binding.new(rule.parameters, args)
+          bindings = bind(rule, args)
           rule.rhs.flat_map do |rhs|
             symbol = rhs.forwarded_value(rule.name)&.last
             symbol ? value_tags(bindings.resolve_symbol(symbol), visited) : []
