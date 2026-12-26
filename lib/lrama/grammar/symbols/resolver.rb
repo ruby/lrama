@@ -43,48 +43,16 @@ module Lrama
         # @rbs (id: Grammar::Symbol::Id, ?alias_name: String?, ?tag: Lexer::Token::Tag?, ?token_id: Integer?, ?replace: bool, ?location: Lexer::Location?) -> Grammar::Symbol
         def add_term(id:, alias_name: nil, tag: nil, token_id: nil, replace: false, location: nil)
           sym = find_symbol_by_id(id)
-          if alias_name&.start_with?('"') && (!sym || !sym.alias_name) && (literal = find_term_by_s_value(alias_name))
-            if sym || (token_id && find_symbol_by_token_id(token_id))
-              @terms.delete(literal)
-              reset_symbols
-            else
-              sym = literal
-              sym.id = id
-              @symbol_index = nil
-            end
+          if alias_name&.start_with?('"') && !sym&.alias_name && (literal = find_term_by_s_value(alias_name))
+            sym = merge_literal(literal, sym, id, token_id)
           end
 
-          if token_id && token_id != 0 && (sym.nil? || sym.token_id.nil?) && find_symbol_by_token_id(token_id)
-            message = "code #{token_id} reassigned to token #{id.name}"
-            raise(location&.generate_error_message(message) || message)
+          if token_id && token_id != 0 && !sym&.token_id && find_symbol_by_token_id(token_id)
+            raise_error("code #{token_id} reassigned to token #{id.name}", location)
           end
 
           if sym
-            if tag && (previous_tag = sym.tag)
-              previous = previous_tag.location
-              if previous && location
-                previous, location = [previous, location].sort_by { |loc| [loc.first_line, loc.first_column] }
-              end
-              message = "%type redeclaration for #{id.name}"
-              message = location&.generate_error_message(message) || message
-              message += "\n" + previous.generate_error_message("previous declaration") if previous
-              raise message
-            end
-
-            if token_id && sym.token_id && sym.token_id != token_id
-              message = "redefining code of token #{id.name}"
-              raise(location&.generate_error_message(message) || message)
-            end
-
-            if alias_name && sym.alias_name && sym.alias_name != alias_name
-              add_term(id: Grammar::Symbol::Id.new(name: alias_name, kind: :string), location: location)
-            end
-            if alias_name && !sym.alias_name
-              sym.alias_name = alias_name
-              @symbol_index = nil
-            end
-            sym.tag ||= tag
-            sym.token_id = token_id if token_id
+            redeclare_term(sym, id, alias_name, tag, token_id, location)
             return sym
           end
 
@@ -168,8 +136,7 @@ module Lrama
           symbol = find_symbol_by_id(id)
           return symbol if symbol
 
-          message = "symbol #{id.name} is used, but is not defined as a token and has no rules"
-          raise(location&.generate_error_message(message) || message)
+          raise_error("symbol #{id.name} is used, but is not defined as a token and has no rules", location)
         end
 
         # @rbs (Integer token_id) -> Grammar::Symbol?
@@ -299,15 +266,7 @@ module Lrama
           end
 
           @terms.each do |sym|
-            while used_numbers[@number] do
-              @number += 1
-            end
-
-            if sym.number.nil?
-              sym.number = @number
-              used_numbers[@number] = true
-              @number += 1
-            end
+            fill_number(sym)
 
             if api_token_raw
               if sym.character?
@@ -316,19 +275,7 @@ module Lrama
 
               sym.token_id = sym.number
             elsif sym.character?
-              code = Lexer::Token::Char.codepoint(sym.name)
-
-              raise "Unknown Char s_value #{sym}" unless code
-
-              unless (1..255).cover?(code)
-                raise "Invalid character: `#{sym.name}`. Character code must be between 1 and 255."
-              end
-
-              if sym.token_id.nil? && named_token_ids[code]
-                raise "code #{code} reassigned to token #{sym.name}"
-              end
-
-              sym.token_id ||= code
+              fill_character_token_id(sym, named_token_ids)
             elsif sym.token_id.nil?
               if sym.error_symbol? && !token_ids.include?(256)
                 sym.token_id = 256
@@ -340,20 +287,41 @@ module Lrama
           end
         end
 
+        # @rbs (Grammar::Symbol sym, Hash[Integer, bool] named_token_ids) -> void
+        def fill_character_token_id(sym, named_token_ids)
+          code = Lexer::Token::Char.codepoint(sym.name)
+
+          raise "Unknown Char s_value #{sym}" unless code
+
+          unless (1..255).cover?(code)
+            raise "Invalid character: `#{sym.name}`. Character code must be between 1 and 255."
+          end
+
+          if sym.token_id.nil? && named_token_ids[code]
+            raise "code #{code} reassigned to token #{sym.name}"
+          end
+
+          sym.token_id ||= code
+        end
+
+        # @rbs (Grammar::Symbol sym) -> void
+        def fill_number(sym)
+          while used_numbers[@number] do
+            @number += 1
+          end
+          return if sym.number
+
+          sym.number = @number
+          used_numbers[@number] = true
+          @number += 1
+        end
+
         # @rbs () -> void
         def fill_nterms_number
           token_id = 0
 
           @nterms.each do |sym|
-            while used_numbers[@number] do
-              @number += 1
-            end
-
-            if sym.number.nil?
-              sym.number = @number
-              used_numbers[@number] = true
-              @number += 1
-            end
+            fill_number(sym)
 
             if sym.token_id.nil?
               sym.token_id = token_id
@@ -393,6 +361,58 @@ module Lrama
           return if invalid.empty?
 
           raise "Symbol alias name is duplicated. #{invalid}"
+        end
+
+        # A string literal used before the token which has it as an alias is that token.
+        #
+        # @rbs (Grammar::Symbol literal, Grammar::Symbol? sym, Grammar::Symbol::Id id, Integer? token_id) -> Grammar::Symbol?
+        def merge_literal(literal, sym, id, token_id)
+          if sym || (token_id && find_symbol_by_token_id(token_id))
+            @terms.delete(literal)
+            reset_symbols
+            return sym
+          end
+
+          literal.id = id
+          @symbol_index = nil
+          literal
+        end
+
+        # @rbs (Grammar::Symbol sym, Grammar::Symbol::Id id, String? alias_name, Lexer::Token::Tag? tag, Integer? token_id, Lexer::Location? location) -> void
+        def redeclare_term(sym, id, alias_name, tag, token_id, location)
+          if tag && (previous_tag = sym.tag)
+            raise_type_redeclaration(id, previous_tag.location, location)
+          end
+
+          if token_id && sym.token_id && sym.token_id != token_id
+            raise_error("redefining code of token #{id.name}", location)
+          end
+
+          if alias_name && sym.alias_name && sym.alias_name != alias_name
+            add_term(id: Grammar::Symbol::Id.new(name: alias_name, kind: :string), location: location)
+          end
+          if alias_name && !sym.alias_name
+            sym.alias_name = alias_name
+            @symbol_index = nil
+          end
+          sym.tag ||= tag
+          sym.token_id = token_id if token_id
+        end
+
+        # @rbs (Grammar::Symbol::Id id, Lexer::Location? previous, Lexer::Location? location) -> bot
+        def raise_type_redeclaration(id, previous, location)
+          if previous && location
+            previous, location = [previous, location].sort_by { |loc| [loc.first_line, loc.first_column] }
+          end
+          message = "%type redeclaration for #{id.name}"
+          message = location&.generate_error_message(message) || message
+          message += "\n" + previous.generate_error_message("previous declaration") if previous
+          raise message
+        end
+
+        # @rbs (String message, Lexer::Location? location) -> bot
+        def raise_error(message, location)
+          raise(location&.generate_error_message(message) || message)
         end
 
         # @rbs (?keep_index: bool) -> void
