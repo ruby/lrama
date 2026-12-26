@@ -30,6 +30,12 @@ module Lrama
         # @rbs () -> Array[Lrama::Grammar::Reference]
         def _references: () -> Array[Lrama::Grammar::Reference]
 
+        # @rbs (StringScanner scanner) -> bool
+        def skip_comment: (StringScanner scanner) -> bool
+
+        # @rbs (StringScanner scanner) -> void
+        def skip_literal_or_character: (StringScanner scanner) -> void
+
         # @rbs (StringScanner scanner) -> Lrama::Grammar::Reference?
         def scan_reference: (StringScanner scanner) -> Lrama::Grammar::Reference?
       end
