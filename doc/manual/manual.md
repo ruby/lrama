@@ -439,8 +439,9 @@ Unless the grammar declares `%no-stdlib`, Lrama loads these rules from `lib/lram
 
 | Rule | Recognizes | Value |
 | --- | --- | --- |
-| `option(X)` | nothing, or `X` | none |
-| `ioption(X)` | same as `option(X)`, inlined | none |
+| `option(X)` | nothing, or `X` | zero, or the value of `X` |
+| `option(X, none)` | `none`, or `X` | value of the matching rule |
+| `ioption(X)` | same as `option(X)`, inlined | zero, or the value of `X` |
 | `preceded(opening, X)` | `opening X` | value of `X` |
 | `terminated(X, closing)` | `X closing` | value of `X` |
 | `delimited(opening, X, closing)` | `opening X closing` | value of `X` |
@@ -451,7 +452,7 @@ Unless the grammar declares `%no-stdlib`, Lrama loads these rules from `lib/lram
 
 `preceded`, `terminated`, `delimited`, and `separated_list` expand inline. Their generated nonterminal names are unavailable unless you use `--no-inline`. Inlining can change precedence and the number of conflicts. It also repeats the symbols at each use, which can make the parser tables larger.
 
-The rules marked "none" have no action, so their values are whatever the C code leaves in `$$`; write your own rule when you need a value. With `%no-stdlib`, the suffixes `?`, `*` and `+` still refer to `option`, `list` and `nonempty_list`, which the grammar must then define. `-W` warns when a grammar redefines a standard-library rule.
+An empty alternative in a parameterized rule defaults to zero when it has a semantic value and no action. To supply another default, pass an empty rule with an action as `none` in `option(X, none)`. With `%no-stdlib`, the suffixes `?`, `*` and `+` still refer to `option`, `list` and `nonempty_list`, which the grammar must then define. `-W` warns when a grammar redefines a standard-library rule.
 
 ### Printing the expanded grammar
 

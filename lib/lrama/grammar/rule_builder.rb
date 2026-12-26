@@ -101,6 +101,14 @@ module Lrama
         add_rhs(resolved)
       end
 
+      # @rbs (Lexer::Location location) -> void
+      def add_zero_value(location)
+        return if !lhs_tag && @parameterized_resolver.union_defined
+
+        code = Lexer::Token::UserCode.new(s_value: Inline::Action.zero_value("yyval"), location: location)
+        add_rhs(Node::RuleRhs::Action.new(code: code, location: location))
+      end
+
       # @rbs (Grammar::Symbol? precedence_sym) -> void
       def precedence_sym=(precedence_sym)
         @precedence_sym = precedence_sym
@@ -234,6 +242,8 @@ module Lrama
                 rule_builder.precedence_sym = r.precedence_sym
                 if (action = r.action)
                   rule_builder.add_parameterized_action(action, parameterized_rule, r, bindings)
+                elsif r.rhs.empty?
+                  rule_builder.add_zero_value(node.location)
                 end
                 rule_builder.complete_input
                 RuleBuilder.expand_inline_rules([rule_builder]).each do |builder|

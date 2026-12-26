@@ -331,7 +331,8 @@ module Lrama
         next unless rule.token_code
 
         code = rule.token_code
-        spaces = " " * (code.column - 1)
+        # Code generated for a symbol at the start of a line has no brace before it.
+        spaces = " " * [code.column - 1, 0].max
 
         <<-STR
   case #{rule.id + 1}: /* #{rule.as_comment}  */

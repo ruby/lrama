@@ -13,6 +13,11 @@ module Lrama
         # @rbs!
         #   type prefix = [Integer, Lexer::Token::UserCode, String?, Lexer::Token::UserCode?]
 
+        # @rbs (String target) -> String
+        def self.zero_value(target)
+          " { static YYSTYPE yyzero; #{target} = yyzero; } "
+        end
+
         # @rbs (RuleBuilder source, Parameterized::Rule rule, Parameterized::Rhs rhs, Integer index, Lexer::Token::Tag? tag) -> void
         def initialize(source, rule, rhs, index, tag)
           @source = source
@@ -98,16 +103,50 @@ module Lrama
 
         # @rbs (Node::RuleRhs::Action? inner) -> void
         def prepare_inline_action(inner)
-          code = @source.positional_action_code(inner.code, symbols: @rhs.symbols, lhs_name: @rule.name, lhs_alias: nil) if inner
-          refs = code&.references.to_a
-          @binds_value = refs.any? { |ref| ref.type == :dollar && ref.name == "$" }
-          custom_location = refs.any? { |ref| ref.type == :at && ref.name == "$" }
-          @empty_action = !!inner && inner.code.empty?
+          if inner
+            code = @source.positional_action_code(inner.code, symbols: @rhs.symbols, lhs_name: @rule.name, lhs_alias: nil)
+            @empty_action = inner.code.empty?
+            @binds_value = code.references.any? { |ref| ref.type == :dollar && ref.name == "$" }
+            custom_location = code.references.any? { |ref| ref.type == :at && ref.name == "$" }
+          else
+            @empty_action = false
+            @binds_value = @size.zero? && value_read?
+            custom_location = false
+          end
+
           @logical_locations = custom_location || @source.parameterized_resolver.locations
           @uses_location = @logical_locations
           find_location_successors
           @on_stack = needs_saved_result?(custom_location)
-          @inline_code = inner_code(code) if code
+          if code
+            @inline_code = inner_code(code)
+          elsif @binds_value
+            @inline_code = self.class.zero_value(@on_stack ? "yyval" : @value)
+          end
+        end
+
+        # @rbs () -> bool
+        def value_read?
+          return true if @index.zero? && default_value? && (@tag || !@rule.parameters.empty?)
+
+          actions = @source.rhs.each_with_index.select { |node, index| index > @index && node.is_a?(Node::RuleRhs::Action) }
+          actions << [@source.action, @source.rhs.length] if @source.action
+          actions.any? do |action, index|
+            code = @source.positional_action_code(action.code, position: index + 1)
+            # An enclosing rule passes on a whole value through its stack index.
+            code.references.any? { |ref| [:dollar, :index].include?(ref.type) && ref.index == @index + 1 }
+          end
+        end
+
+        # Whether the production returns the value of its first symbol. An expansion which only
+        # computes a location also has an action.
+        #
+        # @rbs () -> bool
+        def default_value?
+          action = @source.action
+          return !action unless action.is_a?(ExpandedAction)
+
+          !action.initial_value && action.body.empty?
         end
 
         # @rbs () -> void
@@ -147,7 +186,7 @@ module Lrama
 
         # @rbs () -> Node::RuleRhs::Action?
         def implicit_action_origin
-          return unless @logical_locations
+          return unless @logical_locations || @binds_value
 
           location = @source.rhs.fetch(@index).location
           code = Lexer::Token::UserCode.new(s_value: "", location: location)
@@ -246,7 +285,7 @@ module Lrama
           return true unless rule.parameters.empty?
 
           rule.rhs.any? do |alternative|
-            alternative.action || alternative.symbols.any? { |symbol| @source.parameterized_resolver.find_inline(symbol) }
+            alternative.action || alternative.symbols.empty? || alternative.symbols.any? { |symbol| @source.parameterized_resolver.find_inline(symbol) }
           end
         end
 
