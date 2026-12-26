@@ -145,47 +145,14 @@ module Lrama
       scanner = @scanner
       string = scanner.string
 
-      # Skip whitespace and comments.
-      while true
-        start = scanner.pos
-        if (length = scanner.skip(/\s+/))
-          # A single space or tab is the most common separator.
-          unless length == 1 && string.getbyte(start) != 10
-            blank = string.byteslice(start, length)
-            count = blank.count("\n")
-            if count > 0
-              @line += count
-              @head = start + blank.rindex("\n") + 1
-            end
-          end
-        end
-
-        break unless string.getbyte(scanner.pos) == 47 # "/"
-
-        if scanner.skip(/\/\*/)
-          start = scanner.pos
-          length = scanner.skip(/[\s\S]*?\*\//)
-          raise ParseError, location.generate_error_message("Unterminated comment") unless length
-
-          count = string.byteslice(start, length).count("\n")
-          if count > 0
-            @line += count
-            @head = scanner.pos
-          end
-        elsif scanner.skip(/\/\/.*/)
-          newline if scanner.skip(/\n/)
-        else
-          break
-        end
-      end
-
+      skip_whitespace_and_comments
       reset_first_position
 
       byte = string.getbyte(scanner.pos)
       return unless byte
 
       case TOKEN_KINDS[byte]
-      when 1
+      when 1, 3
         scanner.pos += 1
         s_value = SINGLE_CHARACTER_TOKENS[byte] #: String
         return [s_value, Lrama::Lexer::Token::Token.new(s_value: s_value, location: location)]
@@ -193,10 +160,6 @@ module Lrama
         if (s_value = scanner.scan(SYMBOL_PATTERN) || scanner.scan(PERCENT_TOKEN_PATTERN))
           return [s_value, Lrama::Lexer::Token::Token.new(s_value: s_value, location: location)]
         end
-      when 3
-        scanner.pos += 1
-        s_value = SINGLE_CHARACTER_TOKENS[byte] #: String
-        return [s_value, Lrama::Lexer::Token::Token.new(s_value: s_value, location: location)]
       when 4
         if (s_value = scanner.scan(TAG_PATTERN))
           return [:TAG, Lrama::Lexer::Token::Tag.new(s_value: s_value, location: location)]
@@ -237,50 +200,19 @@ module Lrama
       start = scanner.pos
 
       # Scan runs of C code at once. Leave anything unusual to lex_c_code_slow.
-      case end_symbol
-      when '}'
-        string = scanner.string
-        nested = 0
-        while true
-          scanner.skip(C_ACTION_CHUNK)
-          case string.getbyte(scanner.pos)
-          when 123 # "{"
-            nested += 1
-            scanner.pos += 1
-          when 125 # "}"
-            break if nested == 0
-            nested -= 1
-            scanner.pos += 1
-          else
-            scanner.pos = start
-            return lex_c_code_slow
-          end
+      skipped =
+        case end_symbol
+        when '}' then skip_action
+        when '%}' then skip_prologue
+        when '\Z' then skip_plain_epilogue(start) || skip_epilogue
         end
-      when '%}'
-        scanner.skip(C_PROLOGUE_CHUNK)
-        unless scanner.match?(/%\}/)
-          scanner.pos = start
-          return lex_c_code_slow
-        end
-      when '\Z'
-        unless skip_plain_epilogue(start)
-          scanner.skip(C_EPILOGUE_CHUNK)
-          # "\Z" also matches before the newline at the end of the input.
-          unless scanner.eos? || scanner.match?(/\n\z/)
-            scanner.pos = start
-            return lex_c_code_slow
-          end
-        end
-      else
+      unless skipped
+        scanner.pos = start
         return lex_c_code_slow
       end
 
       code = scanner.string.byteslice(start, scanner.pos - start) #: String
-      count = code.count("\n")
-      if count > 0
-        @line += count
-        @head = start + (code.b.rindex("\n") || 0) + 1
-      end
+      count_newlines(code, start)
       [:C_DECLARATION, Lrama::Lexer::Token::UserCode.new(s_value: code, location: location)]
     end
 
@@ -315,41 +247,14 @@ module Lrama
         when @scanner.scan(/\n/)
           code << @scanner.matched
           newline
-        when (fragment = @scanner.scan(%r{
-            /\* | //(?:\\\r?\n|[^\n])*
-          | R"([^\s()\\]{0,16})\(.*?\)\1"
-          | "(?:\\(?:\r\n|.)|[^"\\\r\n])*"
-          | '(?:\\.|[^'\\])*'
-        }mx))
-          if fragment == '/*'
-            comment = @scanner.scan_until(%r{\*/})
-            raise ParseError, location.generate_error_message("Unterminated comment") unless comment
-
-            fragment << comment
-          end
+        when (fragment = scan_comment_or_literal)
           code << fragment
-          @line += fragment.count("\n")
-          if (last_newline = fragment.b.rindex("\n"))
-            @head = @scanner.pos - fragment.bytesize + last_newline + 1
-          end
+          count_newlines(fragment, @scanner.pos - fragment.bytesize)
         when end_symbol == '}' && @scanner.check(/"/)
           reset_first_position
           raise ParseError, location.generate_error_message("Unterminated string literal")
         else
-          start = @scanner.pos
-          # Search for delimiters without retaining backtracking positions for ordinary C text.
-          if (length = @scanner.skip_until(%r{["'{}\n]|R"|/[/*]|%\}}))
-            delimiter_size = @scanner.matched_size
-            @scanner.pos -= delimiter_size
-            if length > delimiter_size
-              code << @scanner.string.byteslice(start, length - delimiter_size)
-            else
-              code << @scanner.getch
-            end
-          else
-            code << @scanner.rest
-            @scanner.terminate
-          end
+          code << scan_plain_text
         end
       end
 
@@ -361,6 +266,127 @@ module Lrama
     end
 
     private
+
+    # @rbs () -> void
+    def skip_whitespace_and_comments
+      scanner = @scanner
+      string = scanner.string
+
+      while true
+        start = scanner.pos
+        length = scanner.skip(/\s+/)
+        # A single space or tab is the most common separator.
+        if length && (length > 1 || string.getbyte(start) == 10)
+          count_newlines(string.byteslice(start, length), start)
+        end
+
+        break unless string.getbyte(scanner.pos) == 47 # "/"
+
+        if scanner.skip(/\/\*/)
+          skip_block_comment
+        elsif scanner.skip(/\/\/.*/)
+          newline if scanner.skip(/\n/)
+        else
+          break
+        end
+      end
+    end
+
+    # Skips the rest of a comment after "/*".
+    #
+    # @rbs () -> void
+    def skip_block_comment
+      start = @scanner.pos
+      length = @scanner.skip(/[\s\S]*?\*\//)
+      raise ParseError, location.generate_error_message("Unterminated comment") unless length
+
+      count = @scanner.string.byteslice(start, length).count("\n")
+      return if count == 0
+
+      @line += count
+      @head = @scanner.pos
+    end
+
+    # Updates the current line and its head by the text which begins at the byte offset.
+    #
+    # @rbs (String text, Integer start) -> void
+    def count_newlines(text, start)
+      count = text.count("\n")
+      return if count == 0
+
+      text = text.b unless @single_byte
+      @line += count
+      @head = start + (text.rindex("\n") || 0) + 1
+    end
+
+    # Moves to the brace which closes an action.
+    # Returns false if there is something unusual before it, like the other skip methods.
+    #
+    # @rbs () -> bool
+    def skip_action
+      scanner = @scanner
+      string = scanner.string
+      nested = 0
+      scanner.skip(C_ACTION_CHUNK)
+      while (brace = string.getbyte(scanner.pos)) == 123 || brace == 125 # "{" or "}"
+        return true if brace == 125 && nested == 0
+
+        nested += brace == 123 ? 1 : -1
+        scanner.pos += 1
+        scanner.skip(C_ACTION_CHUNK)
+      end
+      false
+    end
+
+    # @rbs () -> bool
+    def skip_prologue
+      @scanner.skip(C_PROLOGUE_CHUNK)
+      !!@scanner.match?(/%\}/)
+    end
+
+    # @rbs () -> bool
+    def skip_epilogue
+      @scanner.skip(C_EPILOGUE_CHUNK)
+      # "\Z" also matches before the newline at the end of the input.
+      @scanner.eos? || !!@scanner.match?(/\n\z/)
+    end
+
+    # @rbs () -> String?
+    def scan_comment_or_literal
+      fragment = @scanner.scan(%r{
+          /\* | //(?:\\\r?\n|[^\n])*
+        | R"([^\s()\\]{0,16})\(.*?\)\1"
+        | "(?:\\(?:\r\n|.)|[^"\\\r\n])*"
+        | '(?:\\.|[^'\\])*'
+      }mx)
+      return fragment unless fragment == '/*'
+
+      comment = @scanner.scan_until(%r{\*/})
+      raise ParseError, location.generate_error_message("Unterminated comment") unless comment
+
+      fragment << comment
+    end
+
+    # Scans up to the next character which may be a delimiter, or that character.
+    #
+    # @rbs () -> String
+    def scan_plain_text
+      start = @scanner.pos
+      # Search for delimiters without retaining backtracking positions for ordinary C text.
+      length = @scanner.skip_until(%r{["'{}\n]|R"|/[/*]|%\}})
+      unless length
+        @scanner.terminate
+        return @scanner.string.byteslice(start..-1) #: String
+      end
+
+      delimiter_size = @scanner.matched_size #: Integer
+      @scanner.pos -= delimiter_size
+      if length > delimiter_size
+        @scanner.string.byteslice(start, length - delimiter_size) #: String
+      else
+        @scanner.getch #: String
+      end
+    end
 
     # Moves to the end of an epilogue without reading it, and returns true, if
     # that is where lex_c_code_slow stops for sure.
