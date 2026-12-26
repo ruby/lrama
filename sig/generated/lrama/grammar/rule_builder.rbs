@@ -62,6 +62,9 @@ module Lrama
       # @rbs (Node::RuleRhs::Action action, Parameterized::Rule rule, Parameterized::Rhs rhs, Binding bindings) -> void
       def add_parameterized_action: (Node::RuleRhs::Action action, Parameterized::Rule rule, Parameterized::Rhs rhs, Binding bindings) -> void
 
+      # @rbs (Lexer::Location location) -> void
+      def add_zero_value: (Lexer::Location location) -> void
+
       # @rbs (Grammar::Symbol? precedence_sym) -> void
       def precedence_sym=: (Grammar::Symbol? precedence_sym) -> void
 

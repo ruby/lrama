@@ -56,6 +56,17 @@ RSpec.describe Lrama::Output do
   end
 
   describe "#user_actions" do
+    it "renders the default value of a rule called at the start of a line" do
+      grammar = Lrama::Pipeline.new.build_grammar("%token A\n%%\nstart:\noption(A)\n;\n", "column.y")
+      context = Lrama::Context.new(Lrama::Pipeline.new.compute_states(grammar))
+      output = described_class.new(
+        out: StringIO.new, output_file_path: "column.c", template_name: "bison/yacc.c",
+        grammar_file_path: "column.y", context: context, grammar: grammar
+      )
+
+      expect(output.user_actions).to match(/#line 4 "column\.y"\n\{ \{ static YYSTYPE yyzero; yyval = yyzero; \} \}/)
+    end
+
     let(:text) do
       <<~GRAMMAR
         %token A

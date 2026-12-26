@@ -901,6 +901,8 @@ module Lrama
           rule_builder.precedence_sym = rhs.precedence_sym
           if (action = rhs.action)
             rule_builder.add_parameterized_action(action, inline_rule, rhs, Binding.new([], []))
+          elsif rhs.rhs.empty? && (location = rhs.location)
+            rule_builder.add_zero_value(location)
           end
           rule_builder.complete_input
           add_rule_builder(rule_builder)

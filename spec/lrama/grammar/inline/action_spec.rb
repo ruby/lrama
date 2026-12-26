@@ -101,6 +101,20 @@ RSpec.describe Lrama::Grammar::Inline::Action do
     expect(grammar.rules.last.translated_code(grammar)).to include("yyinline_1.l = (yyvsp[0].i);", "consume(yyinline_1.l);")
   end
 
+  it "gives an empty alternative without an action the value zero" do
+    grammar = pipeline.build_grammar(<<~YACC, "inline.y")
+      %union { int i; }
+      %token <i> A
+      %%
+      start: ioption(A)<i> '.' { consume($1); } | '-' ioption(A) '.';
+    YACC
+
+    empty, present, unread, = grammar.rules.drop(1).map { |rule| rule.translated_code(grammar).to_s }
+    expect(empty).to include("static YYSTYPE yyzero; yyinline_1 = yyzero;", "consume(yyinline_1.i);")
+    expect(present).to include("consume((yyvsp[-1].i));")
+    expect(unread).not_to include("yyzero")
+  end
+
   it "locates a missing tag in the source of the enclosing action" do
     source = <<~YACC
       %union { int i; }

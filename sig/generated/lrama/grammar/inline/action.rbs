@@ -6,6 +6,9 @@ module Lrama
       class Action
         type prefix = [ Integer, Lexer::Token::UserCode, String?, Lexer::Token::UserCode? ]
 
+        # @rbs (String target) -> String
+        def self.zero_value: (String target) -> String
+
         # @rbs (RuleBuilder source, Parameterized::Rule rule, Parameterized::Rhs rhs, Integer index, Lexer::Token::Tag? tag) -> void
         def initialize: (RuleBuilder source, Parameterized::Rule rule, Parameterized::Rhs rhs, Integer index, Lexer::Token::Tag? tag) -> void
 
@@ -28,6 +31,15 @@ module Lrama
 
         # @rbs (Node::RuleRhs::Action? inner) -> void
         def prepare_inline_action: (Node::RuleRhs::Action? inner) -> void
+
+        # @rbs () -> bool
+        def value_read?: () -> bool
+
+        # Whether the production returns the value of its first symbol. An expansion which only
+        # computes a location also has an action.
+        #
+        # @rbs () -> bool
+        def default_value?: () -> bool
 
         # @rbs () -> void
         def find_location_successors: () -> void

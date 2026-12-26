@@ -11,6 +11,7 @@
   * An action that only passes a value on, such as `{ $$ = $2; }`,
     makes the rule an alias of that symbol: the result has the symbol's
     type, so no tag is needed, even with %union.
+  * An empty alternative without an action has the value zero.
 **********************************************************************/
 
 %%
@@ -30,6 +31,22 @@
 %rule option(X)
                 : /* empty */
                 | X { $$ = $1; }
+                ;
+
+/*
+ * The same, with the rule to use when X is absent.
+ *
+ * program: option(X, none)
+ *
+ * =>
+ *
+ * program: option_X_none
+ * option_X_none: none
+ * option_X_none: X
+ */
+%rule option(X, none)
+                : none { $$ = $1; }
+                | X    { $$ = $1; }
                 ;
 
 /*

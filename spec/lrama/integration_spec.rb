@@ -521,6 +521,22 @@ RSpec.describe "integration" do
           "b[4]" => "4",
           "u94" => "4",
           "a<4>" => "4",
+          "o" => "0",
+          "o=4" => "4",
+          "f" => "42",
+          "f4" => "4",
+          "w!" => "0",
+          "w4!" => "4",
+          "i!" => "0",
+          "i4!" => "4",
+          "e()" => "0",
+          "e(4)" => "4",
+          "t=" => "0",
+          "t=4" => "4",
+          "c;" => "0",
+          "c4;" => "4",
+          "z<7>!" => "0",
+          "z<7>-4!" => "-4",
         }.each do |input, expected|
           output, error, status = Open3.capture3(obj_path, input)
           expect(status.success?).to be(true), "#{input}: #{error}"
