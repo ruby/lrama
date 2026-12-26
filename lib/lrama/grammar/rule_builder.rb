@@ -217,42 +217,42 @@ module Lrama
             replaced_rhs << Grammar::Symbol::Id.from_token(token)
             replaced_rhs_locations << token.location
           when Node::RuleRhs::InstantiateRule
+            replaced_rhs_locations << node.location
+            if (created_lhs = @parameterized_resolver.created_lhs(node))
+              replaced_rhs << created_lhs
+              next
+            end
+
             parameterized_rule = @parameterized_resolver.find_rule(node)
             raise "Unexpected node. #{node}" unless parameterized_rule
 
-            if (created_lhs = @parameterized_resolver.created_lhs(node))
-              replaced_rhs << created_lhs
-            else
-              bindings = @parameterized_resolver.bind(parameterized_rule, node.args)
-              lhs_id = @parameterized_resolver.create_lhs(node, bindings.concatenated_args_str(node))
-              replaced_rhs << lhs_id
-              lhs_tag = @parameterized_resolver.declared_tags[lhs_id.name] || @parameterized_resolver.value_tag(node)
-              parameterized_rule.rhs.each do |r|
-                rule_builder = RuleBuilder.new(@rule_counter, @midrule_action_counter, @parameterized_resolver, lhs_tag: lhs_tag)
-                rule_builder.lhs = lhs_id
-                rule_builder.lhs_location = node.location
-                r.rhs.each do |part|
-                  if part.is_a?(Node::RuleRhs::Action)
-                    rule_builder.add_rhs(r.resolve_action(bindings, part))
-                  else
-                    rule_builder.add_rhs(bindings.resolve_symbol(part))
-                  end
-                end
-                rule_builder.line = line
-                rule_builder.precedence_sym = r.precedence_sym
-                if (action = r.action)
-                  rule_builder.add_parameterized_action(action, parameterized_rule, r, bindings)
-                elsif r.rhs.empty?
-                  rule_builder.add_zero_value(node.location)
-                end
-                rule_builder.complete_input
-                RuleBuilder.expand_inline_rules([rule_builder]).each do |builder|
-                  builder.setup_rules
-                  @rule_builders_for_parameterized << builder
+            bindings = @parameterized_resolver.bind(parameterized_rule, node.args)
+            lhs_id, lhs_tag = @parameterized_resolver.create_lhs(node, bindings.concatenated_args_str(node))
+            replaced_rhs << lhs_id
+            parameterized_rule.rhs.each do |r|
+              rule_builder = RuleBuilder.new(@rule_counter, @midrule_action_counter, @parameterized_resolver, lhs_tag: lhs_tag)
+              rule_builder.lhs = lhs_id
+              rule_builder.lhs_location = node.location
+              r.rhs.each do |part|
+                if part.is_a?(Node::RuleRhs::Action)
+                  rule_builder.add_rhs(r.resolve_action(bindings, part))
+                else
+                  rule_builder.add_rhs(bindings.resolve_symbol(part))
                 end
               end
+              rule_builder.line = line
+              rule_builder.precedence_sym = r.precedence_sym
+              if (action = r.action)
+                rule_builder.add_parameterized_action(action, parameterized_rule, r, bindings)
+              elsif r.rhs.empty?
+                rule_builder.add_zero_value(node.location)
+              end
+              rule_builder.complete_input
+              RuleBuilder.expand_inline_rules([rule_builder]).each do |builder|
+                builder.setup_rules
+                @rule_builders_for_parameterized << builder
+              end
             end
-            replaced_rhs_locations << node.location
           when Node::RuleRhs::Action
             rule_builder = if node.is_a?(Inline::Action::StackAction)
               @parameterized_resolver.inline_stack_builders[node] ||= build_midrule(node, i)
