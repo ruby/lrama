@@ -330,6 +330,74 @@ RSpec.describe Lrama::Grammar do
     end
   end
 
+  describe 'parameterized rules' do
+    def rules_of(source, name)
+      grammar = Lrama::Pipeline.new.build_grammar(source, "rules.y")
+      grammar.rules.select { |rule| rule.lhs.name == name }.map { |rule| rule.rhs.map(&:name) }
+    end
+
+    it 'expands an inline rule with parameters inside an ordinary one' do
+      source = <<~GRAMMAR
+        %token A B
+        %rule %inline pair(X, Y): X Y ;
+        %rule wrapped(X): pair(X, B) | ioption(X) B ;
+        %%
+        program: wrapped(A) option(pair(A, A)) ;
+      GRAMMAR
+
+      expect(rules_of(source, "wrapped_A")).to eq([%w[A B], %w[B], %w[A B]])
+      expect(rules_of(source, "option_pair_A_A")).to eq([[], %w[A A]])
+    end
+
+    it 'uses the last definition of a rule, inline or not' do
+      source = <<~GRAMMAR
+        %token A B
+        %rule ioption(X): X B ;
+        %%
+        program: ioption(A) ;
+      GRAMMAR
+
+      expect(rules_of(source, "program")).to eq([%w[ioption_A]])
+      expect(rules_of(source, "ioption_A")).to eq([%w[A B]])
+    end
+
+    it 'names an instance after the arguments of the call' do
+      source = <<~GRAMMAR
+        %token X Y Z
+        %rule swap(X, Y): Y X ;
+        %%
+        program: swap(Y, X) swap(Z, X) ;
+      GRAMMAR
+
+      expect(rules_of(source, "program")).to eq([%w[swap_Y_X swap_Z_X]])
+    end
+
+    it 'reports an expansion that does not end' do
+      ["nest(list(X))", "nest(both(X, X))", "nest(wrap(X))"].each do |instance|
+        source = <<~GRAMMAR
+          %token A
+          %rule both(X, Y): X Y ;
+          %rule %inline wrap(X): '(' X ')' ;
+          %rule nest(X): X | #{instance} ';' ;
+          %%
+          program: nest(A) ;
+        GRAMMAR
+
+        expect { Lrama::Pipeline.new.build_grammar(source, "nest.y") }.to raise_error(/\Anest\.y:4:19: Expansion of parameterized rule `nest` exceeds 200 symbols$/)
+      end
+    end
+
+    it 'rejects a midrule action in an inline rule' do
+      source = <<~GRAMMAR
+        %rule %inline helper: 'a' { first(); } 'b' { second(); } ;
+        %%
+        program: helper ;
+      GRAMMAR
+
+      expect { Lrama::Pipeline.new.build_grammar(source, "midrule.y") }.to raise_error(ParseError, /\Amidrule\.y:1:27: Midrule actions are not supported in inline rule 'helper'$/)
+    end
+  end
+
   describe '#prepare' do
     context 'when an inline alternative is empty' do
       let(:source) do

@@ -425,6 +425,8 @@ The use `expr op expr` becomes two alternatives, `expr '+' expr` and `expr '-' e
 
 An inline action is C code, not a text fragment: an action such as `{ + }` is not pasted into the outer action. Return a value, such as the function pointer above, instead.
 
+An ordinary parameterized rule can use an inline rule in its body or as an argument. When definitions share a name and parameter count, the last definition wins. An inline rule can have an action only at the end of an alternative.
+
 The start symbol cannot be inline, and an inline rule cannot use itself, directly or indirectly. When an inline rule must provide a value or location to a midrule action, Lrama adds a reduction for it, which can add conflicts; `-W` reports these cases.
 
 Inlining changes the automaton. It is useful when a helper nonterminal would force an early reduction and hide information the parser needs; in the example, precedence needs to see the operator. To see what inlining changed, compare with the output of `--no-inline`, which turns every inline rule into an ordinary rule.

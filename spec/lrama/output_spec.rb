@@ -55,6 +55,21 @@ RSpec.describe Lrama::Output do
     end
   end
 
+  describe "#user_actions" do
+    let(:text) do
+      <<~GRAMMAR
+        %token A
+        %rule %inline helper(X): X { inner(); };
+        %%
+        start: helper(A) { outer(); };
+      GRAMMAR
+    end
+
+    it "restores the caller's line after the inline action" do
+      expect(output.user_actions).to match(/#line 2\n[^\n]*inner\(\);.*#line 4\n[^\n]*outer\(\);/m)
+    end
+  end
+
   describe "#token_enums" do
     let(:text) do
       <<~GRAMMAR

@@ -5,6 +5,9 @@ module Lrama
   class Grammar
     class Parameterized
       class Resolver
+        # Bound growing recursive calls such as nest(list(X)) before they exhaust the Ruby stack.
+        MAX_INSTANCE_SIZE = 200 #: Integer
+
         attr_reader :inline_counter #: Counter
         attr_accessor :locations #: bool
         attr_accessor :union_defined #: bool
@@ -17,7 +20,7 @@ module Lrama
 
         # @rbs!
         #   @created_lhs: Hash[String, Grammar::Symbol::Id]
-        #   @inline_rules: Hash[String, Hash[Integer, Rule]]?
+        #   @last_rules: Hash[String, Hash[Integer, Rule]]?
 
         # @rbs () -> void
         def initialize
@@ -35,13 +38,13 @@ module Lrama
 
         # @rbs (Rule rule) -> Array[Rule]
         def add_rule(rule)
-          @inline_rules = nil
+          @last_rules = nil
           @rules << rule
         end
 
         # @rbs (Array[Rule] rules) -> Array[Rule]
         def rules=(rules)
-          @inline_rules = nil
+          @last_rules = nil
           @rules = rules
         end
 
@@ -50,18 +53,14 @@ module Lrama
           select_rules(@rules, instantiate_rule).last
         end
 
+        # The last definition of a name and arity wins, so a grammar can replace
+        # an inline rule of the standard library with an ordinary one.
+        #
         # @rbs (Node::RuleRhs::value node) -> Rule?
         def find_inline(node)
-          index = @inline_rules ||= begin
-            by_name = {} #: Hash[String, Hash[Integer, Rule]]
-            @rules.each do |rule|
-              next unless rule.inline?
-              (by_name[rule.name] ||= {})[rule.required_parameters_count] = rule
-            end
-            by_name
-          end
           arity = node.is_a?(Node::RuleRhs::InstantiateRule) ? node.args.length : 0
-          index.dig(node.name, arity)
+          rule = last_rules.dig(node.name, arity)
+          rule if rule&.inline?
         end
 
         # @rbs (Node::RuleRhs::InstantiateRule node) -> Grammar::Symbol::Id?
@@ -71,6 +70,8 @@ module Lrama
 
         # @rbs (Node::RuleRhs::InstantiateRule node, String base) -> Grammar::Symbol::Id
         def create_lhs(node, base)
+          raise node.location.generate_error_message("Expansion of parameterized rule `#{node.name}` exceeds #{MAX_INSTANCE_SIZE} symbols") if node.size > MAX_INSTANCE_SIZE
+
           name = base
           suffix = 2
           while @reserved_names.include?(name) || @instantiations.key?(name)
@@ -87,6 +88,15 @@ module Lrama
         end
 
         private
+
+        # @rbs () -> Hash[String, Hash[Integer, Rule]]
+        def last_rules
+          @last_rules ||= begin
+            by_name = {} #: Hash[String, Hash[Integer, Rule]]
+            @rules.each { |rule| (by_name[rule.name] ||= {})[rule.required_parameters_count] = rule }
+            by_name
+          end
+        end
 
         # @rbs (Array[Rule] rules, Node::RuleRhs::InstantiateRule instantiate_rule) -> Array[Rule]
         def select_rules(rules, instantiate_rule)

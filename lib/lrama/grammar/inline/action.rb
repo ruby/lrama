@@ -88,7 +88,10 @@ module Lrama
           @uses_location = @logical_locations
           find_location_successors
           @on_stack = needs_saved_result?(custom_location)
-          @inline_code = inner_code(code) if code
+          if code
+            caller_line = @source.action&.code&.line || code.line
+            @inline_code = "\n#line #{code.line}\n#{inner_code(code)}\n#line #{caller_line}\n"
+          end
         end
 
         # @rbs () -> void
@@ -231,7 +234,7 @@ module Lrama
 
         # @rbs (Lexer::Token::UserCode code, Integer position) -> bool
         def midrule_needs_location?(code, position)
-          return true if position == @location_end + 2
+          return true if @logical_locations && position == @location_end + 2
 
           code.references.any? do |ref|
             if ref.type == :at
