@@ -60,10 +60,7 @@ module Lrama
         #
         # @rbs (Node::RuleRhs::value node) -> Rule?
         def find_inline(node)
-          if node.is_a?(Node::RuleRhs::InstantiateRule) && node.size > MAX_INSTANCE_SIZE
-            raise node.location.generate_error_message("Expansion of parameterized rule `#{node.name}` exceeds #{MAX_INSTANCE_SIZE} symbols")
-          end
-
+          validate_size(node)
           arity = node.is_a?(Node::RuleRhs::InstantiateRule) ? node.args.length : 0
           rule = last_rules.dig(node.name, arity)
           rule if rule&.inline?
@@ -142,7 +139,7 @@ module Lrama
         def forwarded_tags(rule, args, visited)
           bindings = Binding.new(rule.parameters, args)
           rule.rhs.flat_map do |rhs|
-            symbol = rhs.forwarded_symbol(rule.name)
+            symbol = rhs.forwarded_value(rule.name)&.last
             symbol ? value_tags(bindings.resolve_symbol(symbol), visited) : []
           end
         end
