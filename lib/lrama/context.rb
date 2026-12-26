@@ -339,8 +339,7 @@ module Lrama
           end
           state.nterm_transitions.each do |goto|
             k = nterm_number_to_sequence_number(goto.next_sym.number)
-            (@goto_froms[k] ||= []) << state.id
-            (@goto_tos[k] ||= []) << follow_eliminated_unit_rules(state, goto.to_state).id
+            add_goto(k, state.id, follow_eliminated_unit_rules(state, goto.to_state).id)
           end
         else
           sc = state.shared_closure
@@ -403,86 +402,57 @@ module Lrama
     end
 
     # Selected shifts of the state as a flat array of term number and state id.
+    # Own transitions override the shared closure.
     def core_shift_row(state, sc, own_syms, term_count)
-      row = [] #: Array[Integer]
       disabled = state.not_selected_shifts
-      own_dests = state.own_dests
-      j = 0
-      own_size = own_syms.size
+      row = [] #: Array[Integer]
       if sc
-        c_syms = sc.syms
-        c_dests = sc.dests
+        syms = sc.syms
+        dests = sc.dests
         i = 0
         size = sc.term_count
         while i < size
-          n = c_syms[i]
-          while j < own_size && (k = own_syms[j]) < n
-            row << k << own_dests[j].id unless disabled[k] == 1
-            j += 1
-          end
-          if j < own_size && own_syms[j] == n
-            row << n << own_dests[j].id unless disabled[n] == 1
-            j += 1
-          else
-            row << n << c_dests[i].id unless disabled[n] == 1
-          end
+          n = syms[i]
+          row << n << dests[i].id unless disabled[n] == 1 || own_syms.include?(n)
           i += 1
         end
       end
-      while j < own_size && (k = own_syms[j]) < term_count
-        row << k << own_dests[j].id unless disabled[k] == 1
-        j += 1
+
+      own_dests = state.own_dests
+      own_shifts = [] #: Array[[Integer, Integer]]
+      own_syms.each_with_index do |n, j|
+        break if n >= term_count
+        own_shifts << [n, own_dests[j].id] unless disabled[n] == 1
       end
-      row
+      own_shifts.empty? ? row : merge_entries(row, own_shifts)
     end
 
+    # Own transitions override the shared closure.
     def collect_core_gotos(state, sc, own_syms, term_count)
-      goto_froms = @goto_froms
-      tos = @goto_tos
       id = state.id
-      own_dests = state.own_dests
-      own_size = own_syms.size
-      # Skip terms. They are placed first.
-      j = 0
-      j += 1 while j < own_size && own_syms[j] < term_count
       if sc
-        c_syms = sc.syms
-        c_dests = sc.dests
+        syms = sc.syms
+        dests = sc.dests
         i = sc.term_count
-        size = c_syms.size
-        if j == own_size
-          while i < size
-            k = c_syms[i] - term_count
-            (goto_froms[k] ||= []) << id
-            (tos[k] ||= []) << c_dests[i].id
-            i += 1
-          end
-          return
-        end
+        size = syms.size
         while i < size
-          n = c_syms[i]
-          while j < own_size && (k = own_syms[j]) < n
-            (goto_froms[k - term_count] ||= []) << id
-            (tos[k - term_count] ||= []) << own_dests[j].id
-            j += 1
-          end
-          k = n - term_count
-          (goto_froms[k] ||= []) << id
-          if j < own_size && own_syms[j] == n
-            (tos[k] ||= []) << own_dests[j].id
-            j += 1
-          else
-            (tos[k] ||= []) << c_dests[i].id
-          end
+          n = syms[i]
+          add_goto(n - term_count, id, dests[i].id) unless own_syms.include?(n)
           i += 1
         end
       end
-      while j < own_size
-        k = own_syms[j] - term_count
-        (goto_froms[k] ||= []) << id
-        (tos[k] ||= []) << own_dests[j].id
-        j += 1
+
+      own_dests = state.own_dests
+      j = own_syms.size - 1
+      while j >= 0 && (n = own_syms[j]) >= term_count
+        add_goto(n - term_count, id, own_dests[j].id)
+        j -= 1
       end
+    end
+
+    def add_goto(k, from, to)
+      (@goto_froms[k] ||= []) << from
+      (@goto_tos[k] ||= []) << to
     end
 
     # Merges pairs of term number and action into the flat array of shifts.

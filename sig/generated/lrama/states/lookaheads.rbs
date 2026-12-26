@@ -136,6 +136,14 @@ module Lrama
       # @rbs (State state, State::SharedClosure? sc) -> Array[Integer]?
       def read_successors: (State state, State::SharedClosure? sc) -> Array[Integer]?
 
+      # @rbs (State state, State::SharedClosure sc, Integer li) -> [Bitmap::bitmap, Bitmap::bitmap]
+      def closure_dependencies: (State state, State::SharedClosure sc, Integer li) -> [ Bitmap::bitmap, Bitmap::bitmap ]
+
+      # Without closure items of the nonterminal, only kernel items transit by it.
+      #
+      # @rbs (State state, State::SharedClosure? sc, Integer nterm) -> [Bitmap::bitmap, Bitmap::bitmap]
+      def kernel_dependencies: (State state, State::SharedClosure? sc, Integer nterm) -> [ Bitmap::bitmap, Bitmap::bitmap ]
+
       # @rbs (State::SharedClosure sc) -> void
       def build_closure_nodes: (State::SharedClosure sc) -> void
 
