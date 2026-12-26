@@ -463,7 +463,7 @@ Lists use left recursion. To build a list value, pass rule names as arguments. L
 args: separated_nonempty_list(',', arg, singleton, append);
 ```
 
-`nonempty_list(X, first, append)` uses the same builders without a separator. In `list(X, empty, append)`, supply a rule that returns the empty list. The append rule receives the list and the next element.
+`nonempty_list(X, first, append)` uses the same builders without a separator. In `list(X, empty, append)` and `separated_list(separator, X, empty, first, append)`, supply a rule that returns the empty list. The append rule receives the list and the next element.
 
 ### Printing the expanded grammar
 

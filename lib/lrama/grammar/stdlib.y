@@ -204,3 +204,11 @@
 %rule %inline separated_list(separator, X)
                 : option(separated_nonempty_list(separator, X))
                 ;
+
+/*
+ * The same with a value. The builders are those of `list` and
+ * `separated_nonempty_list`.
+ */
+%rule %inline separated_list(separator, X, empty, first, append)
+                : option(separated_nonempty_list(separator, X, first, append), empty) { $$ = $1; }
+                ;
