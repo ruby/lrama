@@ -11,9 +11,11 @@ module Lrama
           attr_reader :alias_name #: String?
           attr_reader :lhs_tag #: Lexer::Token::Tag?
           attr_reader :size #: Integer
+          attr_accessor :inline_ancestors #: Array[String]
 
           # @rbs (name: String, args: Array[Node::RuleRhs::value], ?alias_name: String?, ?lhs_tag: Lexer::Token::Tag?, location: Lexer::Location) -> void
           def initialize(name:, args:, alias_name: nil, lhs_tag: nil, location:)
+            @inline_ancestors = []
             @name = name
             @args = args
             @alias_name = alias_name

@@ -74,13 +74,17 @@ module Lrama
         def resolve_rhs(builder, rhs, index, node, rule, actions)
           @rule_builder.rhs.each_with_index do |rhs_node, i|
             if i == index
+              # A call through a parameter can reveal a cycle only after substitution.
+              call = node.is_a?(Node::RuleRhs::InstantiateRule) ? node.expression : node.name
+              if node.inline_ancestors.include?(call)
+                raise Validator::RecursiveInlineError, node.location.generate_error_message("Recursive inline definition detected: #{call}.")
+              end
+              bindings = Binding.new(rule.parameters, node.is_a?(Node::RuleRhs::InstantiateRule) ? node.args : [])
               rhs.symbols.each do |sym|
-                if node.is_a?(Node::RuleRhs::InstantiateRule)
-                  bindings = Binding.new(rule.parameters, node.args)
-                  builder.add_rhs(bindings.resolve_symbol(sym))
-                else
-                  builder.add_rhs(sym)
-                end
+                # Other expansions share the symbols of the definition.
+                resolved = bindings.resolve_symbol(sym).dup
+                resolved.inline_ancestors = node.inline_ancestors + [call]
+                builder.add_rhs(resolved)
               end
               if (stack_action = actions.stack_action)
                 builder.add_rhs(stack_action)

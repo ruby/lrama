@@ -35,12 +35,23 @@ module Lrama
       # @rbs (Node::RuleRhs::InstantiateRule sym) -> Node::RuleRhs::InstantiateRule
       def create_instantiate_rule(sym)
         Node::RuleRhs::InstantiateRule.new(
-          name: sym.name,
+          name: resolve_rule_name(sym),
           alias_name: sym.alias_name,
           location: sym.location,
           args: resolve_args(sym.args),
           lhs_tag: sym.lhs_tag
         )
+      end
+
+      # A parameter may stand for a rule and be applied: `F(X)`.
+      #
+      # @rbs (Node::RuleRhs::InstantiateRule sym) -> String
+      def resolve_rule_name(sym)
+        rule = @param_to_arg[sym.name]
+        return sym.name unless rule
+        return rule.name if rule.is_a?(Node::RuleRhs::Symbol)
+
+        raise rule.location.generate_error_message("The argument for '#{sym.name}' must be the name of a parameterized rule.")
       end
 
       # @rbs (Array[Node::RuleRhs::value]) -> Array[Node::RuleRhs::value]

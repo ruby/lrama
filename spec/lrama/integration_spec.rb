@@ -537,6 +537,11 @@ RSpec.describe "integration" do
           "c4;" => "4",
           "z<7>!" => "0",
           "z<7>-4!" => "-4",
+          "s()" => "0 0",
+          "s(1,2,3)" => "3 6",
+          "l" => "0 0",
+          "l1;2;" => "2 3",
+          "n12" => "2 3",
         }.each do |input, expected|
           output, error, status = Open3.capture3(obj_path, input)
           expect(status.success?).to be(true), "#{input}: #{error}"

@@ -454,6 +454,17 @@ Unless the grammar declares `%no-stdlib`, Lrama loads these rules from `lib/lram
 
 An empty alternative in a parameterized rule defaults to zero when it has a semantic value and no action. To supply another default, pass an empty rule with an action as `none` in `option(X, none)`. With `%no-stdlib`, the suffixes `?`, `*` and `+` still refer to `option`, `list` and `nonempty_list`, which the grammar must then define. `-W` warns when a grammar redefines a standard-library rule.
 
+Lists use left recursion. To build a list value, pass rule names as arguments. Lrama substitutes the supplied rule for a parameter such as `first` in `first(X)`.
+
+```bison
+%rule %inline singleton(X) <node>: X { $$ = new_list($1); };
+%rule %inline append(items, X) <node>: items X { $$ = add_item($1, $2); };
+
+args: separated_nonempty_list(',', arg, singleton, append);
+```
+
+`nonempty_list(X, first, append)` uses the same builders without a separator. In `list(X, empty, append)`, supply a rule that returns the empty list. The append rule receives the list and the next element.
+
 ### Printing the expanded grammar
 
 `--only-preprocess` prints the grammar after expanding parameterized rules, inline rules, and the standard library, and exits without building the automaton:

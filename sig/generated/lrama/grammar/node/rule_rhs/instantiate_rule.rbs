@@ -15,6 +15,8 @@ module Lrama
 
           attr_reader size: Integer
 
+          attr_accessor inline_ancestors: Array[String]
+
           # @rbs (name: String, args: Array[Node::RuleRhs::value], ?alias_name: String?, ?lhs_tag: Lexer::Token::Tag?, location: Lexer::Location) -> void
           def initialize: (name: String, args: Array[Node::RuleRhs::value], location: Lexer::Location, ?alias_name: String?, ?lhs_tag: Lexer::Token::Tag?) -> void
 

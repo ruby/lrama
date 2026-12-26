@@ -31,6 +31,50 @@ RSpec.describe Lrama::Grammar::Inline::Validator do
     )
   end
 
+  it "checks the applied arity when an overloaded rule is passed as an argument" do
+    grammar = Lrama::Parser.new(<<~YACC, "overload.y").parse
+      %token NUM
+      %%
+      start: loop(NUM);
+      %rule %inline apply(F, X): F(X);
+      %rule %inline loop(X, Y): X Y;
+      %rule %inline loop(X): apply(loop, X);
+    YACC
+
+    expect { Timeout.timeout(1) { grammar.prepare } }.to raise_error(
+      described_class::RecursiveInlineError, /loop\(NUM\)/
+    )
+  end
+
+  it "rejects a cycle created by applying a rule to itself" do
+    grammar = Lrama::Parser.new(<<~YACC, "apply.y").parse
+      %rule %inline apply(F): F(F);
+      %%
+      start: apply(apply);
+    YACC
+
+    expect { Timeout.timeout(1) { grammar.prepare } }.to raise_error(
+      described_class::RecursiveInlineError, /apply\(apply\)/
+    )
+  end
+
+  ["a X", "X | a"].each do |body|
+    it "rejects a cycle through a rule without parameters when an applied rule expands to #{body}" do
+      grammar = Lrama::Parser.new(<<~YACC, "applied.y").parse
+        %token NUM
+        %rule %inline a: apply(w);
+        %rule %inline apply(F): F(NUM);
+        %rule %inline w(X): #{body};
+        %%
+        start: a;
+      YACC
+
+      expect { Timeout.timeout(1) { grammar.prepare } }.to raise_error(
+        described_class::RecursiveInlineError, /applied\.y:4:.*Recursive inline definition detected: a\./
+      )
+    end
+  end
+
   it "expands nested uses of the same parameterized inline rule" do
     grammar = Lrama::Parser.new(<<~YACC, "nested.y").parse
       %token NUM

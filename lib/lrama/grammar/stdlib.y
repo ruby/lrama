@@ -12,6 +12,14 @@
     makes the rule an alias of that symbol: the result has the symbol's
     type, so no tag is needed, even with %union.
   * An empty alternative without an action has the value zero.
+  * A list has no value of its own, because C has no list type. The
+    variants with extra parameters build one from the rules you pass:
+
+      %rule %inline list_new(X) <node>       : X      { $$ = new_list(p, $1); };
+      %rule %inline list_add(list, X) <node> : list X { $$ = list_append(p, $1, $2); };
+
+      args: separated_nonempty_list(',', arg, list_new, list_add);
+
 **********************************************************************/
 
 %%
@@ -129,6 +137,15 @@
                 ;
 
 /*
+ * The same with a value: `empty` is a rule without symbols that gives the empty
+ * list, and `append(list, X)` adds an element.
+ */
+%rule list(X, empty, append)
+                : empty                             { $$ = $1; }
+                | append(list(X, empty, append), X) { $$ = $1; }
+                ;
+
+/*
  * program: nonempty_list(X)
  *
  * =>
@@ -143,6 +160,14 @@
                 ;
 
 /*
+ * The same with a value: `first(X)` makes a list of one element.
+ */
+%rule nonempty_list(X, first, append)
+                : first(X)                                   { $$ = $1; }
+                | append(nonempty_list(X, first, append), X) { $$ = $1; }
+                ;
+
+/*
  * program: separated_nonempty_list(separator, X)
  *
  * =>
@@ -154,6 +179,15 @@
 %rule separated_nonempty_list(separator, X)
                 : X
                 | separated_nonempty_list(separator, X) separator X
+                ;
+
+/*
+ * The same with a value. `append` receives the element without the separator,
+ * so one pair of rules serves every kind of list.
+ */
+%rule separated_nonempty_list(separator, X, first, append)
+                : first(X) { $$ = $1; }
+                | append(separated_nonempty_list(separator, X, first, append), preceded(separator, X)) { $$ = $1; }
                 ;
 
 /*
