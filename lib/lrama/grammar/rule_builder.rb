@@ -87,14 +87,16 @@ module Lrama
       # @rbs (Node::RuleRhs::Action action, Parameterized::Rule rule, Parameterized::Rhs rhs, Binding bindings) -> void
       def add_parameterized_action(action, rule, rhs, bindings)
         resolved = rhs.resolve_action(bindings, action)
-        if (position = rhs.forwarded_position(rule.name)) && (symbol = rhs.forwarded_symbol(rule.name))
-          tag = @parameterized_resolver.value_tag(bindings.resolve_symbol(symbol))
-          if position == 1
-            return if !tag || !lhs_tag || tag.member == lhs_tag&.member
-          elsif !tag && !lhs_tag && @parameterized_resolver.union_defined
-            code = Lexer::Token::UserCode.new(s_value: " yyval = (yyvsp[1 + $:#{position}]); ", location: action.code.location)
-            resolved = Node::RuleRhs::Action.new(code: code, location: action.location)
-          end
+        forwarded = rhs.forwarded_value(rule.name)
+        return add_rhs(resolved) unless forwarded
+
+        position, symbol = forwarded
+        tag = @parameterized_resolver.value_tag(bindings.resolve_symbol(symbol))
+        return if position == 1 && (!tag || !lhs_tag || tag.member == lhs_tag&.member)
+
+        if !tag && !lhs_tag && @parameterized_resolver.union_defined
+          code = Lexer::Token::UserCode.new(s_value: " yyval = (yyvsp[1 + $:#{position}]); ", location: action.code.location)
+          resolved = Node::RuleRhs::Action.new(code: code, location: action.location)
         end
         add_rhs(resolved)
       end

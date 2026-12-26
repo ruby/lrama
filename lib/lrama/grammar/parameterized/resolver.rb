@@ -140,7 +140,7 @@ module Lrama
         def forwarded_tags(rule, args, visited)
           bindings = Binding.new(rule.parameters, args)
           rule.rhs.flat_map do |rhs|
-            symbol = rhs.forwarded_symbol(rule.name)
+            symbol = rhs.forwarded_value(rule.name)&.last
             symbol ? value_tags(bindings.resolve_symbol(symbol), visited) : []
           end
         end

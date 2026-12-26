@@ -24,37 +24,18 @@ module Lrama
           rhs.map { |node| node unless node.is_a?(Node::RuleRhs::Action) }.compact
         end
 
-        # Position of the symbol whose value the action only passes on, as in `{ $$ = $2; }`.
+        # Position and symbol whose value the action only passes on, as in `{ $$ = $2; }`.
         #
-        # @rbs (String rule_name) -> Integer?
-        def forwarded_position(rule_name)
-          code = action&.code
-          return unless code
+        # @rbs (String rule_name) -> [Integer, Node::RuleRhs::value]?
+        def forwarded_value(rule_name)
+          source = forwarding_reference(rule_name)
+          return unless source
 
-          target, source = code.references
-          return unless target && source && code.references.size == 2
-          return unless [target, source].all? { |ref| ref.type == :dollar && !ref.ex_tag } && ["$", rule_name].include?(target.name)
-          return unless code.replace_references { |ref| ref.equal?(target) ? "TARGET" : "SOURCE" }.match?(/\A\s*TARGET\s*=\s*SOURCE\s*;?\s*\z/)
+          position = source_position(source, rule_name)
+          return unless position && position.between?(1, rhs.size)
 
-          position = source.number
-          if (name = source.name)
-            return if name == rule_name || name == "$"
-
-            rhs.each_with_index do |node, index|
-              next unless node.alias_name == name || (!node.is_a?(Node::RuleRhs::Action) && node.name == name)
-              return if position
-
-              position = index + 1
-            end
-          end
-          position if position&.between?(1, rhs.size) && !rhs[position - 1].is_a?(Node::RuleRhs::Action)
-        end
-
-        # @rbs (String rule_name) -> Node::RuleRhs::value?
-        def forwarded_symbol(rule_name)
-          position = forwarded_position(rule_name)
-          symbol = rhs[position - 1] if position
-          symbol unless symbol.is_a?(Node::RuleRhs::Action)
+          symbol = rhs.fetch(position - 1)
+          [position, symbol] unless symbol.is_a?(Node::RuleRhs::Action)
         end
 
         # @rbs (Grammar::Binding bindings, Node::RuleRhs::Action action) -> Node::RuleRhs::Action
@@ -82,6 +63,35 @@ module Lrama
             tag: action.tag,
             location: action.location
           )
+        end
+
+        private
+
+        # @rbs (String rule_name) -> Reference?
+        def forwarding_reference(rule_name)
+          code = action&.code
+          return unless code && code.references.size == 2
+          return unless code.references.all? { |ref| ref.type == :dollar && !ref.ex_tag }
+          return unless ["$", rule_name].include?(code.references.fetch(0).name)
+          return unless code.replace_references { "VALUE" }.match?(/\A\s*VALUE\s*=\s*VALUE\s*;?\s*\z/)
+
+          code.references.fetch(1)
+        end
+
+        # @rbs (Reference source, String rule_name) -> Integer?
+        def source_position(source, rule_name)
+          position = source.number
+          name = source.name
+          return position unless name
+          return if ["$", rule_name].include?(name)
+
+          rhs.each_with_index do |node, index|
+            next unless node.alias_name == name || (!node.is_a?(Node::RuleRhs::Action) && node.name == name)
+            return if position
+
+            position = index + 1
+          end
+          position
         end
       end
     end
