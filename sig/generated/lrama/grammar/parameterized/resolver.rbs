@@ -27,7 +27,7 @@ module Lrama
 
         attr_reader reserved_names: Set[String]
 
-        @created_lhs: Hash[String, Grammar::Symbol::Id]
+        @created_lhs: Hash[String, [ Grammar::Symbol::Id, Lexer::Token::Tag? ]]
 
         @last_rules: Hash[String, Hash[Integer, Rule]]?
 
@@ -70,8 +70,8 @@ module Lrama
         # @rbs (Node::RuleRhs::InstantiateRule node) -> Grammar::Symbol::Id?
         def created_lhs: (Node::RuleRhs::InstantiateRule node) -> Grammar::Symbol::Id?
 
-        # @rbs (Node::RuleRhs::InstantiateRule node, String base) -> Grammar::Symbol::Id
-        def create_lhs: (Node::RuleRhs::InstantiateRule node, String base) -> Grammar::Symbol::Id
+        # @rbs (Node::RuleRhs::InstantiateRule node, String base) -> [Grammar::Symbol::Id, Lexer::Token::Tag?]
+        def create_lhs: (Node::RuleRhs::InstantiateRule node, String base) -> [ Grammar::Symbol::Id, Lexer::Token::Tag? ]
 
         # @rbs () -> Array[Rule]
         def redefined_rules: () -> Array[Rule]
