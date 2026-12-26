@@ -111,6 +111,15 @@ module Lrama
     # @rbs (Array[StateItem]? reduce_state_items, State conflict_state, State::Item conflict_item) -> Array[StateItem]?
     def find_shift_conflict_shortest_path: (Array[StateItem]? reduce_state_items, State conflict_state, State::Item conflict_item) -> Array[StateItem]?
 
+    # The path back from the item, which is not a part of it, across a transition from the state,
+    # or to the start item without a transition. The path is empty if there is neither.
+    #
+    # @rbs (StateItem state_item, State? previous_state) -> [Array[StateItem], bool]
+    def path_to_previous_state: (StateItem state_item, State? previous_state) -> [ Array[StateItem], bool ]
+
+    # @rbs (StateItem state_item, State? previous_state) -> StateItem?
+    def previous_state_item: (StateItem state_item, State? previous_state) -> StateItem?
+
     # @rbs (StateItem target) -> Set[StateItem]
     def reachable_state_items: (StateItem target) -> Set[StateItem]
 
