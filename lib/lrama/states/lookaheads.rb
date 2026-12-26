@@ -113,45 +113,9 @@ module Lrama
       # @rbs (State state, Integer nterm) -> [Bitmap::bitmap, Bitmap::bitmap]
       def goto_dependencies(state, nterm)
         @goto_dependencies[state.id * @symbol_count + nterm] ||= begin
-          term_count = @term_count
-          reads = @reads
-          own_syms = state.own_syms
-          own_dests = state.own_dests
           sc = state.shared_closure
           li = sc && sc.nterm_index[nterm]
-          value = 0
-          kernel_bits = 0
-          if sc && li
-            resolve_reach(sc) unless sc.reach
-            reach = (sc.reach || raise)[li]
-            value = (sc.reads || raise)[li]
-            i = 0
-            size = own_syms.size
-            while i < size
-              n = own_syms[i]
-              value |= reads[own_dests[i].id] if n >= term_count && reach[n] == 1
-              i += 1
-            end
-            bit = 1
-            state.kernels.each do |item|
-              next_num = item.next_num
-              kernel_bits |= bit if next_num >= term_count && reach[next_num] == 1 && item.rest_nullable?
-              bit <<= 1
-            end
-          else
-            # Without closure items of the nonterminal, only kernel items transit by it.
-            if (i = own_syms.index(nterm))
-              value = reads[own_dests[i].id]
-            elsif sc && (ci = sc.index[nterm]) && (dest = sc.dests[ci])
-              value = reads[dest.id]
-            end
-            bit = 1
-            state.kernels.each do |item|
-              kernel_bits |= bit if item.next_num == nterm && item.rest_nullable?
-              bit <<= 1
-            end
-          end
-          [value, kernel_bits]
+          sc && li ? closure_dependencies(state, sc, li) : kernel_dependencies(state, sc, nterm)
         end
       end
 
@@ -332,6 +296,48 @@ module Lrama
           successors << (sc.dests[ci] || raise).id unless own_syms.include?(sc.syms[ci])
         end
         successors
+      end
+
+      # @rbs (State state, State::SharedClosure sc, Integer li) -> [Bitmap::bitmap, Bitmap::bitmap]
+      def closure_dependencies(state, sc, li)
+        term_count = @term_count
+        resolve_reach(sc) unless sc.reach
+        reach = (sc.reach || raise)[li]
+        value = (sc.reads || raise)[li]
+        own_syms = state.own_syms
+        i = 0
+        size = own_syms.size
+        while i < size
+          n = own_syms[i]
+          value |= @reads[state.own_dests[i].id] if n >= term_count && reach[n] == 1
+          i += 1
+        end
+        kernel_bits = 0
+        bit = 1
+        state.kernels.each do |item|
+          next_num = item.next_num
+          kernel_bits |= bit if next_num >= term_count && reach[next_num] == 1 && item.rest_nullable?
+          bit <<= 1
+        end
+        [value, kernel_bits]
+      end
+
+      # Without closure items of the nonterminal, only kernel items transit by it.
+      #
+      # @rbs (State state, State::SharedClosure? sc, Integer nterm) -> [Bitmap::bitmap, Bitmap::bitmap]
+      def kernel_dependencies(state, sc, nterm)
+        if (i = state.own_syms.index(nterm))
+          dest = state.own_dests[i]
+        elsif sc && (ci = sc.index[nterm])
+          dest = sc.dests[ci]
+        end
+        kernel_bits = 0
+        bit = 1
+        state.kernels.each do |item|
+          kernel_bits |= bit if item.next_num == nterm && item.rest_nullable?
+          bit <<= 1
+        end
+        [dest ? @reads[dest.id] : 0, kernel_bits]
       end
 
       # @rbs (State::SharedClosure sc) -> void
