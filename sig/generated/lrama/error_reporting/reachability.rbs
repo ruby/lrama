@@ -88,6 +88,10 @@ module Lrama
       # shift/error outcome; a cursor says how many more frames a reduction must pop.
       # @rbs (Integer state, Integer token, cursor initial) -> outcome
       def step: (Integer state, Integer token, cursor initial) -> outcome
+
+      # The outcome of the action on the token, or the reduction which has frames to pop.
+      # @rbs (Integer state, Integer token, cursor control) -> outcome
+      def advance: (Integer state, Integer token, cursor control) -> outcome
     end
   end
 end

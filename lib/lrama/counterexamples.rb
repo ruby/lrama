@@ -275,68 +275,56 @@ module Lrama
         j += 1 while reversed_state_items[j]&.type == :production
         prev_state_item = reversed_state_items[j]
 
-        previous_i = i
-        if target_state_item.type == :production
-          visited = { target_state_item => true }.compare_by_identity
-          queue = [] #: Array[Node[StateItem]]
-          queue << Node.new(target_state_item, nil)
-
-          # Find reverse production
-          while (sis = queue.shift)
-            @iterate_count += 1
-            si = sis.elem
-
-            # Reach to start state
-            if si.item.start_item?
-              a = Node.to_a(sis).reverse
-              a.shift
-              result.concat(a)
-              target_state_item = si
-              break
-            end
-
-            if si.type == :production
-              # @type var key: [State, Grammar::Symbol]
-              key = [si.state, si.item.lhs]
-              @reverse_productions[key].each do |state_item|
-                next if visited[state_item]
-                visited[state_item] = true
-                queue << Node.new(state_item, sis)
-              end
-            else
-              # @type var key: [StateItem, Grammar::Symbol]
-              key = [si, si.item.previous_sym]
-              @reverse_transitions.fetch(key, []).each do |prev_target_state_item|
-                next if prev_target_state_item.state != prev_state_item&.state
-                a = Node.to_a(sis).reverse
-                a.shift
-                result.concat(a)
-                result << prev_target_state_item
-                target_state_item = prev_target_state_item
-                i = j
-                queue.clear
-                break
-              end
-            end
-          end
-        else
-          # Find reverse transition
-          # @type var key: [StateItem, Grammar::Symbol]
-          key = [target_state_item, target_state_item.item.previous_sym]
-          @reverse_transitions.fetch(key, []).each do |prev_target_state_item|
-            next if prev_target_state_item.state != prev_state_item&.state
-            result << prev_target_state_item
-            target_state_item = prev_target_state_item
-            i = j
-            break
-          end
-        end
-
+        path, crossed = path_to_previous_state(target_state_item, prev_state_item&.state)
         # Retrying the same reduction position would explore the same paths.
-        return nil if i == previous_i && !target_state_item.item.start_item?
+        return nil if path.empty?
+
+        result.concat(path)
+        target_state_item = path.fetch(-1)
+        i = j if crossed
       end
 
       result.reverse
+    end
+
+    # The path back from the item, which is not a part of it, across a transition from the state,
+    # or to the start item without a transition. The path is empty if there is neither.
+    #
+    # @rbs (StateItem state_item, State? previous_state) -> [Array[StateItem], bool]
+    def path_to_previous_state(state_item, previous_state)
+      if state_item.type != :production
+        previous = previous_state_item(state_item, previous_state)
+        return [[previous].compact, !!previous]
+      end
+
+      visited = { state_item => true }.compare_by_identity
+      queue = [Node.new(state_item, nil)] #: Array[Node[StateItem]]
+      while (sis = queue.shift)
+        @iterate_count += 1
+        si = sis.elem
+        return [Node.to_a(sis).reverse.drop(1), false] if si.item.start_item?
+
+        if si.type == :production
+          # @type var key: [State, Grammar::Symbol]
+          key = [si.state, si.item.lhs]
+          @reverse_productions[key].each do |item|
+            next if visited[item]
+            visited[item] = true
+            queue << Node.new(item, sis)
+          end
+        elsif (previous = previous_state_item(si, previous_state))
+          return [Node.to_a(sis).reverse.drop(1) << previous, true]
+        end
+      end
+
+      [[], false]
+    end
+
+    # @rbs (StateItem state_item, State? previous_state) -> StateItem?
+    def previous_state_item(state_item, previous_state)
+      # @type var key: [StateItem, Grammar::Symbol]
+      key = [state_item, state_item.item.previous_sym]
+      @reverse_transitions.fetch(key, []).find { |previous| previous.state == previous_state }
     end
 
     # @rbs (StateItem target) -> Set[StateItem]
