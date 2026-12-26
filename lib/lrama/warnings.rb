@@ -39,6 +39,7 @@ module Lrama
       @redefined_rules.warn(grammar)
       @required.warn(grammar)
       @useless_precedence.warn(grammar, states)
+      warn_ignored_inline_directives(grammar)
     end
 
     # @rbs (Lrama::Grammar grammar) -> void
@@ -48,6 +49,40 @@ module Lrama
       grammar.parameterized_resolver.inline_midrules.each do |location, name|
         message = "inline rule '#{name}' uses an additional reduction to provide a value or location to a midrule action"
         @logger.warn(location.generate_error_message(message).chomp)
+      end
+    end
+
+    private
+
+    # @rbs (Lrama::Grammar grammar) -> void
+    def warn_ignored_inline_directives(grammar)
+      return unless @warnings && !grammar.no_inline
+
+      symbol_names = grammar.symbols.select { |symbol| symbol.id.ident? }.map(&:name).to_set
+      resolver = grammar.parameterized_resolver
+      grammar.nodes.each do |node|
+        case node
+        when Grammar::Node::DestructorDecl, Grammar::Node::PrinterDecl
+          directive = node.is_a?(Grammar::Node::DestructorDecl) ? "%destructor" : "%printer"
+          node.ident_or_tags.each do |target|
+            name = target.s_value
+            next unless target.is_a?(Lexer::Token::Ident) && !symbol_names.include?(name)
+            next unless resolver.find_inline_by_name(name, 0)
+
+            message = "#{directive} for inline rule '#{name}' is ignored because it has no parser symbol"
+            @logger.warn(target.location.generate_error_message(message))
+          end
+        when Grammar::Node::TypeDecl
+          node.symbols.each do |symbol|
+            name = symbol.id.s_value
+            next unless symbol.id.is_a?(Lexer::Token::Ident) && !symbol_names.include?(name)
+            next unless (declared_tag = symbol.tag) && (rule_tag = resolver.find_inline_by_name(name, 0)&.tag)
+            next if declared_tag == rule_tag
+
+            message = "%type #{declared_tag.s_value} for inline rule '#{name}' is ignored because the rule declares #{rule_tag.s_value}"
+            @logger.warn(symbol.id.location.generate_error_message(message))
+          end
+        end
       end
     end
   end

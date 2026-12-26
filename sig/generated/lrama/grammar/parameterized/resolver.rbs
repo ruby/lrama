@@ -49,6 +49,9 @@ module Lrama
         # @rbs (Node::RuleRhs::value node) -> Rule?
         def find_inline: (Node::RuleRhs::value node) -> Rule?
 
+        # @rbs (String name, Integer arity) -> Rule?
+        def find_inline_by_name: (String name, Integer arity) -> Rule?
+
         # @rbs (Node::RuleRhs::value node, Rule rule) -> Lexer::Token::Tag?
         def explicit_tag: (Node::RuleRhs::value node, Rule rule) -> Lexer::Token::Tag?
 
