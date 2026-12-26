@@ -901,6 +901,17 @@ RSpec.describe Lrama::Parser do
       end
     end
 
+    ["%type <i> missing", "%nterm <i> missing", "%nterm missing"].each do |declaration|
+      it "locates a declaration of an undefined symbol: #{declaration.inspect}" do
+        y = "%union { int i; }\n#{declaration}\n%%\nstart: %empty;\n"
+        grammar = Lrama::Parser.new(y, "undefined_type.y").parse
+        column = declaration.index("missing")
+
+        expect { grammar.prepare }
+          .to raise_error(/\Aundefined_type\.y:2:#{column}: symbol missing is used, but is not defined as a token and has no rules$/)
+      end
+    end
+
     ["%type <i> start\n%nterm start", "%nterm start\n%type <i> start"].each do |declarations|
       it "keeps a nonterminal type across an untyped declaration: #{declarations.inspect}" do
         y = "%union { int i; }\n#{declarations}\n%%\nstart: %empty;\n"

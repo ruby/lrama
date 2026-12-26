@@ -241,7 +241,7 @@ module Lrama
       end
 
       @type_locations[id.s_value] = id.location if tag
-      @types << Type.new(id: Grammar::Symbol::Id.from_token(id), tag: tag)
+      @types << Type.new(id: Grammar::Symbol::Id.from_token(id), tag: tag, location: id.location)
     end
 
     # @rbs (Grammar::Symbol sym, Integer precedence, Integer lineno) -> Precedence

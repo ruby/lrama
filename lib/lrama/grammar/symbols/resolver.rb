@@ -202,7 +202,7 @@ module Lrama
         def fill_nterm_type(types)
           return if types.empty?
 
-          # The first nterm of each ID, like find_nterm_by_id!.
+          # The first nterm of each ID.
           index = {} #: Hash[::Symbol, Hash[String, Grammar::Symbol]]
           @nterms.each do |nterm|
             id = nterm.id
@@ -211,7 +211,7 @@ module Lrama
           end
           types.each do |type|
             id = type.id
-            nterm = index[id.kind]&.[](id.name) || find_nterm_by_id!(id)
+            nterm = index[id.kind]&.[](id.name) || find_symbol_by_id!(id, location: type.location)
             nterm.tag = type.tag
           end
         end
@@ -279,13 +279,6 @@ module Lrama
         end
 
         private
-
-        # @rbs (Grammar::Symbol::Id id) -> Grammar::Symbol
-        def find_nterm_by_id!(id)
-          @nterms.find do |s|
-            s.id == id
-          end || (raise "Symbol not found. #{id}")
-        end
 
         # @rbs (bool api_token_raw) -> void
         def fill_terms_number(api_token_raw)
