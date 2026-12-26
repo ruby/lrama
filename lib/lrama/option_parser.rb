@@ -51,35 +51,44 @@ module Lrama
         @options.y = File.open(@options.grammar_file, 'r')
       end
 
-      if !@report.empty? && !report_opts.empty? && @options.report_file.nil? && @options.grammar_file
-        @options.report_file = File.dirname(@options.grammar_file) + "/" + File.basename(@options.grammar_file, ".*") + ".output"
-      end
-
-      if @options.graph_snapshot && !@options.graph_snapshot_file
-        path = @options.grammar_file
-        @options.graph_snapshot_file = File.join(File.dirname(path), File.basename(path, ".*") + ".graph.json")
-      end
-
-      if !@options.header_file && @options.header
-        case
-        when @options.outfile
-          @options.header_file = File.dirname(@options.outfile) + "/" + File.basename(@options.outfile, ".*") + ".h"
-        when @options.grammar_file
-          @options.header_file = File.dirname(@options.grammar_file) + "/" + File.basename(@options.grammar_file, ".*") + ".h"
-        end
-      end
-
-      if (@options.error_messages_report || @options.error_messages_strict) && !@options.error_messages
-        abort "--error-messages-report and --error-messages-strict require --error-messages=FILE"
-      end
-      if @options.error_messages_timeout && !(@options.error_messages_report || @options.error_messages_strict)
-        abort "--timeout requires --error-messages-report or --error-messages-strict"
-      end
-      validate_error_message_paths if @options.error_messages
+      set_default_output_files(report_opts)
+      validate_error_message_options
       @options
     end
 
     private
+
+    # @rbs (Hash[Symbol, bool] report_opts) -> void
+    def set_default_output_files(report_opts)
+      grammar_file = @options.grammar_file #: String
+
+      if !@report.empty? && !report_opts.empty?
+        @options.report_file ||= replace_extension(grammar_file, ".output")
+      end
+      if @options.graph_snapshot
+        @options.graph_snapshot_file ||= replace_extension(grammar_file, ".graph.json")
+      end
+      if @options.header
+        @options.header_file ||= replace_extension(@options.outfile || grammar_file, ".h")
+      end
+    end
+
+    # @rbs (String path, String extension) -> String
+    def replace_extension(path, extension)
+      File.join(File.dirname(path), File.basename(path, ".*") + extension)
+    end
+
+    # @rbs () -> void
+    def validate_error_message_options
+      coverage = @options.error_messages_report || @options.error_messages_strict
+      if coverage && !@options.error_messages
+        abort "--error-messages-report and --error-messages-strict require --error-messages=FILE"
+      end
+      if @options.error_messages_timeout && !coverage
+        abort "--timeout requires --error-messages-report or --error-messages-strict"
+      end
+      validate_error_message_paths if @options.error_messages
+    end
 
     # @rbs () -> void
     def validate_error_message_paths

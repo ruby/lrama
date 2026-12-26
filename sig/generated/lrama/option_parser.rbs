@@ -26,6 +26,15 @@ module Lrama
 
     private
 
+    # @rbs (Hash[Symbol, bool] report_opts) -> void
+    def set_default_output_files: (Hash[Symbol, bool] report_opts) -> void
+
+    # @rbs (String path, String extension) -> String
+    def replace_extension: (String path, String extension) -> String
+
+    # @rbs () -> void
+    def validate_error_message_options: () -> void
+
     # @rbs () -> void
     def validate_error_message_paths: () -> void
 

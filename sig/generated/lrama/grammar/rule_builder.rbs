@@ -112,6 +112,9 @@ module Lrama
       # @rbs (Lexer::Token::UserCode token, Array[Node::RuleRhs::rhs] symbols, String? lhs_name, String? lhs_alias, Integer position) -> void
       def resolve_action_references: (Lexer::Token::UserCode token, Array[Node::RuleRhs::rhs] symbols, String? lhs_name, String? lhs_alias, Integer position) -> void
 
+      # @rbs (Lexer::Token::UserCode token, Reference ref, Array[Node::RuleRhs::rhs] symbols, String? lhs_name, String? lhs_alias) -> void
+      def resolve_reference_name: (Lexer::Token::UserCode token, Reference ref, Array[Node::RuleRhs::rhs] symbols, String? lhs_name, String? lhs_alias) -> void
+
       # @rbs (Node::RuleRhs::rhs node, String name) -> bool
       def rhs_node_referred_by?: (Node::RuleRhs::rhs node, String name) -> bool
 
