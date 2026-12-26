@@ -88,10 +88,7 @@ module Lrama
           @uses_location = @logical_locations
           find_location_successors
           @on_stack = needs_saved_result?(custom_location)
-          if code
-            caller_line = @source.action&.code&.line || code.line
-            @inline_code = "\n#line #{code.line}\n#{inner_code(code)}\n#line #{caller_line}\n"
-          end
+          @inline_code = inner_code(code) if code
         end
 
         # @rbs () -> void
@@ -248,7 +245,7 @@ module Lrama
 
         # @rbs (Lexer::Token::UserCode code) -> String
         def inner_code(code)
-          replace_references(code) do |ref|
+          text = code.replace_references do |ref|
             if ref.name == "$" && ref.type == :dollar
               value(ref)
             elsif ref.name == "$" && ref.type == :at
@@ -257,6 +254,8 @@ module Lrama
               ref.spelling(ref.index + @index)
             end
           end
+          caller_line = @source.action&.code&.line || code.line
+          "\n#line #{code.line}\n#{text}\n#line #{caller_line}\n"
         end
 
         # @rbs (String? previous, ?String location_setup) -> String
@@ -306,7 +305,7 @@ module Lrama
           if code.s_value.include?("(yyvsp[1 + $:")
             code = GeneratedCode.new(s_value: code.s_value, location: code.location)
           end
-          text = replace_references(code) do |ref|
+          text = code.replace_references do |ref|
             next unless ref.index && ref.index > @index
             next rewrite_inline_reference(code, ref) if ref.index == @index + 1
 
@@ -341,16 +340,6 @@ module Lrama
             code.invalid_ref(ref, "Empty inline rule '#{@rule.name}' must assign to $$ before its value can be read.")
           end
           ref.spelling(ref.index, ref.ex_tag || @tag)
-        end
-
-        # @rbs (Lexer::Token::UserCode code) { (Reference) -> String? } -> String
-        def replace_references(code)
-          text = code.s_value.dup
-          code.references.reverse_each do |ref|
-            replacement = yield ref
-            text[ref.first_column...ref.last_column] = replacement if replacement
-          end
-          text
         end
 
         # @rbs (Integer position) -> String
