@@ -60,6 +60,10 @@ module Lrama
         #
         # @rbs (Node::RuleRhs::value node) -> Rule?
         def find_inline(node)
+          if node.is_a?(Node::RuleRhs::InstantiateRule) && node.size > MAX_INSTANCE_SIZE
+            raise node.location.generate_error_message("Expansion of parameterized rule `#{node.name}` exceeds #{MAX_INSTANCE_SIZE} symbols")
+          end
+
           arity = node.is_a?(Node::RuleRhs::InstantiateRule) ? node.args.length : 0
           rule = last_rules.dig(node.name, arity)
           rule if rule&.inline?
@@ -91,8 +95,6 @@ module Lrama
 
         # @rbs (Node::RuleRhs::InstantiateRule node, String base) -> Grammar::Symbol::Id
         def create_lhs(node, base)
-          raise node.location.generate_error_message("Expansion of parameterized rule `#{node.name}` exceeds #{MAX_INSTANCE_SIZE} symbols") if node.size > MAX_INSTANCE_SIZE
-
           name = base
           suffix = 2
           while @reserved_names.include?(name) || @instantiations.key?(name)

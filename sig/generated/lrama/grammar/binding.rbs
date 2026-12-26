@@ -21,6 +21,11 @@ module Lrama
       # @rbs (Node::RuleRhs::InstantiateRule sym) -> Node::RuleRhs::InstantiateRule
       def create_instantiate_rule: (Node::RuleRhs::InstantiateRule sym) -> Node::RuleRhs::InstantiateRule
 
+      # A parameter may stand for a rule and be applied: `F(X)`.
+      #
+      # @rbs (Node::RuleRhs::InstantiateRule sym) -> String
+      def resolve_rule_name: (Node::RuleRhs::InstantiateRule sym) -> String
+
       # @rbs (Array[Node::RuleRhs::value]) -> Array[Node::RuleRhs::value]
       def resolve_args: (Array[Node::RuleRhs::value]) -> Array[Node::RuleRhs::value]
 

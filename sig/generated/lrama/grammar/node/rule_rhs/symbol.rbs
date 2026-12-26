@@ -9,6 +9,8 @@ module Lrama
 
           attr_reader alias_name: String?
 
+          attr_accessor inline_ancestors: Array[String]
+
           # @rbs (token: Lexer::Token::Base, ?alias_name: String?, location: Lexer::Location) -> void
           def initialize: (token: Lexer::Token::Base, location: Lexer::Location, ?alias_name: String?) -> void
 

@@ -60,8 +60,10 @@ module Lrama
         # @rbs (Node::RuleRhs::value symbol, Array[Parameterized::Rule] visiting, Hash[Parameterized::Rule, Set[String]] used_parameters) -> Array[String]
         def check_symbol(symbol, visiting, used_parameters)
           caller = visiting.fetch(-1)
-          if symbol.is_a?(Node::RuleRhs::Symbol) && caller.parameters.any? { |parameter| parameter.s_value == symbol.name }
-            return [symbol.name]
+          if caller.parameters.any? { |parameter| parameter.s_value == symbol.name }
+            return [symbol.name] unless symbol.is_a?(Node::RuleRhs::InstantiateRule)
+
+            return symbol.args.flat_map { |arg| check_symbol(arg, visiting, used_parameters) }
           end
 
           referenced_rule = @parameterized_resolver.find_inline(symbol)

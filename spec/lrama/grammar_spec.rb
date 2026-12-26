@@ -372,6 +372,20 @@ RSpec.describe Lrama::Grammar do
       expect(rules_of(source, "program")).to eq([%w[swap_Y_X swap_Z_X]])
     end
 
+    it 'applies a parameter that stands for a rule' do
+      source = <<~GRAMMAR
+        %token A B
+        %rule %inline twice(X): X X ;
+        %rule %inline apply_inline(F, X): F(X) ;
+        %rule apply(F, X): B F(X) ;
+        %%
+        program: apply(twice, A) apply_inline(twice, B) ;
+      GRAMMAR
+
+      expect(rules_of(source, "program")).to eq([%w[apply_twice_A B B]])
+      expect(rules_of(source, "apply_twice_A")).to eq([%w[B A A]])
+    end
+
     it 'gives an instance the type of the value which its actions pass on' do
       source = <<~GRAMMAR
         %union { int i; char *s; }

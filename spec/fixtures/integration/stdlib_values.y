@@ -7,9 +7,13 @@
 }
 %expect 0
 %locations
-%union { int i; }
+%union { int i; struct { int count; int sum; } list; }
 %token <i> NUM
 %type <i> fallback optional marker enclosed trailing closed
+%type <list> none
+
+%rule %inline list_new(X) <list> : X { $$.count = 1; $$.sum = $1; };
+%rule %inline list_add(items, X) <list> : items X { $$ = $1; ++$$.count; $$.sum += $2; };
 %rule second(X, Y) : X Y { $$ = $2; };
 %rule %inline angled : '<' NUM '>' { $$ = $2; };
 %rule %inline negative <i> : | '-' NUM { $$ = -$2; };
@@ -29,6 +33,10 @@ start: 'd' delimited('(', NUM, ')') NUM { printf("%d %d", $2, $3); }
      | 't' trailing { printf("%d", $2); }
      | 'c' closed { printf("%d", $2); }
      | 'z' angled negative '!' { printf("%d", $3); }
+     | 's' delimited('(', option(separated_nonempty_list(',', NUM, list_new, list_add), none), ')')
+         { printf("%d %d", $2.count, $2.sum); }
+     | 'l' list(terminated(NUM, ';'), none, list_add) { printf("%d %d", $2.count, $2.sum); }
+     | 'n' nonempty_list(NUM, list_new, list_add) { printf("%d %d", $2.count, $2.sum); }
      ;
 untyped: NUM { $<i>$ = $1; };
 fallback: %empty { $$ = 42; };
@@ -37,6 +45,7 @@ marker: '!' { $$ = 99; };
 enclosed: delimited('(', ioption(NUM), ')');
 trailing: preceded('=', ioption(NUM));
 closed: terminated(ioption(NUM), ';');
+none: %empty { $$.count = $$.sum = 0; };
 %%
 static const char *input;
 static int column;
