@@ -218,17 +218,13 @@ module Lrama
       own_syms = @own_syms
       if (sc = @shared_closure)
         c_dests = sc.dests
-        if disabled == 0 && own_syms.empty?
-          c_dests.each { |dest| yield dest }
-        else
-          c_syms = sc.syms
-          i = 0
-          size = c_syms.size
-          while i < size
-            n = c_syms[i]
-            yield c_dests[i] unless disabled[n] == 1 || own_syms.include?(n)
-            i += 1
-          end
+        c_syms = sc.syms
+        i = 0
+        size = c_syms.size
+        while i < size
+          n = c_syms[i]
+          yield c_dests[i] unless disabled[n] == 1 || own_syms.include?(n)
+          i += 1
         end
       end
       i = 0

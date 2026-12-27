@@ -79,6 +79,14 @@ module Lrama
 
       # @rbs (Array[Integer] | Range[Integer] roots) -> void
       def solve: (Array[Integer] | Range[Integer] roots) -> void
+
+      private
+
+      # @rbs (Integer root) -> void
+      def traverse: (Integer root) -> void
+
+      # @rbs (Integer x) -> void
+      def close_component: (Integer x) -> void
     end
 
     # @rbs sets: Array[X] -- Nodes of graph
@@ -94,5 +102,8 @@ module Lrama
 
     # @rbs (X x) -> void
     def traverse: (X x) -> void
+
+    # @rbs (X x) -> void
+    def close_component: (X x) -> void
   end
 end

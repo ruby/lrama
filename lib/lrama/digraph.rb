@@ -94,74 +94,63 @@ module Lrama
 
       # @rbs (Array[Integer] | Range[Integer] roots) -> void
       def solve(roots)
+        h = @h
+        roots.each do |root|
+          next if h[root]
+
+          if @relation[root]
+            traverse(root)
+          else
+            h[root] = INFINITY
+          end
+        end
+      end
+
+      private
+
+      # @rbs (Integer root) -> void
+      def traverse(root)
         relation = @relation
         values = @values
         h = @h
         stack = @stack
-        infinity = INFINITY
         # Traversal frames: node, its depth and the index of the next successor.
-        nodes = [] #: Array[Integer]
-        depths = [] #: Array[Integer]
-        indexes = [] #: Array[Integer]
+        nodes = [root]
+        depths = [stack.push(root).size]
+        indexes = [0]
+        h[root] = stack.size
 
-        roots.each do |root|
-          next if h[root]
-
-          unless relation[root]
-            h[root] = infinity
-            next
+        while (x = nodes[-1])
+          i = indexes[-1] #: Integer
+          y = (relation[x] || raise)[i]
+          if y.nil?
+            nodes.pop
+            indexes.pop
+            close_component(x) if h[x] == depths.pop
+          elsif h[y].nil? && relation[y]
+            # Come back to this edge after y is traversed.
+            nodes << y
+            depths << stack.push(y).size
+            indexes << 0
+            h[y] = stack.size
+          else
+            # A node without successors is a SCC by itself.
+            hy = (h[y] ||= INFINITY)
+            h[x] = hy if hy < h[x]
+            values[x] |= values[y] # F x = F x + F y
+            indexes[-1] = i + 1
           end
+        end
+      end
 
-          stack << root
-          h[root] = stack.size
-          nodes << root
-          depths << stack.size
-          indexes << 0
-
-          until nodes.empty?
-            x = nodes[-1]
-            successors = relation[x] #: Array[Integer]
-            i = indexes[-1]
-            if i < successors.size
-              indexes[-1] = i + 1
-              y = successors[i]
-              hy = h[y]
-              if hy.nil?
-                if relation[y]
-                  stack << y
-                  h[y] = stack.size
-                  nodes << y
-                  depths << stack.size
-                  indexes << 0
-                  next
-                end
-                # A node without successors is a SCC by itself.
-                h[y] = infinity
-              elsif hy < h[x]
-                h[x] = hy
-              end
-              values[x] |= values[y] # F x = F x + F y
-            else
-              nodes.pop
-              indexes.pop
-              d = depths.pop
-              hx = h[x] #: Integer
-              if hx == d
-                value = values[x]
-                while true
-                  z = stack.pop #: Integer
-                  h[z] = infinity
-                  break if z == x
-                  values[z] = value # F (Top of S) = F x
-                end
-              end
-              unless nodes.empty?
-                parent = nodes[-1]
-                h[parent] = hx if hx < h[parent]
-                values[parent] |= values[x]
-              end
-            end
-          end
+      # @rbs (Integer x) -> void
+      def close_component(x)
+        value = @values[x]
+        while true
+          z = @stack.pop #: Integer
+          @h[z] = INFINITY
+          break if z == x
+          @values[z] = value # F (Top of S) = F x
         end
       end
     end
@@ -236,16 +225,18 @@ module Lrama
           @result[x] |= @result[y] # F x = F x + F y
           frame[2] = index + 1
         else
-          if @h[x] == d
-            while (z = @stack.pop) do
-              @h[z] = Float::INFINITY
-              break if z.equal?(x)
-              @result[z] = @result[x] # F (Top of S) = F x
-            end
-          end
-
+          close_component(x) if @h[x] == d
           frames.pop
         end
+      end
+    end
+
+    # @rbs (X x) -> void
+    def close_component(x)
+      while (z = @stack.pop) do
+        @h[z] = Float::INFINITY
+        break if z.equal?(x)
+        @result[z] = @result[x] # F (Top of S) = F x
       end
     end
   end
