@@ -92,6 +92,39 @@ module Lrama
 
     private
 
+    # @rbs () -> void
+    def skip_whitespace_and_comments: () -> void
+
+    # Skips the rest of a comment after "/*".
+    #
+    # @rbs () -> void
+    def skip_block_comment: () -> void
+
+    # Updates the current line and its head by the text which begins at the byte offset.
+    #
+    # @rbs (String text, Integer start) -> void
+    def count_newlines: (String text, Integer start) -> void
+
+    # Moves to the brace which closes an action.
+    # Returns false if there is something unusual before it, like the other skip methods.
+    #
+    # @rbs () -> bool
+    def skip_action: () -> bool
+
+    # @rbs () -> bool
+    def skip_prologue: () -> bool
+
+    # @rbs () -> bool
+    def skip_epilogue: () -> bool
+
+    # @rbs () -> String?
+    def scan_comment_or_literal: () -> String?
+
+    # Scans up to the next character which may be a delimiter, or that character.
+    #
+    # @rbs () -> String
+    def scan_plain_text: () -> String
+
     # Moves to the end of an epilogue without reading it, and returns true, if
     # that is where lex_c_code_slow stops for sure.
     #

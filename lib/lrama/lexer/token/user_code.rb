@@ -64,34 +64,31 @@ module Lrama
             break unless scanner.skip_until(start_pattern)
 
             scanner.pos -= 1
-            case code.getbyte(scanner.pos)
-            when 47 # /
-              if scanner.skip(/\/\*/)
-                scanner.skip_until(/\*\//) || scanner.terminate
-              elsif !scanner.skip(%r{//(?:\\\r?\n|[^\n])*})
-                scanner.pos += 1
-                has_code = true
-              end
-            when 34 # "
-              scanner.pos += 1
-              scanner.skip(/(?:\\.|[^"\\])*+"?/m)
+            if (reference = scan_reference(scanner))
+              references << reference
+            elsif !skip_comment(scanner)
+              skip_literal_or_character(scanner)
               has_code = true
-            when 39 # '
-              scanner.pos += 1
-              scanner.skip(/(?:\\.|[^'\\])*+'?/m)
-              has_code = true
-            else
-              if (reference = scan_reference(scanner))
-                references << reference
-              else
-                scanner.pos += 1
-                has_code = true
-              end
             end
           end
 
           @empty = !has_code && references.empty?
           references
+        end
+
+        # @rbs (StringScanner scanner) -> bool
+        def skip_comment(scanner)
+          if scanner.skip(/\/\*/)
+            scanner.skip_until(/\*\//) || scanner.terminate
+            true
+          else
+            !!scanner.skip(%r{//(?:\\\r?\n|[^\n])*})
+          end
+        end
+
+        # @rbs (StringScanner scanner) -> void
+        def skip_literal_or_character(scanner)
+          scanner.skip(/"(?:\\.|[^"\\])*+"?|'(?:\\.|[^'\\])*+'?|./m)
         end
 
         # @rbs (StringScanner scanner) -> Lrama::Grammar::Reference?
