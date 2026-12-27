@@ -20,7 +20,7 @@ module Lrama
         attr_reader :reserved_names #: Set[String]
 
         # @rbs!
-        #   @created_lhs: Hash[String, Grammar::Symbol::Id]
+        #   @created_lhs: Hash[String, [Grammar::Symbol::Id, Lexer::Token::Tag?]]
         #   @last_rules: Hash[String, Hash[Integer, Rule]]?
 
         # @rbs () -> void
@@ -97,10 +97,18 @@ module Lrama
 
         # @rbs (Node::RuleRhs::InstantiateRule node) -> Grammar::Symbol::Id?
         def created_lhs(node)
-          @created_lhs[node.expression]
+          expression = node.expression
+          lhs, previous_tag = @created_lhs[expression]
+          tag = node.lhs_tag
+          return lhs if !lhs || !tag || previous_tag == tag
+
+          previous = @instantiations.fetch(lhs.name)
+          message = node.location.generate_error_message("Conflicting tag #{tag.s_value} for parameterized rule instance `#{expression}`")
+          note = previous_tag ? "previous instantiation has tag #{previous_tag.s_value}" : "previous instantiation has no tag"
+          raise ParseError, "#{message}\n#{previous.location.generate_error_message(note)}"
         end
 
-        # @rbs (Node::RuleRhs::InstantiateRule node, String base) -> Grammar::Symbol::Id
+        # @rbs (Node::RuleRhs::InstantiateRule node, String base) -> [Grammar::Symbol::Id, Lexer::Token::Tag?]
         def create_lhs(node, base)
           name = base
           suffix = 2
@@ -108,8 +116,17 @@ module Lrama
             name = "#{base}_#{suffix}"
             suffix += 1
           end
+          tag = declared_tags[name]
+          if tag && (explicit = node.lhs_tag) && explicit != tag
+            message = node.location.generate_error_message("Conflicting tag #{explicit.s_value} for parameterized rule instance `#{node.expression}`")
+            note = tag.location.generate_error_message("`#{name}` declared with tag #{tag.s_value}")
+            raise ParseError, "#{message}\n#{note}"
+          end
+
+          lhs = Grammar::Symbol::Id.new(name: name, kind: :ident)
+          tag ||= value_tag(node)
           @instantiations[name] = node
-          @created_lhs[node.expression] = Grammar::Symbol::Id.new(name: name, kind: :ident)
+          @created_lhs[node.expression] = [lhs, tag]
         end
 
         # @rbs () -> Array[Rule]

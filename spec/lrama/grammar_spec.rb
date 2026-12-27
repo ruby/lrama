@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "timeout"
+
 RSpec.describe Lrama::Grammar do
   let(:rule_counter) { Lrama::Grammar::Counter.new(0) }
   let(:grammar) { described_class.new(rule_counter, false, {}) }
@@ -440,6 +442,73 @@ RSpec.describe Lrama::Grammar do
       grammar = Lrama::Pipeline.new.build_grammar(source, "types.y")
       tags = grammar.nterms.map { |nterm| [nterm.name, nterm.tag&.member] }.to_h
       expect(tags).to include("second_A_B" => "s", "second_B_A" => "i", "second_B_second_B_A" => "i", 'option_"b"' => "s")
+    end
+
+    [%w[i s], %w[s i]].each do |first, second|
+      it "rejects <#{second}> after <#{first}> on the same instance" do
+        source = <<~GRAMMAR
+          %union { int i; const char *s; }
+          %token <i> A
+          %token B C
+          %%
+          program: option(A)<#{first}> B
+          | C option(A)<#{second}> ;
+        GRAMMAR
+
+        expect { Lrama::Pipeline.new.build_grammar(source, "types.y") }.to raise_error(ParseError) do |error|
+          expect(error.message).to include(
+            "types.y:6:4: Conflicting tag <#{second}> for parameterized rule instance `option(A)`",
+            "types.y:5:9: previous instantiation has tag <#{first}>"
+          )
+        end
+      end
+    end
+
+    it "rejects a first use that conflicts with the declared type of the instance" do
+      source = <<~GRAMMAR
+        %union { int i; const char *s; }
+        %token <i> A
+        %type <i> option_A
+        %%
+        program: option(A)<s> option(A)<i> ;
+      GRAMMAR
+
+      expect { Lrama::Pipeline.new.build_grammar(source, "types.y") }.to raise_error(ParseError) do |error|
+        expect(error.message).to include(
+          "types.y:5:9: Conflicting tag <s> for parameterized rule instance `option(A)`",
+          "types.y:3:6: `option_A` declared with tag <i>"
+        )
+      end
+    end
+
+    [["<i> ", "has tag <i>"], ["", "has no tag"]].each do |token_tag, previous_type|
+      it "rejects an incompatible nested use when the first instance #{previous_type}" do
+        source = <<~GRAMMAR
+          %union { int i; const char *s; }
+          %token #{token_tag}A
+          %rule wrapped(X): X?<s> ';' ;
+          %%
+          program: option(A) | '-' wrapped(A) ;
+        GRAMMAR
+
+        expect { Lrama::Pipeline.new.build_grammar(source, "types.y") }.to raise_error(ParseError) do |error|
+          expect(error.message).to include(
+            "types.y:3:18: Conflicting tag <s> for parameterized rule instance `option(A)`",
+            "types.y:5:9: previous instantiation #{previous_type}"
+          )
+        end
+      end
+    end
+
+    it 'reuses a tagged instance for another use of the same tag and for untagged recursion' do
+      source = <<~GRAMMAR
+        %union { int i; }
+        %token A
+        %%
+        program: list(A)<i> '+' | '-' list(A)<i> ;
+      GRAMMAR
+
+      expect(rules_of(source, "list_A")).to contain_exactly([], %w[list_A A])
     end
 
     it 'infers a type once when many alternatives lead to the same use' do
