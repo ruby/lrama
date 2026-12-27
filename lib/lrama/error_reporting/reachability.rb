@@ -284,19 +284,10 @@ module Lrama
             active[key] = true
             todo << [:save, key]
             current, control = key
-            lookahead, lhs, count = control
-            if lhs < 0
-              lookahead = READ if @parser.reads_lookahead?(current)
-              action = @parser.action(current, token)
-              @compatible &= actions(current).fetch(action)
-              if action >= 0
-                value = action.zero? ? lookahead : NO_ERROR
-                next
-              end
-              rule = @parser.rule(-action)
-              lhs = rule.lhs.number
-              count = rule.rhs.size
-            end
+            value = advance(current, token, control)
+            next if value.is_a?(Integer)
+
+            lookahead, lhs, count = value
             if count > 0
               value = [lookahead, lhs, count - 1]
             else
@@ -306,6 +297,21 @@ module Lrama
           end
         end
         value
+      end
+
+      # The outcome of the action on the token, or the reduction which has frames to pop.
+      # @rbs (Integer state, Integer token, cursor control) -> outcome
+      def advance(state, token, control)
+        lookahead, lhs, _count = control
+        return control if lhs >= 0
+
+        lookahead = READ if @parser.reads_lookahead?(state)
+        action = @parser.action(state, token)
+        @compatible &= actions(state).fetch(action)
+        return action.zero? ? lookahead : NO_ERROR if action >= 0
+
+        rule = @parser.rule(-action)
+        [lookahead, rule.lhs.number, rule.rhs.size]
       end
     end
   end
