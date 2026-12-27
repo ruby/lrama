@@ -296,23 +296,7 @@ module Lrama
       # @rbs (Lexer::Token::UserCode token, Array[Node::RuleRhs::rhs] symbols, String? lhs_name, String? lhs_alias, Integer position) -> void
       def resolve_action_references(token, symbols, lhs_name, lhs_alias, position)
         token.references.each do |ref|
-          name = ref.name
-          if name && name != '$'
-            candidates = [] #: Array[Integer]
-            candidates << 0 if name == lhs_name || name == lhs_alias
-            symbols.each_with_index do |node, index|
-              candidates << index + 1 if rhs_node_referred_by?(node, name)
-            end
-            token.invalid_ref(ref, "Referring symbol `#{name}` is duplicated.") if candidates.size > 1
-            target = candidates.first
-            token.invalid_ref(ref, "Referring symbol `#{name}` is not found.") unless target
-            if target == 0
-              ref.name = '$'
-            else
-              ref.number = target
-            end
-          end
-
+          resolve_reference_name(token, ref, symbols, lhs_name, lhs_alias)
           ref.index = ref.number if ref.number
           next unless ref.index
 
@@ -320,6 +304,26 @@ module Lrama
           next if ref.type == :at || ref.index <= 0
 
           mark_rhs_node_referred(symbols[ref.index - 1])
+        end
+      end
+
+      # @rbs (Lexer::Token::UserCode token, Reference ref, Array[Node::RuleRhs::rhs] symbols, String? lhs_name, String? lhs_alias) -> void
+      def resolve_reference_name(token, ref, symbols, lhs_name, lhs_alias)
+        name = ref.name
+        return if !name || name == '$'
+
+        candidates = [] #: Array[Integer]
+        candidates << 0 if name == lhs_name || name == lhs_alias
+        symbols.each_with_index do |node, index|
+          candidates << index + 1 if rhs_node_referred_by?(node, name)
+        end
+        token.invalid_ref(ref, "Referring symbol `#{name}` is duplicated.") if candidates.size > 1
+        target = candidates.first
+        token.invalid_ref(ref, "Referring symbol `#{name}` is not found.") unless target
+        if target == 0
+          ref.name = '$'
+        else
+          ref.number = target
         end
       end
 
