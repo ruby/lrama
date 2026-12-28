@@ -59,6 +59,7 @@ RSpec.describe Lrama::Automaton::Diff::Impact::Simulation do
     end
     expect(described_class.new(before, before).compare[:verdict]).to eq("identical")
     expect(described_class.new(before, after).compare[:verdict]).to eq("changed")
+    expect { described_class.new(before, after, mode: :unit).compare }.to raise_error(ArgumentError, /eliminated/)
   end
 
   it "preserves inputs in only one direction when IELR splits a conflicting LALR state" do
@@ -66,6 +67,7 @@ RSpec.describe Lrama::Automaton::Diff::Impact::Simulation do
     result = described_class.new(table(rules), table(rules, ielr: true)).compare
     expect(result[:verdict]).to eq("extension")
   end
+
   it "can ignore one-sided unit reductions when factoring an alternative" do
     old = "s: a b | c;"
     new_rules = "s: x | c; x: a b;"

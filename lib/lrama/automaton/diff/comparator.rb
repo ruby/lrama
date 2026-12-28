@@ -21,7 +21,7 @@ module Lrama
           summary = Summary.new(old_states: @old_graph.states.size, new_states: @new_graph.states.size,
                                 by_status: states.group_by(&:status).transform_values(&:size),
                                 by_match_kind: @matching.kinds.values.group_by(&:itself).transform_values(&:size),
-                                old_conflicts: conflict_counts(@old_graph), new_conflicts: conflict_counts(@new_graph))
+                                old_conflicts: Comparator.conflict_counts(@old_graph.states), new_conflicts: Comparator.conflict_counts(@new_graph.states))
           Result.new(old_meta: @old_graph.meta, new_meta: @new_graph.meta, summary: summary, states: states,
                      attributes: compare_attributes, attributes_known: @attributes_known,
                      rules: difference(@old_graph.rules, @new_graph.rules),
@@ -171,10 +171,10 @@ module Lrama
           end.compact
         end
 
-        # @rbs (Graph graph) -> counts
-        def conflict_counts(graph)
+        # @rbs (Array[Node] nodes) -> counts
+        def self.conflict_counts(nodes)
           sr = rr = 0
-          graph.states.each do |node|
+          nodes.each do |node|
             next if node.conflicts.empty?
             shifts, reductions = node.conflicts.partition { |c| c.type == :shift_reduce }
             sr += shifts.flat_map(&:symbols).uniq.size

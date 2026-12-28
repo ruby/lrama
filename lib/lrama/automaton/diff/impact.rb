@@ -10,13 +10,13 @@ module Lrama
   module Automaton
     module Diff
       module Impact
-        # @rbs (Graph old, Graph current, ?result: Result?, ?scope: Array[String]?, ?mode: Symbol, ?explain: Integer, ?examples: bool) -> change
-        def self.compare(old, current, result: nil, scope: nil, mode: :named, explain: 0, examples: false)
+        # @rbs (Graph old, Graph current, ?result: Result?, ?scope: Array[String]?, ?mode: Symbol, ?explain: Integer, ?examples: bool, ?lookaheads: bool) -> change
+        def self.compare(old, current, result: nil, scope: nil, mode: :named, explain: 0, examples: false, lookaheads: true)
           unless result
             matching = Matcher.new(old, current).match
-            result = Comparator.new(old, current, matching).compare
+            result = Comparator.new(old, current, matching, lookaheads: lookaheads).compare
           end
-          Analysis.new(old, current, result, scope, explain).report(mode, examples)
+          Analysis.new(old, current, result, scope, explain).report(mode, examples, lookaheads)
         end
       end
     end

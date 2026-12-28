@@ -10,6 +10,8 @@ module Lrama
           def initialize(old, current, result, scope, explain)
             @old = Table.new(old)
             @new = Table.new(current)
+            @old_nodes = @old.nodes.select { |_, node| node.report_id }
+            @new_nodes = @new.nodes.select { |_, node| node.report_id }
             @result = result
             @edited = (lhs(@old, :removed) | lhs(@new, :added)).sort
             @scope = scope || @edited
@@ -23,24 +25,37 @@ module Lrama
             result.states.each { |s| @pairs[s.old_id] = s.new_id if s.old_id && s.new_id }
           end
 
-          # @rbs (Symbol mode, bool examples) -> change
-          def report(mode, examples)
+          # @rbs (Symbol mode, bool examples, bool lookaheads) -> change
+          def report(mode, examples, lookaheads)
             language = Simulation.new(@old, @new, mode: mode).compare
             if examples
               language[:examples] = Examples.new(@old, @new).find(language)
             end
-            @before = Lookaheads.new(@old)
-            @after = Lookaheads.new(@new)
+            if lookaheads
+              @before = Lookaheads.new(@old)
+              @after = Lookaheads.new(@new)
+            end
             states = @result.states.map { |s| state_change(s) }.compact
             {
               format: "lrama-impact", format_version: 1,
               old: @result.old_meta.to_h, new: @result.new_meta.to_h,
-              grammar: grammar_changes, summary: @result.summary.to_h, states: states,
+              grammar: grammar_changes, summary: summary(states), states: states,
               language: language.merge(mode: mode), scope: check_scope(states),
             }
           end
 
           private
+
+          # @rbs (Array[change] states) -> change
+          def summary(states)
+            counts = states.group_by { |s| s[:status] }.transform_values(&:size)
+            counts[:unchanged] = @old_nodes.size - states.count { |s| s[:old] }
+            {
+              old_states: @old_nodes.size, new_states: @new_nodes.size, by_status: counts,
+              old_conflicts: Comparator.conflict_counts(@old_nodes.values),
+              new_conflicts: Comparator.conflict_counts(@new_nodes.values),
+            }
+          end
 
           # @rbs (Table table, Symbol side) -> Array[String]
           def lhs(table, side)
@@ -75,34 +90,55 @@ module Lrama
 
           # @rbs (StateDiff state) -> change?
           def state_change(state)
-            a = @old.nodes[state.old_id] if state.old_id
-            b = @new.nodes[state.new_id] if state.new_id
-            nodes = [a, b].compact
-            return unless nodes.any?(&:report_id)
-            changes = state.changes.dup
-            same = false
+            a = @old_nodes[state.old_id] if state.old_id
+            b = @new_nodes[state.new_id] if state.new_id
+            node = b || a
+            return unless node
+
             if a && b
               same = same_row?(a.id, b.id)
+              changes = state.changes.dup
               delta = lookahead_changes(a.id, b.id)
               changes[:lookaheads] = delta unless delta.empty?
               return if same && changes.empty?
+              status = :changed
+            else
+              same = false
+              status = unmatched_status(state, a)
+              changes = { transitions: transitions(node, status) }
             end
-            entry = describe(state, nodes, changes, same)
-            entry[:old_report] = a&.report_id
-            entry[:new_report] = b&.report_id
+            entry = describe(a, b, changes)
+            entry[:kernel] = node.kernel
+            entry[:status] = status
+            entry[:table] = same ? :same : :changed
             explain(entry, changes[:lookaheads]) if changes[:lookaheads]
             entry
           end
 
-          # @rbs (StateDiff state, Array[Node] nodes, change changes, bool same) -> change
-          def describe(state, nodes, changes, same)
-            owners = nodes.flat_map { |node| Array(node.items) }
+          # @rbs (Node? a, Node? b, change changes) -> change
+          def describe(a, b, changes)
+            owners = Array(a&.items) | Array(b&.items)
             {
-              old: state.old_id, new: state.new_id, kernel: nodes.fetch(-1).kernel,
-              status: state.status == :unchanged ? :changed : state.status,
-              table: same ? :same : :changed, class: category(owners, changes),
-              in_scope: !(owners & @scope).empty?, changes: changes,
+              old: a&.id, new: b&.id, old_report: a&.report_id, new_report: b&.report_id,
+              class: category(owners, changes), in_scope: !(owners & @scope).empty?, changes: changes,
             }
+          end
+
+          # @rbs (StateDiff state, Node? old) -> Symbol
+          def unmatched_status(state, old)
+            return state.status if [:merged, :split].include?(state.status)
+            old ? :removed : :added
+          end
+
+          # @rbs (Node node, Symbol status) -> Array[change]
+          def transitions(node, status)
+            node.transitions.map do |edge|
+              if [:removed, :merged].include?(status)
+                { symbol: edge.symbol, change: :removed, old_to: edge.table_target }
+              else
+                { symbol: edge.symbol, change: :added, new_to: edge.table_target }
+              end
+            end
           end
 
           # @rbs (Array[String] owners, change changes) -> Symbol
@@ -114,6 +150,7 @@ module Lrama
 
           # @rbs (Integer a, Integer b) -> Array[change]
           def lookahead_changes(a, b)
+            return [] unless @before && @after
             old = @before.for_state(a)
             current = @after.for_state(b)
             (old.keys & current.keys).map do |key|

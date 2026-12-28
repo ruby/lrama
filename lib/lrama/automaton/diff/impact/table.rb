@@ -71,9 +71,9 @@ module Lrama
             (shifts.map(&:symbol) + errors).each { |token| reductions.delete(token) }
             default = node.default_reduction
             reductions.delete_if { |_, rule| rule == default }
-            accept = default && rules.fetch(default).lhs == "$accept"
+            accept = node.reductions.any? { |r| rules.fetch(r.rule).lhs == "$accept" }
             Row.new(shifts: targets(shifts), gotos: targets(gotos), reductions: reductions,
-                    errors: default ? errors : [], default: default, accept: !!accept)
+                    errors: default ? errors : [], default: default, accept: accept)
           end
 
           # @rbs (Array[Transition] edges) -> Hash[String, Integer]

@@ -8,10 +8,13 @@ module Lrama
           # @rbs (Graph old, Graph current, Result result, Array[String]? scope, Integer explain) -> void
           def initialize: (Graph old, Graph current, Result result, Array[String]? scope, Integer explain) -> void
 
-          # @rbs (Symbol mode, bool examples) -> change
-          def report: (Symbol mode, bool examples) -> change
+          # @rbs (Symbol mode, bool examples, bool lookaheads) -> change
+          def report: (Symbol mode, bool examples, bool lookaheads) -> change
 
           private
+
+          # @rbs (Array[change] states) -> change
+          def summary: (Array[change] states) -> change
 
           # @rbs (Table table, Symbol side) -> Array[String]
           def lhs: (Table table, Symbol side) -> Array[String]
@@ -28,8 +31,14 @@ module Lrama
           # @rbs (StateDiff state) -> change?
           def state_change: (StateDiff state) -> change?
 
-          # @rbs (StateDiff state, Array[Node] nodes, change changes, bool same) -> change
-          def describe: (StateDiff state, Array[Node] nodes, change changes, bool same) -> change
+          # @rbs (Node? a, Node? b, change changes) -> change
+          def describe: (Node? a, Node? b, change changes) -> change
+
+          # @rbs (StateDiff state, Node? old) -> Symbol
+          def unmatched_status: (StateDiff state, Node? old) -> Symbol
+
+          # @rbs (Node node, Symbol status) -> Array[change]
+          def transitions: (Node node, Symbol status) -> Array[change]
 
           # @rbs (Array[String] owners, change changes) -> Symbol
           def category: (Array[String] owners, change changes) -> Symbol

@@ -66,6 +66,11 @@ RSpec.describe "Automaton::Snapshot" do
     expect(snapshot.load(snapshot.dump(old))).to eq(old)
   end
 
+  it "rejects unknown transition symbols before computing lookaheads" do
+    data["states"].first["transitions"].first["symbol"] = "unknown"
+    expect { snapshot.load(JSON.generate(data)) }.to raise_error(ArgumentError, /transition symbol unknown/)
+  end
+
   it "rejects unknown generated targets and invalid rule records" do
     edge = data["states"].first["transitions"].first
     edge["target"] = 999

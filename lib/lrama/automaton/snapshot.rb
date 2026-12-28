@@ -81,6 +81,10 @@ module Lrama
         end
         keys = graph.rules.to_set
         graph.states.each do |state|
+          state.transitions.each do |edge|
+            expected = edge.kind == :shift ? :term : :nterm
+            raise ArgumentError, "invalid transition symbol #{edge.symbol}" unless symbols[edge.symbol] == expected
+          end
           names = state.reductions.map(&:rule)
           names << state.default_reduction if state.default_reduction
           raise ArgumentError, "unknown rule in state #{state.id}" unless names.all? { |key| keys.include?(key) }

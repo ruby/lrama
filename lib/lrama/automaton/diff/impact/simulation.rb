@@ -25,7 +25,12 @@ module Lrama
                        forward: [], reverse: [], timing: [] }
             end
 
-            return structural unless @mode == :named || optimized?(@old) || optimized?(@new)
+            if @mode != :named
+              if optimized?(@old) || optimized?(@new)
+                raise ArgumentError, "structural comparison requires tables without eliminated unit rules"
+              end
+              return structural
+            end
 
             forward = Preservation.new(@old, @new).run
             reverse = Preservation.new(@new, @old).run
@@ -114,6 +119,7 @@ module Lrama
 
           # @rbs (pair pair, Row a, Row b) -> void
           def compare(pair, a, b)
+            return if a.accept && b.accept
             if a.accept != b.accept
               violation(pair, @source.eof, a.action(@source.eof), b.action(@target.eof))
               return

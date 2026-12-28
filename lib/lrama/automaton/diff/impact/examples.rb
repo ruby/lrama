@@ -28,7 +28,7 @@ module Lrama
                 next unless prefix
                 example = complete(table, prefix - [table.eof])
                 examples << example if example && !examples.include?(example)
-                break if examples.size >= 6
+                return examples if examples.size >= 6
               end
             end
             examples

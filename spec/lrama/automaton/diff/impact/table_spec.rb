@@ -21,6 +21,13 @@ RSpec.describe Lrama::Automaton::Diff::Impact::Table do
     expect(t.rows.values.count(&:accept)).to eq(1)
   end
 
+  it "accepts at the final state even when an explicit EOF rule wins the default reduction" do
+    t = table("%%\nstart: start YYEOF | 'a';")
+    final = t.rows.fetch(t.rows.fetch(t.rows.fetch(0).gotos.fetch("start")).shifts.fetch("YYEOF"))
+    expect(final.action("YYEOF")).to eq(:accept)
+    expect(final.reads?).to be(false)
+  end
+
   it "honors nonassociative errors even when the state has a default reduction" do
     t = table("%nonassoc '<'\n%%\ns: s '<' s | 'n';")
     row = t.rows.values.find { |r| r.default == "s: s '<' s" }
