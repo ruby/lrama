@@ -38,23 +38,17 @@ module Lrama
           [position, symbol] unless symbol.is_a?(Node::RuleRhs::Action)
         end
 
+        # Arguments can share a name, as in `pair(A, A)`, so find what a name refers to
+        # while the parameters still tell the symbols apart.
+        #
         # @rbs (Grammar::Binding bindings, Node::RuleRhs::Action action) -> Node::RuleRhs::Action
         def resolve_action(bindings, action)
           resolved_code = Lexer::Token::UserCode.new(s_value: action.code.s_value, location: action.code.location)
-          var_to_arg = {} #: Hash[String, String]
-          symbols.each do |sym|
-            resolved_sym = bindings.resolve_symbol(sym)
-            if resolved_sym != sym
-              var_to_arg[sym.name] = resolved_sym.name
-            end
-          end
-
-          var_to_arg.each do |var, arg|
-            resolved_code.references.each do |ref|
-              if ref.name == var
-                ref.name = arg
-              end
-            end
+          var_to_arg = symbols.map { |symbol| [symbol.name, bindings.resolve_symbol(symbol).name] }.to_h
+          resolved_code.references.each do |ref|
+            position = source_position(ref, "$")
+            ref.number = position if position
+            ref.name = var_to_arg.fetch(ref.name, ref.name) if ref.name
           end
 
           Node::RuleRhs::Action.new(
