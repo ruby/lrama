@@ -82,6 +82,7 @@ RSpec.describe Lrama::OptionParser do
 
           Usage: lrama [options] FILE
                  lrama diff [options] OLD NEW
+                 lrama impact [options] GRAMMAR SYMBOL...
                  lrama check-errors -s FILE [options] GRAMMAR
                  lrama interpret-error [options] GRAMMAR
                  lrama list-errors [options] GRAMMAR

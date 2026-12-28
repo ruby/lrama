@@ -16,6 +16,8 @@ when "diff"
   Lrama::Automaton::Diff::Command.new(ARGV.drop(1)).run
 when "check-errors", "interpret-error", "list-errors"
   Lrama::ErrorReporting::Command.new(ARGV.first, ARGV.drop(1)).run
+when "impact"
+  exit Lrama::Impact::Command.new(ARGV.drop(1)).run
 when "interpret"
   exit Lrama::Interpreter::Command.new(ARGV.drop(1)).run
 when "random-sentence"

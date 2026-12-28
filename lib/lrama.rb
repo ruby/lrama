@@ -24,6 +24,7 @@ module Lrama
   autoload :Diagram, File.expand_path("lrama/diagram", File.dirname(__FILE__))
   autoload :ErrorReporting, File.expand_path("lrama/error_reporting", File.dirname(__FILE__))
   autoload :GrammarPrinter, File.expand_path("lrama/grammar_printer", File.dirname(__FILE__))
+  autoload :Impact, File.expand_path("lrama/impact", File.dirname(__FILE__))
   autoload :Interpreter, File.expand_path("lrama/interpreter", File.dirname(__FILE__))
   autoload :RandomSentence, File.expand_path("lrama/random_sentence", File.dirname(__FILE__))
   autoload :Reporter, File.expand_path("lrama/reporter", File.dirname(__FILE__))

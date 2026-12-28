@@ -12,6 +12,8 @@ target :lib do
   check "lib/lrama/counterexamples"
   check "lib/lrama/grammar"
   check "lib/lrama/automaton"
+  check "lib/lrama/impact"
+  check "lib/lrama/impact.rb"
   check "lib/lrama/interpreter"
   check "lib/lrama/lexer"
   check "lib/lrama/error_reporting.rb"

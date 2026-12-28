@@ -1,0 +1,21 @@
+# Generated from lib/lrama/impact/command.rb with RBS::Inline
+
+module Lrama
+  module Impact
+    class Command
+      # @rbs (Array[String] argv) -> void
+      def initialize: (Array[String] argv) -> void
+
+      # @rbs () -> Integer
+      def run: () -> Integer
+
+      private
+
+      # @rbs () -> [String, Array[String]]
+      def parse_options: () -> [ String, Array[String] ]
+
+      # @rbs (report data) -> String
+      def render: (report data) -> String
+    end
+  end
+end

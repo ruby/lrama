@@ -1,0 +1,28 @@
+# Generated from lib/lrama/impact/analysis.rb with RBS::Inline
+
+module Lrama
+  module Impact
+    class Analysis
+      # @rbs (Grammar grammar, States states) -> void
+      def initialize: (Grammar grammar, States states) -> void
+
+      # @rbs (String name) -> Grammar::Symbol
+      def nonterminal: (String name) -> Grammar::Symbol
+
+      # @rbs (Grammar::Symbol symbol) -> report
+      def analyze: (Grammar::Symbol symbol) -> report
+
+      private
+
+      # @rbs (Grammar::Symbol symbol) -> Array[report]
+      def references: (Grammar::Symbol symbol) -> Array[report]
+
+      # A path avoiding every item of the edited nonterminal preserves its LR(0) kernels.
+      # @rbs (Set[Integer] blocked) -> report
+      def guarantee: (Set[Integer] blocked) -> report
+
+      # @rbs (Grammar::Symbol symbol) -> Array[report]
+      def contexts: (Grammar::Symbol symbol) -> Array[report]
+    end
+  end
+end
