@@ -45,6 +45,7 @@ RSpec.describe Lrama::Automaton::Diff::Impact::Simulation do
     old = "s: a x | b u c | b v d; x: y e | f g; y: u d | v h; u: f; v: f;"
     result = compare(old, old.sub(" | f g", ""))
     expect(result).to include(verdict: "restriction", reverse: [])
+    expect(compare(old, old.sub(" | f g", ""), mode: :empty)[:verdict]).to eq("restriction")
     expect(result[:forward]).to contain_exactly(
       include(path: %w[a f], symbol: "g", expected: "shift", actual: "error"),
       include(path: %w[b f], symbol: "d", expected: "reduce v: f", actual: "reduce u: f")
@@ -64,5 +65,41 @@ RSpec.describe Lrama::Automaton::Diff::Impact::Simulation do
     rules = "s: a x d | b x e | a y e | b y d; x: c; y: c;"
     result = described_class.new(table(rules), table(rules, ielr: true)).compare
     expect(result[:verdict]).to eq("extension")
+  end
+  it "can ignore one-sided unit reductions when factoring an alternative" do
+    old = "s: a b | c;"
+    new_rules = "s: x | c; x: a b;"
+    expect(compare(old, new_rules)[:verdict]).to eq("changed")
+    result = compare(old, new_rules, mode: :unit)
+    expect(result).to include(verdict: "equivalent", ignored_new: ["s: x"], ignored_old: [])
+    expect(result[:paired]).to include(["s: a b", "x: a b"])
+    expect(compare(old, new_rules, mode: :structural)[:verdict]).to eq("equivalent")
+  end
+
+  it "matches reductions by structure even if the new symbol also occurs outside the unit rule" do
+    old = "s: a b | c;"
+    new_rules = "s: x | c | d x; x: a b;"
+    expect(compare(old, new_rules, mode: :unit)[:verdict]).to eq("changed")
+    expect(compare(old, new_rules, mode: :structural)[:verdict]).to eq("extension")
+  end
+
+  it "checks the stack width after inserting a midrule action" do
+    old = "s: a b;"
+    new_rules = "s: a { step(); } b;"
+    expect(compare(old, new_rules, mode: :structural)[:verdict]).to eq("changed")
+    result = compare(old, new_rules, mode: :empty)
+    expect(result).to include(verdict: "equivalent", ignored_old: [])
+    expect(result[:ignored_new].one?).to be(true)
+    expect(compare(old, "s: a { step(); } c;", mode: :empty)[:verdict]).to eq("changed")
+  end
+
+  it "handles a forced empty reduction before the first token" do
+    result = compare("s: a;", "s: x a; x: %empty;", mode: :empty)
+    expect(result[:verdict]).to eq("equivalent")
+  end
+
+  it "does not permit an extra wrapping reduction to pop a different number of symbols" do
+    result = compare("s: a b;", "s: x b; x: a;", mode: :empty)
+    expect(result[:verdict]).to eq("changed")
   end
 end

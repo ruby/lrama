@@ -44,7 +44,7 @@ module Lrama
               row = @edges[pair] = {} #: edges
               ids = @goto_ids[pair] = {} #: Hash[String, Integer]
               source.nodes.fetch(pair.source).transitions.each do |edge|
-                dest = yield pair, edge.symbol, edge.target || edge.to, edge.to
+                dest = yield pair, edge.symbol, edge.table_target, edge.to
                 unless seen.key?(dest)
                   seen[dest] = dest
                   @pairs << dest

@@ -25,6 +25,8 @@ module Lrama
                        forward: [], reverse: [], timing: [] }
             end
 
+            return structural unless @mode == :named || optimized?(@old) || optimized?(@new)
+
             forward = Preservation.new(@old, @new).run
             reverse = Preservation.new(@new, @old).run
             { verdict: verdict(forward, reverse), renames: {}, timing: forward.timing,
@@ -32,6 +34,22 @@ module Lrama
           end
 
           private
+
+          # @rbs (Table table) -> bool
+          def optimized?(table)
+            table.nodes.values.any? { |node| node.transitions.any?(&:target) }
+          end
+
+          # @rbs () -> Hash[Symbol, untyped]
+          def structural
+            forward = Structural.new(@old, @new, @mode).run
+            reverse = Structural.new(@new, @old, @mode).run
+            { verdict: verdict(forward, reverse), renames: {}, timing: forward.timing,
+              forward: forward.violations, reverse: reverse.violations,
+              paired: forward.paired.to_a | reverse.paired.map(&:reverse),
+              ignored_old: (forward.ignored | reverse.extra).to_a,
+              ignored_new: (reverse.ignored | forward.extra).to_a }
+          end
 
           # @rbs (Preservation forward, Preservation reverse) -> String
           def verdict(forward, reverse)
@@ -84,22 +102,27 @@ module Lrama
           def next_pair(pair, symbol, id)
             if (origin = pair.target)
               row = @target.rows.fetch(origin)
-              target = row.shifts[symbol] || row.gotos[symbol]
+              target = @source.rows.fetch(pair.source).gotos.key?(symbol) ? row.gotos[symbol] : shifts(pair, row)[symbol]
             end
             Cover::Pair.new(source: id, target: target, width: 1)
+          end
+
+          # @rbs (pair pair, Row row) -> Hash[String, Integer]
+          def shifts(pair, row)
+            row.shifts
           end
 
           # @rbs (pair pair, Row a, Row b) -> void
           def compare(pair, a, b)
             if a.accept != b.accept
-              violation(pair, "YYEOF", a.action("YYEOF"), b.action("YYEOF"))
+              violation(pair, @source.eof, a.action(@source.eof), b.action(@target.eof))
               return
             end
 
             record_timing(pair, a, b) if a.reads? != b.reads?
             a.shifts.each_key do |token|
               next if token == "YYerror"
-              if b.shifts.key?(token)
+              if shifts(pair, b).key?(token)
                 visit(pair, token)
               else
                 violation(pair, token, a.action(token), b.action(token))
@@ -177,3 +200,5 @@ module Lrama
     end
   end
 end
+
+require_relative "structural"

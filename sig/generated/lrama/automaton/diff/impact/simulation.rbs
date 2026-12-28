@@ -13,6 +13,12 @@ module Lrama
 
           private
 
+          # @rbs (Table table) -> bool
+          def optimized?: (Table table) -> bool
+
+          # @rbs () -> Hash[Symbol, untyped]
+          def structural: () -> Hash[Symbol, untyped]
+
           # @rbs (Preservation forward, Preservation reverse) -> String
           def verdict: (Preservation forward, Preservation reverse) -> String
         end
@@ -46,6 +52,9 @@ module Lrama
 
           # @rbs (pair pair, String symbol, Integer id) -> pair
           def next_pair: (pair pair, String symbol, Integer id) -> pair
+
+          # @rbs (pair pair, Row row) -> Hash[String, Integer]
+          def shifts: (pair pair, Row row) -> Hash[String, Integer]
 
           # @rbs (pair pair, Row a, Row b) -> void
           def compare: (pair pair, Row a, Row b) -> void
