@@ -25,6 +25,9 @@ module Lrama
         # @rbs (String rule_name) -> [Integer, Node::RuleRhs::value]?
         def forwarded_value: (String rule_name) -> [ Integer, Node::RuleRhs::value ]?
 
+        # Arguments can share a name, as in `pair(A, A)`, so find what a name refers to
+        # while the parameters still tell the symbols apart.
+        #
         # @rbs (Grammar::Binding bindings, Node::RuleRhs::Action action) -> Node::RuleRhs::Action
         def resolve_action: (Grammar::Binding bindings, Node::RuleRhs::Action action) -> Node::RuleRhs::Action
 

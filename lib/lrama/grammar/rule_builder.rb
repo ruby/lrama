@@ -310,7 +310,7 @@ module Lrama
       # @rbs (Lexer::Token::UserCode token, Reference ref, Array[Node::RuleRhs::rhs] symbols, String? lhs_name, String? lhs_alias) -> void
       def resolve_reference_name(token, ref, symbols, lhs_name, lhs_alias)
         name = ref.name
-        return if !name || name == '$'
+        return if !name || name == '$' || ref.number
 
         candidates = [] #: Array[Integer]
         candidates << 0 if name == lhs_name || name == lhs_alias

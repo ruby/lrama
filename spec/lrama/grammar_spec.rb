@@ -374,6 +374,47 @@ RSpec.describe Lrama::Grammar do
       expect(rules_of(source, "program")).to eq([%w[swap_Y_X swap_Z_X]])
     end
 
+    ["pair(A, A)", "pair(option(A), option(B))"].each do |call|
+      it "tells the parameters of #{call} apart in an action" do
+        [["", false], ["%inline ", false], ["%inline ", true]].each do |inline, no_inline|
+          source = <<~GRAMMAR
+            %token A B
+            %rule #{inline}pair(X, Y): X Y { $$ = $X - $Y; } ;
+            %%
+            program: #{call} ;
+          GRAMMAR
+
+          grammar = Lrama::Pipeline.new.build_grammar(source, "pair.y", no_inline: no_inline)
+          codes = grammar.rules.map { |rule| rule.translated_code(grammar) }.compact
+          expect(codes).to include(/\(yyvsp\[-\d\]\) - \(yyvsp\[0\]\)/)
+        end
+      end
+    end
+
+    it 'tells the parameters apart in a midrule action' do
+      source = <<~GRAMMAR
+        %token A
+        %rule pair(X, Y): X { first($X, @X.first_line); } Y { $$ = $Y; } ;
+        %%
+        program: pair(A, A) ;
+      GRAMMAR
+
+      grammar = Lrama::Pipeline.new.build_grammar(source, "pair.y")
+      codes = grammar.rules.map { |rule| rule.translated_code(grammar) }.compact.map(&:strip)
+      expect(codes).to include("first((yyvsp[0]), (yylsp[0]).first_line);", "(yyval) = (yyvsp[0]);")
+    end
+
+    it 'rejects a name which two symbols of a parameterized rule share' do
+      source = <<~GRAMMAR
+        %token A
+        %rule twice(X): X X { $$ = $X; } ;
+        %%
+        program: twice(A) ;
+      GRAMMAR
+
+      expect { Lrama::Pipeline.new.build_grammar(source, "twice.y") }.to raise_error(/twice\.y:2:27: Referring symbol `A` is duplicated/)
+    end
+
     it 'applies a parameter that stands for a rule' do
       source = <<~GRAMMAR
         %token A B
