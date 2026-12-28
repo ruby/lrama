@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grammar change impact</title>
+<style>
+  :root { color-scheme:light; --ink:#1e293b; --line:#d3dce6; --in:#2853bb; --out:#b22430; --same:#995600 }
+  body { margin:2rem auto; padding:0 4%; max-width:1150px; font:15px/1.55 system-ui,sans-serif; color:var(--ink) }
+  h1 { font-size:1.6rem; margin-bottom:0 }
+  h2 { font-size:1.15rem; margin:2rem 0 .7rem; border-bottom:1px solid var(--line) }
+  pre, code { font:13px/1.6 ui-monospace,monospace; white-space:pre-wrap; overflow-wrap:anywhere }
+  pre { margin:.3rem 0 }
+  dl, nav, .edge { display:flex; flex-wrap:wrap; gap:.6rem }
+  dl { margin-top:1.5rem; background:#f0f5fb; padding:1rem; justify-content:space-around }
+  dd { margin:0; font-size:1.4rem; font-weight:650 }
+  .out { --accent:var(--out) }
+  .out.same { --accent:var(--same) }
+  .in { --accent:var(--in) }
+  button, .edge a { font:inherit; padding:.3rem .65rem; background:white; border-radius:5px; cursor:pointer }
+  button { color:var(--in); border:1px solid var(--in) }
+  button[aria-pressed=true] { background:var(--in); color:white }
+  .edge { margin:.5rem 0; align-items:center }
+  .edge a { color:var(--accent); border:1px solid; text-decoration:none }
+  .edge a:hover { text-decoration:underline }
+  table { border-collapse:collapse; width:100%; margin-top:1rem }
+  th, td { text-align:left; padding:.5rem; vertical-align:top; border-bottom:1px solid var(--line) }
+  td:first-child { border-left:4px solid var(--accent); white-space:nowrap }
+  tr:target { background:#fff8d8 }
+  .scroll { overflow:auto }
+</style>
+</head>
+<body>
+<% h = ::ERB::Util.method(:html_escape)
+   scope = report[:scope]
+   summary = report[:summary]
+   info = report[:language]
+   rows = states.count { |s| s[:status] == :changed && s[:table] == :changed }
+   colors = states.map { |s| "#{s[:in_scope] ? 'in' : 'out'} #{s[:table]}" }
+-%>
+<h1>Grammar change impact</h1>
+<code><%= h.call(report[:old][:grammar_file]) %> → <%= h.call(report[:new][:grammar_file]) %></code>
+<dl>
+  <div><dt>Verdict</dt><dd><%= h.call(info[:verdict]) %></dd></div>
+  <div><dt>States</dt><dd><%= summary[:old_states] %> → <%= summary[:new_states] %></dd></div>
+  <div><dt>Table row changed</dt><dd><%= rows %></dd></div>
+  <div><dt>Annotation only</dt><dd><%= states.count { |s| s[:table] == :same } %></dd></div>
+  <div><dt>Added / removed</dt><dd>+<%= states.count { |s| !s[:old] } %> / −<%= states.count { |s| !s[:new] } %></dd></div>
+  <div><dt>Rows outside scope</dt><dd><%= scope[:outside] %></dd></div>
+</dl>
+<% sections.each do |title, lines| -%>
+<h2><%= title %></h2>
+<pre><%= h.call(lines.join("\n")) %></pre>
+<% end -%>
+<% unless edges.empty? -%>
+<h2>Changed transitions</h2>
+<% edges.each do |(symbol, kind, dest), sources| -%>
+<div class="edge">
+  <% sources.each do |i| -%>
+  <a class="<%= colors[i] %>" href="#state-<%= i %>"><%= formatter.label(states[i]) %></a>
+  <% end -%>
+  <code>── <%= h.call(symbol) %> (<%= kind %>) ──→</code>
+  <a class="<%= colors[dest] %>" href="#state-<%= dest %>"><%= formatter.label(states[dest]) %></a>
+</div>
+<% end -%>
+<% end -%>
+<h2>Changed states (<span id="count" aria-live="polite"><%= states.size %></span>)</h2>
+<nav aria-label="Filter changed states">
+  <button data-filter="all" aria-pressed="true">All</button>
+  <button data-filter="out" aria-pressed="false">Outside scope</button>
+  <button data-filter="changed" aria-pressed="false">Table row changed</button>
+  <button data-filter="same" aria-pressed="false">Annotation only</button>
+  <button data-filter="lookahead" aria-pressed="false">Lookahead</button>
+</nav>
+<div class="scroll">
+<table>
+<thead><tr><th>Old → new</th><th>Scope</th><th>Change</th><th>Kernel and details</th></tr></thead>
+<tbody>
+<% states.each_with_index do |state, i| -%>
+<tr id="state-<%= i %>" class="<%= colors[i] %> <%= state[:class] %>">
+  <td><%= formatter.label(state) %><br><%= state[:status] %></td>
+  <td><%= state[:in_scope] ? "inside" : "outside" %></td>
+  <td><%= state[:class] %><br><%= state[:table] == :same ? "annotation only" : "table changed" %></td>
+  <td><pre><%= h.call(formatter.details(state).join("\n")) %></pre></td>
+</tr>
+<% end -%>
+</tbody>
+</table>
+</div>
+<script>
+  const buttons = document.querySelectorAll('button[data-filter]');
+  function filter(key) {
+    let count = 0;
+    for (const row of document.querySelectorAll('tbody tr')) {
+      row.hidden = key !== 'all' && !row.classList.contains(key);
+      if (!row.hidden) count++;
+    }
+    document.getElementById('count').textContent = count;
+    for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.filter === key));
+  }
+  for (const button of buttons) button.onclick = () => filter(button.dataset.filter);
+  for (const link of document.querySelectorAll('.edge a')) link.onclick = () => filter('all');
+</script>
+</body>
+</html>

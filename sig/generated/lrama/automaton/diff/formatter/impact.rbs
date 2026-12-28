@@ -1,0 +1,49 @@
+# Generated from lib/lrama/automaton/diff/formatter/impact.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+    module Diff
+      module Formatter
+        class Impact
+          # @rbs (change report) -> void
+          def initialize: (change report) -> void
+
+          # @rbs () -> String
+          def text: () -> String
+
+          # @rbs () -> String
+          def html: () -> String
+
+          # @rbs (change state) -> String
+          def label: (change state) -> String
+
+          # @rbs (change state) -> Array[String]
+          def details: (change state) -> Array[String]
+
+          private
+
+          # @rbs () -> Hash[[String, Symbol, Integer], Array[Integer]]
+          def edges: () -> Hash[[ String, Symbol, Integer ], Array[Integer]]
+
+          # @rbs () -> Hash[String, Array[String]]
+          def sections: () -> Hash[String, Array[String]]
+
+          # @rbs () -> Array[String]
+          def grammar: () -> Array[String]
+
+          # @rbs () -> Array[String]
+          def tables: () -> Array[String]
+
+          # @rbs () -> Array[String]
+          def language: () -> Array[String]
+
+          # @rbs (String title, Array[change] violations) -> Array[String]
+          def direction: (String title, Array[change] violations) -> Array[String]
+
+          # @rbs () -> Array[String]
+          def scope: () -> Array[String]
+        end
+      end
+    end
+  end
+end

@@ -11,8 +11,8 @@ module Lrama
           # @rbs!
           #   type edge = [String, String, String, Symbol]
 
-          # @rbs (Result result, Graph old_graph, Graph new_graph, context: Integer) -> void
-          def initialize(result, old_graph, new_graph, context:)
+          # @rbs (Result result, Graph old_graph, Graph new_graph, context: Integer, ?impact: change?) -> void
+          def initialize(result, old_graph, new_graph, context:, impact: nil)
             @states = result.states
             @old_nodes = old_graph.states_by_id
             @new_nodes = new_graph.states_by_id
@@ -20,6 +20,11 @@ module Lrama
             @old_ids = {} #: Hash[Integer, String]
             @states.each do |state|
               @old_ids[state.old_id] = node_id(state) if state.old_id
+            end
+            @colors = {} #: Hash[String, String]
+            impact&.fetch(:states)&.each do |entry|
+              id = entry[:new] ? "n#{entry[:new]}" : @old_ids.fetch(entry[:old])
+              @colors[id] = entry[:in_scope] ? "blue" : (entry[:table] == :same ? "orange" : "red")
             end
           end
 
@@ -34,9 +39,12 @@ module Lrama
 
               node = state.new_id ? @new_nodes.fetch(state.new_id) : @old_nodes.fetch(state.old_id)
               label = ["#{state.old_id || '-'} → #{state.new_id || '-'}", *node.kernel].map { |s| escape(s) }.join("\\l")
-              lines << %(  #{id} [label="#{label}\\l"#{style(state.status)}];)
+              color = @colors[id]
+              attributes = color ? %(, color="#{color}") : style(state.status)
+              lines << %(  #{id} [label="#{label}\\l"#{attributes}];)
             end
             edges.each do |from, to, symbol, change|
+              next if change == :same && @context.zero? && !@colors.empty?
               next unless visible.include?(from) && visible.include?(to)
 
               lines << %(  #{from} -> #{to} [label="#{escape(symbol)}"#{style(change)}];)
@@ -85,6 +93,7 @@ module Lrama
               neighbors[to] << from
             end
             frontier = @states.map { |state| node_id(state) unless state.status == :unchanged }.compact
+            frontier = @colors.keys unless @colors.empty?
             visible = frontier.to_set
             @context.times do
               frontier = frontier.flat_map { |id| neighbors.fetch(id, []) }.select { |id| visible.add?(id) }

@@ -11,6 +11,7 @@ module Lrama
       require_relative "diff/formatter/text"
       require_relative "diff/formatter/json"
       require_relative "diff/formatter/dot"
+      require_relative "diff/formatter/impact"
       require_relative "diff/option_parser"
       require_relative "diff/command"
     end

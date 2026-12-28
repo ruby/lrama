@@ -7,8 +7,8 @@ module Lrama
         class Dot
           type edge = [ String, String, String, Symbol ]
 
-          # @rbs (Result result, Graph old_graph, Graph new_graph, context: Integer) -> void
-          def initialize: (Result result, Graph old_graph, Graph new_graph, context: Integer) -> void
+          # @rbs (Result result, Graph old_graph, Graph new_graph, context: Integer, ?impact: change?) -> void
+          def initialize: (Result result, Graph old_graph, Graph new_graph, context: Integer, ?impact: change?) -> void
 
           # @rbs () -> String
           def render: () -> String

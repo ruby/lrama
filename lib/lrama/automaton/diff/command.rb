@@ -20,15 +20,33 @@ module Lrama
           old_graph = load_graph(@options.old_path, "OLD", @options.old_defines, @options.old_lr_type)
           new_graph = load_graph(@options.new_path, "NEW", @options.new_defines, @options.new_lr_type)
           matching = Matcher.new(old_graph, new_graph, stages: @options.stages, similarity: @options.similarity).match
-          result = Comparator.new(old_graph, new_graph, matching, lookaheads: @options.lookaheads).compare
-          write_report(render(result, old_graph, new_graph))
+          result = Comparator.new(old_graph, new_graph, matching, lookaheads: @options.lookaheads, actions: @options.actions).compare
+          if @options.impact
+            report = Impact.compare(old_graph, new_graph, result: result, scope: @options.scope, mode: @options.mode,
+                                    lookaheads: @options.lookaheads, explain: @options.explain, examples: @options.examples)
+            write_report(render_impact(report, result, old_graph, new_graph))
+            exit 1 if @options.check_scope && !report[:scope][:ok]
+            exit 1 if @options.allow && !@options.allow.include?(report[:language][:verdict])
+          else
+            write_report(render(result, old_graph, new_graph))
+          end
           exit 1 if @options.exit_code && result.differs?
-        rescue InputError, SystemCallError, IOError, EncodingError, JSON::GeneratorError => e
+        rescue InputError, ArgumentError, SystemCallError, IOError, EncodingError, JSON::GeneratorError => e
           warn "lrama diff: #{e.message}"
           exit 2
         end
 
         private
+
+        # @rbs (change report, Result result, Graph old_graph, Graph new_graph) -> String
+        def render_impact(report, result, old_graph, new_graph)
+          case @options.format
+          when "json" then JSON.pretty_generate(report) + "\n"
+          when "dot" then Formatter::Dot.new(result, old_graph, new_graph, context: @options.context, impact: report).render
+          when "html" then Formatter::Impact.new(report).html
+          else Formatter::Impact.new(report).text
+          end
+        end
 
         # @rbs (String report) -> void
         def write_report(report)

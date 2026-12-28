@@ -4,6 +4,24 @@ module Lrama
   module Automaton
     module Diff
       class OptionParser
+        VERDICTS: untyped
+
+        attr_reader impact: bool
+
+        attr_reader actions: bool
+
+        attr_reader examples: bool
+
+        attr_reader check_scope: bool
+
+        attr_reader scope: Array[String]?
+
+        attr_reader allow: Array[String]?
+
+        attr_reader mode: Symbol
+
+        attr_reader explain: Integer
+
         attr_reader old_path: String
 
         attr_reader new_path: String
@@ -38,6 +56,12 @@ module Lrama
         def initialize: (Array[String] argv) -> void
 
         private
+
+        # @rbs (::OptionParser o) -> void
+        def impact_options: (::OptionParser o) -> void
+
+        # @rbs (String value) -> Array[String]
+        def list: (String value) -> Array[String]
 
         # @rbs (Hash[String, String?] defines, String argument) -> void
         def add_define: (Hash[String, String?] defines, String argument) -> void
