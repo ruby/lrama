@@ -1,0 +1,73 @@
+# Generated from lib/lrama/automaton/diff/impact/table.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+    module Diff
+      module Impact
+        class Row < Struct[Hash[String, Integer] | Hash[String, String] | Array[String] | String? | bool]
+          attr_accessor shifts(): Hash[String, Integer]
+
+          attr_accessor gotos(): Hash[String, Integer]
+
+          attr_accessor reductions(): Hash[String, String]
+
+          attr_accessor errors(): Array[String]
+
+          attr_accessor default(): String?
+
+          attr_accessor accept(): bool
+
+          def self.new: (?shifts: Hash[String, Integer], ?gotos: Hash[String, Integer], ?reductions: Hash[String, String], ?errors: Array[String], ?default: String?, ?accept: bool) -> instance
+                      | ({ ?shifts: Hash[String, Integer], ?gotos: Hash[String, Integer], ?reductions: Hash[String, String], ?errors: Array[String], ?default: String?, ?accept: bool }) -> instance
+        end
+
+        class Row
+          # @rbs (String token) -> (Symbol | Integer | String | nil)
+          def action: (String token) -> (Symbol | Integer | String | nil)
+
+          # @rbs () -> bool
+          def reads?: () -> bool
+        end
+
+        class Table
+          attr_reader graph: Graph
+
+          attr_reader nodes: Hash[Integer, Node]
+
+          attr_reader rules: Hash[String, RuleInfo]
+
+          attr_reader rows: Hash[Integer, Row]
+
+          attr_reader terms: Array[String]
+
+          attr_reader nullable: Set[String]
+
+          attr_reader first: Hash[String, Set[String]]
+
+          attr_reader follow: Hash[String, Set[String]]
+
+          # @rbs (Graph graph) -> void
+          def initialize: (Graph graph) -> void
+
+          private
+
+          # Mirror Context's precedence and rule-order choices before dropping default entries.
+          # @rbs (Node node) -> Row
+          def row: (Node node) -> Row
+
+          # @rbs (Array[Transition] edges) -> Hash[String, Integer]
+          def targets: (Array[Transition] edges) -> Hash[String, Integer]
+
+          # @rbs () { (RuleInfo) -> bool } -> void
+          def propagate: () { (RuleInfo) -> bool } -> void
+
+          # @rbs (RuleInfo rule) -> bool
+          def compute_first: (RuleInfo rule) -> bool
+
+          # @rbs (RuleInfo rule) -> bool
+          def compute_follow: (RuleInfo rule) -> bool
+        end
+      end
+    end
+  end
+end

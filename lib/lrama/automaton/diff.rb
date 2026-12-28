@@ -7,6 +7,7 @@ module Lrama
       require_relative "diff/matcher"
       require_relative "diff/result"
       require_relative "diff/comparator"
+      require_relative "diff/impact/table"
       require_relative "diff/formatter/text"
       require_relative "diff/formatter/json"
       require_relative "diff/formatter/dot"
