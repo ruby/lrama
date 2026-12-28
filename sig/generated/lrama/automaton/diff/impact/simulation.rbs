@@ -1,0 +1,78 @@
+# Generated from lib/lrama/automaton/diff/impact/simulation.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+    module Diff
+      module Impact
+        class Simulation
+          # @rbs (Table old_table, Table new_table, ?mode: Symbol) -> void
+          def initialize: (Table old_table, Table new_table, ?mode: Symbol) -> void
+
+          # @rbs () -> Hash[Symbol, untyped]
+          def compare: () -> Hash[Symbol, untyped]
+
+          private
+
+          # @rbs (Preservation forward, Preservation reverse) -> String
+          def verdict: (Preservation forward, Preservation reverse) -> String
+        end
+
+        class Preservation
+          type pair = Cover::Pair
+
+          type event = Hash[Symbol, untyped]
+
+          @cover: Cover
+
+          @paths: Hash[pair, Array[String]]
+
+          @queue: Array[pair]
+
+          @source: Table
+
+          @target: Table
+
+          attr_reader violations: Array[event]
+
+          attr_reader timing: Array[event]
+
+          # @rbs (Table source, Table target) -> void
+          def initialize: (Table source, Table target) -> void
+
+          # @rbs () -> self
+          def run: () -> self
+
+          private
+
+          # @rbs (pair pair, String symbol, Integer id) -> pair
+          def next_pair: (pair pair, String symbol, Integer id) -> pair
+
+          # @rbs (pair pair, Row a, Row b) -> void
+          def compare: (pair pair, Row a, Row b) -> void
+
+          # Eliminated unit rules bypass LR paths. Check every token conservatively.
+          # @rbs (pair pair, Row row) { (String, String) -> void } -> void
+          def reductions: (pair pair, Row row) { (String, String) -> void } -> void
+
+          # @rbs (pair pair, String token, String key, untyped actual) -> void
+          def compare_reduction: (pair pair, String token, String key, untyped actual) -> void
+
+          # @rbs (pair pair, String name) -> void
+          def visit_goto: (pair pair, String name) -> void
+
+          # @rbs (pair pair, String symbol) -> void
+          def visit: (pair pair, String symbol) -> void
+
+          # @rbs (pair pair, Row a, Row b) -> void
+          def record_timing: (pair pair, Row a, Row b) -> void
+
+          # @rbs (pair pair, String symbol, untyped expected, untyped actual) -> void
+          def violation: (pair pair, String symbol, untyped expected, untyped actual) -> void
+
+          # @rbs (untyped action) -> String
+          def describe: (untyped action) -> String
+        end
+      end
+    end
+  end
+end

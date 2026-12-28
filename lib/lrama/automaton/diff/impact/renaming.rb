@@ -1,0 +1,102 @@
+# rbs_inline: enabled
+# frozen_string_literal: true
+
+module Lrama
+  module Automaton
+    module Diff
+      module Impact
+        class Renaming
+          # @rbs (Table old_table, Table new_table) -> void
+          def initialize(old_table, new_table)
+            @old = old_table
+            @new = new_table
+            @states = {} #: Hash[Integer, Integer]
+            @rules = {} #: Hash[String, String]
+            @symbols = {} #: Hash[String, String]
+            @pending = Hash.new { |hash, name| hash[name] = [] } #: Hash[String, Array[[Integer, Hash[String, Integer]]]]
+            @queue = [] #: Array[[Integer, Integer]]
+          end
+
+          # @rbs () -> Hash[String, String]?
+          def match
+            return unless @old.rows.size == @new.rows.size
+            return unless @old.terms.sort == @new.terms.sort
+            return {} if @old.rows == @new.rows
+
+            pair(0, 0)
+            @queue.each { |a, b| compare(@old.rows.fetch(a), @new.rows.fetch(b)) }
+            return unless @pending.empty?
+            return unless @states.size == @old.rows.size && @states.values.uniq.size == @states.size
+            return unless @rules.values.uniq.size == @rules.size && @symbols.values.uniq.size == @symbols.size
+
+            @symbols.reject { |a, b| a == b }
+          rescue Mismatch
+            nil
+          end
+
+          private
+
+          class Mismatch < StandardError; end
+
+          # @rbs (Integer a, Integer? b) -> void
+          def pair(a, b)
+            raise Mismatch unless b
+            raise Mismatch if @states[a] && @states[a] != b
+            return if @states[a]
+
+            @states[a] = b
+            @queue << [a, b]
+          end
+
+          # Defer gotos until a corresponding reduction identifies the nonterminal.
+          # @rbs (String a, String b) -> void
+          def bind(a, b)
+            raise Mismatch if @symbols[a] && @symbols[a] != b
+            @symbols[a] = b
+            @pending.delete(a)&.each { |id, targets| pair(id, targets[b]) }
+          end
+
+          # @rbs (String? a, String? b) -> void
+          def reduction(a, b)
+            return if a.nil? && b.nil?
+            raise Mismatch unless a && b
+            raise Mismatch if @rules[a] && @rules[a] != b
+            return if @rules[a]
+
+            @rules[a] = b
+            x = @old.rules.fetch(a)
+            y = @new.rules.fetch(b)
+            raise Mismatch unless x.rhs.size == y.rhs.size
+            bind(x.lhs, y.lhs)
+            x.rhs.each_with_index do |name, i|
+              other = y.rhs.fetch(i)
+              if @old.terms.include?(name) || @new.terms.include?(other)
+                raise Mismatch unless name == other
+              else
+                bind(name, other)
+              end
+            end
+          end
+
+          # @rbs (Row a, Row b) -> void
+          def compare(a, b)
+            raise Mismatch unless a.accept == b.accept && a.errors.sort == b.errors.sort
+            raise Mismatch unless a.shifts.size == b.shifts.size && a.gotos.size == b.gotos.size
+            raise Mismatch unless a.reductions.size == b.reductions.size
+
+            reduction(a.default, b.default)
+            a.reductions.each { |token, key| reduction(key, b.reductions[token]) }
+            a.shifts.each { |token, id| pair(id, b.shifts[token]) }
+            a.gotos.each do |name, id|
+              if (mapped = @symbols[name])
+                pair(id, b.gotos[mapped])
+              else
+                @pending[name] << [id, b.gotos]
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+end
