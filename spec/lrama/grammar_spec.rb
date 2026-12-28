@@ -470,6 +470,27 @@ RSpec.describe Lrama::Grammar do
         .to raise_error(/\Aargument\.y:4:15: The argument for 'F' must be the name of a parameterized rule\.$/)
     end
 
+    {
+      "list(A, one)" => "arity.y:5:9: Invalid number of arguments. `list` takes 1 or 3 arguments, but 2 are given",
+      "separated_list(A, A, A)" => "arity.y:5:9: Invalid number of arguments. `separated_list` takes 2 or 5 arguments, but 3 are given",
+      "preceded(A)" => "arity.y:5:9: Invalid number of arguments. `preceded` takes 2 arguments, but 1 is given",
+      "option(one(A, A))" => "arity.y:5:16: Invalid number of arguments. `one` takes 1 argument, but 2 are given",
+      "nonempty_list(A, one, one)" => "arity.y:5:31: The argument for 'append' is called with 2 arguments. `one` takes 1 argument, but 2 are given",
+      "unknown(A)" => "arity.y:5:9: Parameterized rule does not exist. `unknown`"
+    }.each do |call, message|
+      it "reports the location and the accepted number of arguments of #{call}" do
+        source = <<~GRAMMAR
+          %token A
+
+          %rule %inline one(X): X ;
+          %%
+          program: #{call} ;
+        GRAMMAR
+
+        expect { Lrama::Pipeline.new.build_grammar(source, "arity.y") }.to raise_error(/\A#{Regexp.escape(message)}$/)
+      end
+    end
+
     it 'gives an instance the type of the value which its actions pass on' do
       source = <<~GRAMMAR
         %union { int i; char *s; }

@@ -52,7 +52,12 @@ module Lrama
       def resolve_rule_name(sym)
         arg = @param_to_arg[sym.name]
         return sym.name unless arg
-        return arg.name if arg.is_a?(Node::RuleRhs::Symbol) && @resolver.applicable?(arg.name)
+        if arg.is_a?(Node::RuleRhs::Symbol) && @resolver.applicable?(arg.name)
+          count = sym.args.count
+          return arg.name if @resolver.accepts?(arg.name, count)
+
+          raise arg.location.generate_error_message("The argument for '#{sym.name}' is called with #{count} argument#{"s" unless count == 1}. #{@resolver.arity_message(arg.name, count)}")
+        end
         return sym.name if @resolver.applicable?(sym.name)
 
         raise arg.location.generate_error_message("The argument for '#{sym.name}' must be the name of a parameterized rule.")

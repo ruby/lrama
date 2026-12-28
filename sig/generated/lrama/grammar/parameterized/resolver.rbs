@@ -49,6 +49,12 @@ module Lrama
         # @rbs (String name) -> bool
         def applicable?: (String name) -> bool
 
+        # @rbs (String name, Integer count) -> bool
+        def accepts?: (String name, Integer count) -> bool
+
+        # @rbs (String name, Integer count) -> String
+        def arity_message: (String name, Integer count) -> String
+
         # The last definition of a name and arity wins, so a grammar can replace
         # an inline rule of the standard library with an ordinary one.
         #
@@ -100,12 +106,6 @@ module Lrama
 
         # @rbs (Array[Rule] rules, Node::RuleRhs::InstantiateRule instantiate_rule) -> Array[Rule]
         def select_rules: (Array[Rule] rules, Node::RuleRhs::InstantiateRule instantiate_rule) -> Array[Rule]
-
-        # @rbs (Array[Rule] rules) -> Array[Rule]
-        def reject_inline_rules: (Array[Rule] rules) -> Array[Rule]
-
-        # @rbs (Array[Rule] rules, String rule_name) -> Array[Rule]
-        def select_rules_by_name: (Array[Rule] rules, String rule_name) -> Array[Rule]
       end
     end
   end
