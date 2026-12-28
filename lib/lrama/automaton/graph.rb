@@ -4,10 +4,11 @@
 module Lrama
   module Automaton
     Graph = Struct.new(
-      :meta,    #: Meta
-      :symbols, #: Array[SymbolInfo]
-      :rules,   #: Array[String]
-      :states,  #: Array[Node]
+      :meta,      #: Meta
+      :symbols,   #: Array[SymbolInfo]
+      :rules,     #: Array[String]
+      :rule_info, #: Array[RuleInfo]?
+      :states,    #: Array[Node]
       keyword_init: true
     )
 
@@ -21,6 +22,7 @@ module Lrama
       def sort!
         symbols.sort_by!(&:name)
         rules.sort!
+        rule_info&.sort_by!(&:id)
         states.sort_by!(&:id).each(&:sort!)
         self
       end
@@ -38,11 +40,27 @@ module Lrama
       :name,         #: String
       :kind,         #: Symbol
       :display_name, #: String
+      :tag,          #: String?
+      :precedence,   #: String?
+      :printer,      #: String?
+      :destructor,   #: String?
+      keyword_init: true
+    )
+
+    RuleInfo = Struct.new(
+      :id,     #: Integer
+      :key,    #: String
+      :lhs,    #: String
+      :rhs,    #: Array[String]
+      :action, #: String?
+      :prec,   #: String?
       keyword_init: true
     )
 
     Node = Struct.new(
       :id,                #: Integer
+      :report_id,         #: Integer?
+      :items,             #: Array[String]?
       :accessing_symbol,  #: String
       :kernel,            #: Array[String]
       :transitions,       #: Array[Transition]
@@ -65,6 +83,7 @@ module Lrama
       # @rbs () -> void
       def sort!
         kernel.sort!
+        items&.sort!
         transitions.sort_by!(&:symbol)
         reductions.sort_by!(&:rule).each do |reduction|
           reduction.lookahead&.sort!
@@ -80,6 +99,7 @@ module Lrama
       :symbol,   #: String
       :kind,     #: Symbol
       :to,       #: Integer
+      :target,   #: Integer?
       :selected, #: bool
       keyword_init: true
     )

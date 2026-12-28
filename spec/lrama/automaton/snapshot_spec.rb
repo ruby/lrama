@@ -40,6 +40,51 @@ RSpec.describe "Automaton::Snapshot" do
     expect(snapshot.load(JSON.generate(data))).to eq(graph)
   end
 
+  it "stores structured rules with code digests, without the source code" do
+    graph = build_graph("actions.y", text: "%left P\n%%\ns: 'x' %prec P { run_action(); };")
+    json = snapshot.dump(graph)
+    expect(json).not_to include("run_action")
+    expect(JSON.parse(json)).to include("format_version" => 2)
+    expect(snapshot.load(json).rule_info.last).to have_attributes(
+      id: 1, key: "s: 'x'", lhs: "s", rhs: ["'x'"], action: /\A[0-9a-f]{64}\z/, prec: "P"
+    )
+  end
+
+  it "reads v1 snapshots with unknown attributes and keeps their version on round trip" do
+    data["format_version"] = 1
+    data["rules"] = graph.rules
+    data["symbols"].each { |s| s.delete_if { |k, _| %w[tag precedence printer destructor].include?(k) } }
+    data["states"].each do |node|
+      node.delete("report_id")
+      node.delete("items")
+      node["transitions"].each { |edge| edge.delete("target") }
+    end
+    old = snapshot.load(JSON.generate(data))
+    expect(old.rules).to eq(graph.rules)
+    expect(old.rule_info).to be_nil
+    expect(old.states.first.items).to be_nil
+    expect(snapshot.load(snapshot.dump(old))).to eq(old)
+  end
+
+  it "rejects unknown generated targets and invalid rule records" do
+    edge = data["states"].first["transitions"].first
+    edge["target"] = 999
+    expect { snapshot.load(JSON.generate(data)) }.to raise_error(ArgumentError, /state 999/)
+    edge["target"] = nil
+    data["rules"].last["id"] = 0
+    expect { snapshot.load(JSON.generate(data)) }.to raise_error(ArgumentError, /rule ID/)
+    data["rules"].last["rhs"] = [1]
+    expect { snapshot.load(JSON.generate(data)) }.to raise_error(ArgumentError, /rhs/)
+  end
+
+  it "rejects missing names used in rules and reductions" do
+    data["rules"].first["lhs"] = "unknown"
+    expect { snapshot.load(JSON.generate(data)) }.to raise_error(ArgumentError, /symbol/)
+    data["rules"].first["lhs"] = "$accept"
+    data["states"].first["reductions"].first["rule"] = "unknown"
+    expect { snapshot.load(JSON.generate(data)) }.to raise_error(ArgumentError, /rule/)
+  end
+
   it "rejects a different format or version" do
     expect { snapshot.load(JSON.generate(data.merge("format" => "other"))) }.to raise_error(ArgumentError, /format/)
     expect { snapshot.load(JSON.generate(data.merge("format_version" => 999))) }.to raise_error(ArgumentError, /version.*999/)

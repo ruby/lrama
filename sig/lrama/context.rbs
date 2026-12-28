@@ -2,6 +2,7 @@ module Lrama
   class Context
     attr_reader states: States
     def initialize: (States states, ?preserve_unit_rules: bool) -> void
+    def follow_eliminated_unit_rules: (State from_state, State to_state) -> State
     def yyfinal: () -> Integer
     def yylast: () -> Integer
     def yynstates: () -> Integer

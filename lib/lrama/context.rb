@@ -216,6 +216,14 @@ module Lrama
       return a
     end
 
+    # @rbs (State from_state, State to_state) -> State
+    def follow_eliminated_unit_rules(from_state, to_state)
+      while (rule = eliminable_unit_rule(to_state))
+        to_state = from_state.transition(rule.lhs)
+      end
+      to_state
+    end
+
     private
 
     # Compute these
@@ -278,14 +286,6 @@ module Lrama
            state.term_transitions.empty? && state.nterm_transitions.empty? && state.reduces.count == 1
           rule
         end
-    end
-
-    # @rbs (State from_state, State to_state) -> State
-    def follow_eliminated_unit_rules(from_state, to_state)
-      while (rule = eliminable_unit_rule(to_state))
-        to_state = from_state.transition(rule.lhs)
-      end
-      to_state
     end
 
     def terms_count

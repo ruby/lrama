@@ -2,17 +2,19 @@
 
 module Lrama
   module Automaton
-    class Graph < Struct[Meta | Array[SymbolInfo] | Array[String] | Array[Node]]
+    class Graph < Struct[Meta | Array[SymbolInfo] | Array[String] | Array[RuleInfo]? | Array[Node]]
       attr_accessor meta(): Meta
 
       attr_accessor symbols(): Array[SymbolInfo]
 
       attr_accessor rules(): Array[String]
 
+      attr_accessor rule_info(): Array[RuleInfo]?
+
       attr_accessor states(): Array[Node]
 
-      def self.new: (?meta: Meta, ?symbols: Array[SymbolInfo], ?rules: Array[String], ?states: Array[Node]) -> instance
-                  | ({ ?meta: Meta, ?symbols: Array[SymbolInfo], ?rules: Array[String], ?states: Array[Node] }) -> instance
+      def self.new: (?meta: Meta, ?symbols: Array[SymbolInfo], ?rules: Array[String], ?rule_info: Array[RuleInfo]?, ?states: Array[Node]) -> instance
+                  | ({ ?meta: Meta, ?symbols: Array[SymbolInfo], ?rules: Array[String], ?rule_info: Array[RuleInfo]?, ?states: Array[Node] }) -> instance
     end
 
     class Graph
@@ -36,19 +38,48 @@ module Lrama
                   | ({ ?lrama_version: String, ?grammar_file: String, ?lr_type: Symbol, ?defines: Hash[String, String?] }) -> instance
     end
 
-    class SymbolInfo < Struct[String | Symbol]
+    class SymbolInfo < Struct[String | Symbol | String?]
       attr_accessor name(): String
 
       attr_accessor kind(): Symbol
 
       attr_accessor display_name(): String
 
-      def self.new: (?name: String, ?kind: Symbol, ?display_name: String) -> instance
-                  | ({ ?name: String, ?kind: Symbol, ?display_name: String }) -> instance
+      attr_accessor tag(): String?
+
+      attr_accessor precedence(): String?
+
+      attr_accessor printer(): String?
+
+      attr_accessor destructor(): String?
+
+      def self.new: (?name: String, ?kind: Symbol, ?display_name: String, ?tag: String?, ?precedence: String?, ?printer: String?, ?destructor: String?) -> instance
+                  | ({ ?name: String, ?kind: Symbol, ?display_name: String, ?tag: String?, ?precedence: String?, ?printer: String?, ?destructor: String? }) -> instance
     end
 
-    class Node < Struct[Integer | String | Array[String] | Array[Transition] | Array[Reduction] | String? | Array[Conflict] | Array[Resolution] | Integer?]
+    class RuleInfo < Struct[Integer | String | Array[String] | String?]
       attr_accessor id(): Integer
+
+      attr_accessor key(): String
+
+      attr_accessor lhs(): String
+
+      attr_accessor rhs(): Array[String]
+
+      attr_accessor action(): String?
+
+      attr_accessor prec(): String?
+
+      def self.new: (?id: Integer, ?key: String, ?lhs: String, ?rhs: Array[String], ?action: String?, ?prec: String?) -> instance
+                  | ({ ?id: Integer, ?key: String, ?lhs: String, ?rhs: Array[String], ?action: String?, ?prec: String? }) -> instance
+    end
+
+    class Node < Struct[Integer | Integer? | Array[String]? | String | Array[String] | Array[Transition] | Array[Reduction] | String? | Array[Conflict] | Array[Resolution]]
+      attr_accessor id(): Integer
+
+      attr_accessor report_id(): Integer?
+
+      attr_accessor items(): Array[String]?
 
       attr_accessor accessing_symbol(): String
 
@@ -66,8 +97,8 @@ module Lrama
 
       attr_accessor split_from(): Integer?
 
-      def self.new: (?id: Integer, ?accessing_symbol: String, ?kernel: Array[String], ?transitions: Array[Transition], ?reductions: Array[Reduction], ?default_reduction: String?, ?conflicts: Array[Conflict], ?resolutions: Array[Resolution], ?split_from: Integer?) -> instance
-                  | ({ ?id: Integer, ?accessing_symbol: String, ?kernel: Array[String], ?transitions: Array[Transition], ?reductions: Array[Reduction], ?default_reduction: String?, ?conflicts: Array[Conflict], ?resolutions: Array[Resolution], ?split_from: Integer? }) -> instance
+      def self.new: (?id: Integer, ?report_id: Integer?, ?items: Array[String]?, ?accessing_symbol: String, ?kernel: Array[String], ?transitions: Array[Transition], ?reductions: Array[Reduction], ?default_reduction: String?, ?conflicts: Array[Conflict], ?resolutions: Array[Resolution], ?split_from: Integer?) -> instance
+                  | ({ ?id: Integer, ?report_id: Integer?, ?items: Array[String]?, ?accessing_symbol: String, ?kernel: Array[String], ?transitions: Array[Transition], ?reductions: Array[Reduction], ?default_reduction: String?, ?conflicts: Array[Conflict], ?resolutions: Array[Resolution], ?split_from: Integer? }) -> instance
     end
 
     class Node
@@ -78,17 +109,19 @@ module Lrama
       def sort!: () -> void
     end
 
-    class Transition < Struct[String | Symbol | Integer | bool]
+    class Transition < Struct[String | Symbol | Integer | Integer? | bool]
       attr_accessor symbol(): String
 
       attr_accessor kind(): Symbol
 
       attr_accessor to(): Integer
 
+      attr_accessor target(): Integer?
+
       attr_accessor selected(): bool
 
-      def self.new: (?symbol: String, ?kind: Symbol, ?to: Integer, ?selected: bool) -> instance
-                  | ({ ?symbol: String, ?kind: Symbol, ?to: Integer, ?selected: bool }) -> instance
+      def self.new: (?symbol: String, ?kind: Symbol, ?to: Integer, ?target: Integer?, ?selected: bool) -> instance
+                  | ({ ?symbol: String, ?kind: Symbol, ?to: Integer, ?target: Integer?, ?selected: bool }) -> instance
     end
 
     class Reduction < Struct[String | Array[String]?]

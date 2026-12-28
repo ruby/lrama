@@ -106,6 +106,10 @@
       "changes": {},
       "new_node": {
         "id": 5,
+        "report_id": 5,
+        "items": [
+          "expr"
+        ],
         "accessing_symbol": "'-'",
         "kernel": [
           "expr: '-' • expr"
@@ -115,24 +119,28 @@
             "symbol": "'('",
             "kind": "shift",
             "to": 6,
+            "target": null,
             "selected": true
           },
           {
             "symbol": "'-'",
             "kind": "shift",
             "to": 5,
+            "target": null,
             "selected": true
           },
           {
             "symbol": "NUM",
             "kind": "shift",
             "to": 4,
+            "target": null,
             "selected": true
           },
           {
             "symbol": "expr",
             "kind": "goto",
             "to": 8,
+            "target": null,
             "selected": true
           }
         ],
@@ -187,6 +195,10 @@
       "changes": {},
       "new_node": {
         "id": 8,
+        "report_id": 8,
+        "items": [
+          "expr"
+        ],
         "accessing_symbol": "expr",
         "kernel": [
           "expr: '-' expr •",
@@ -201,30 +213,35 @@
             "symbol": "'%'",
             "kind": "shift",
             "to": 15,
+            "target": null,
             "selected": false
           },
           {
             "symbol": "'*'",
             "kind": "shift",
             "to": 13,
+            "target": null,
             "selected": false
           },
           {
             "symbol": "'+'",
             "kind": "shift",
             "to": 11,
+            "target": null,
             "selected": false
           },
           {
             "symbol": "'-'",
             "kind": "shift",
             "to": 12,
+            "target": null,
             "selected": false
           },
           {
             "symbol": "'/'",
             "kind": "shift",
             "to": 14,
+            "target": null,
             "selected": false
           }
         ],
@@ -384,6 +401,10 @@
       "changes": {},
       "new_node": {
         "id": 15,
+        "report_id": 15,
+        "items": [
+          "expr"
+        ],
         "accessing_symbol": "'%'",
         "kernel": [
           "expr: expr '%' • expr"
@@ -393,24 +414,28 @@
             "symbol": "'('",
             "kind": "shift",
             "to": 6,
+            "target": null,
             "selected": true
           },
           {
             "symbol": "'-'",
             "kind": "shift",
             "to": 5,
+            "target": null,
             "selected": true
           },
           {
             "symbol": "NUM",
             "kind": "shift",
             "to": 4,
+            "target": null,
             "selected": true
           },
           {
             "symbol": "expr",
             "kind": "goto",
             "to": 21,
+            "target": null,
             "selected": true
           }
         ],
@@ -624,6 +649,10 @@
       "changes": {},
       "new_node": {
         "id": 21,
+        "report_id": 21,
+        "items": [
+          "expr"
+        ],
         "accessing_symbol": "expr",
         "kernel": [
           "expr: expr '%' expr •",
@@ -638,30 +667,35 @@
             "symbol": "'%'",
             "kind": "shift",
             "to": 15,
+            "target": null,
             "selected": false
           },
           {
             "symbol": "'*'",
             "kind": "shift",
             "to": 13,
+            "target": null,
             "selected": false
           },
           {
             "symbol": "'+'",
             "kind": "shift",
             "to": 11,
+            "target": null,
             "selected": false
           },
           {
             "symbol": "'-'",
             "kind": "shift",
             "to": 12,
+            "target": null,
             "selected": false
           },
           {
             "symbol": "'/'",
             "kind": "shift",
             "to": 14,
+            "target": null,
             "selected": false
           }
         ],

@@ -14,11 +14,20 @@ module Lrama
 
       private
 
-      # @rbs (State state) -> Node
-      def node: (State state) -> Node
+      # @rbs (Lexer::Token::UserCode? code) -> String?
+      def digest: (Lexer::Token::UserCode? code) -> String?
 
-      # @rbs (State::transition action) -> Transition
-      def transition: (State::transition action) -> Transition
+      # @rbs (Grammar::Symbol sym) -> SymbolInfo
+      def symbol_info: (Grammar::Symbol sym) -> SymbolInfo
+
+      # @rbs (Grammar::Rule rule) -> RuleInfo
+      def rule_info: (Grammar::Rule rule) -> RuleInfo
+
+      # @rbs (State state, bool reported) -> Node
+      def node: (State state, bool reported) -> Node
+
+      # @rbs (State state, State::transition action) -> Transition
+      def transition: (State state, State::transition action) -> Transition
 
       # @rbs (State::Action::Reduce action, bool unconditional) -> Reduction
       def reduction: (State::Action::Reduce action, bool unconditional) -> Reduction

@@ -10,7 +10,8 @@ RSpec.describe "Automaton::GraphBuilder" do
     expect(graph.states.size).to eq(18)
     state = graph.states_by_id.fetch(0)
     expect(state).to have_attributes(id: 0, accessing_symbol: "YYEOF", kernel: ["$accept: • list YYEOF"])
-    expect(state.transitions.map(&:to_h)).to eq([{ symbol: "list", kind: :goto, to: 1, selected: true }])
+    expect(state.transitions.map(&:to_h)).to eq([{ symbol: "list", kind: :goto, to: 1, target: nil, selected: true }])
+    expect(state.items).to contain_exactly("$accept", "list")
     expect(state.reductions.map(&:to_h)).to eq([{ rule: "list: ε", lookahead: nil, selected: nil }])
     expect(state.default_reduction).to eq("list: ε")
     expect(graph.symbols.find { |s| s.name == "YYEOF" }.display_name).to eq('"end of file"')
@@ -28,9 +29,20 @@ RSpec.describe "Automaton::GraphBuilder" do
     [false, true].each do |ielr|
       graph = build_graph("unreachable.y", text: source, ielr: ielr)
       kept = build_graph("unreachable.y", text: source, ielr: ielr, defines: { "lr.keep-unreachable-state" => "true" })
-      expect(graph.states).to eq(kept.states)
+      expect(kept.states.map(&:report_id)).to eq(kept.states.map(&:id))
+      expect(graph.states.map(&:report_id).compact).to eq((0...graph.states.count(&:report_id)).to_a)
+      expect(graph.states.map(&:report_id)).to include(nil)
+      expect(graph.states.map(&:kernel)).to eq(kept.states.map(&:kernel))
       expect(graph.states.map(&:default_reduction)).to include("u: v")
     end
+  end
+
+  it "records the actual destination of an eliminated unit rule and its original LR transition" do
+    graph = build_graph("unit.y", text: "%define lr.eliminate-unit-rules true\n%%\ns: t; t: 'x';")
+    edges = graph.states.first.transitions
+    shift = edges.find { |t| t.kind == :shift }
+    expect(shift.target).to eq(edges.find { |t| t.symbol == "s" }.to)
+    expect(graph.states.fetch(shift.to).default_reduction).to eq("t: 'x'")
   end
 
   it "lists the earlier rule first in a reduce/reduce conflict" do
