@@ -1,0 +1,12 @@
+# Generated from lib/lrama/automaton/diff/impact.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+    module Diff
+      module Impact
+        # @rbs (Graph old, Graph current, ?result: Result?, ?scope: Array[String]?, ?mode: Symbol, ?explain: Integer, ?examples: bool) -> change
+        def self.compare: (Graph old, Graph current, ?result: Result?, ?scope: Array[String]?, ?mode: Symbol, ?explain: Integer, ?examples: bool) -> change
+      end
+    end
+  end
+end

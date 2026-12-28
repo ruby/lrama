@@ -1,0 +1,46 @@
+# Generated from lib/lrama/automaton/diff/impact/analysis.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+    module Diff
+      module Impact
+        class Analysis
+          # @rbs (Graph old, Graph current, Result result, Array[String]? scope, Integer explain) -> void
+          def initialize: (Graph old, Graph current, Result result, Array[String]? scope, Integer explain) -> void
+
+          # @rbs (Symbol mode, bool examples) -> change
+          def report: (Symbol mode, bool examples) -> change
+
+          private
+
+          # @rbs (Table table, Symbol side) -> Array[String]
+          def lhs: (Table table, Symbol side) -> Array[String]
+
+          # @rbs () -> change
+          def grammar_changes: () -> change
+
+          # @rbs (Array[change] states) -> change
+          def check_scope: (Array[change] states) -> change
+
+          # @rbs (Integer a, Integer b) -> bool
+          def same_row?: (Integer a, Integer b) -> bool
+
+          # @rbs (StateDiff state) -> change?
+          def state_change: (StateDiff state) -> change?
+
+          # @rbs (StateDiff state, Array[Node] nodes, change changes, bool same) -> change
+          def describe: (StateDiff state, Array[Node] nodes, change changes, bool same) -> change
+
+          # @rbs (Array[String] owners, change changes) -> Symbol
+          def category: (Array[String] owners, change changes) -> Symbol
+
+          # @rbs (Integer a, Integer b) -> Array[change]
+          def lookahead_changes: (Integer a, Integer b) -> Array[change]
+
+          # @rbs (change entry, Array[change] changes) -> void
+          def explain: (change entry, Array[change] changes) -> void
+        end
+      end
+    end
+  end
+end

@@ -30,6 +30,7 @@ module Lrama
         end
 
         class Table
+          attr_reader :eof #: String
           attr_reader :graph #: Graph
           attr_reader :nodes #: Hash[Integer, Node]
           attr_reader :rules #: Hash[String, RuleInfo]
@@ -43,6 +44,8 @@ module Lrama
             @graph = graph
             @nodes = graph.states_by_id
             info = graph.rule_info || raise(ArgumentError, "impact requires a version 2 snapshot")
+            start = info.find { |r| r.lhs == "$accept" }
+            @eof = start&.rhs&.last || raise(ArgumentError, "missing start rule in snapshot")
             @rules = info.map { |r| [r.key, r] }.to_h
             @rows = nodes.transform_values { |node| row(node) }
             @terms = graph.symbols.select { |s| s.kind == :term }.map(&:name)
@@ -75,7 +78,7 @@ module Lrama
 
           # @rbs (Array[Transition] edges) -> Hash[String, Integer]
           def targets(edges)
-            edges.map { |t| [t.symbol, t.target || t.to] }.to_h
+            edges.map { |t| [t.symbol, t.table_target] }.to_h
           end
 
           # @rbs () { (RuleInfo) -> bool } -> void

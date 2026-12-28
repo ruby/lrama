@@ -30,6 +30,8 @@ module Lrama
         end
 
         class Table
+          attr_reader eof: String
+
           attr_reader graph: Graph
 
           attr_reader nodes: Hash[Integer, Node]
