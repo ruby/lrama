@@ -351,6 +351,26 @@ RSpec.describe Lrama::Grammar do
       expect(rules_of(source, "option_pair_A_A")).to eq([[], %w[A A]])
     end
 
+    it 'applies a suffix to the use of a parameterized rule' do
+      source = <<~GRAMMAR
+        %union { int i; }
+        %token <i> A
+        %rule block(X): '{' terminated(X, ';')* '}' ;
+        %%
+        program: preceded('=', A)?[value]<i> block(delimited('(', A, ')')+) { use($value); } ;
+      GRAMMAR
+      expanded = source
+        .sub("terminated(X, ';')*", "list(terminated(X, ';'))")
+        .sub("preceded('=', A)?", "option(preceded('=', A))")
+        .sub("delimited('(', A, ')')+", "nonempty_list(delimited('(', A, ')'))")
+
+      grammars = [source, expanded].map { |text| Lrama::Pipeline.new.build_grammar(text, "suffix.y") }
+      rules = grammars.map do |grammar|
+        grammar.rules.map { |rule| [rule.lhs.id.name, rule.rhs.map { |symbol| symbol.id.name }, rule.translated_code(grammar)] }
+      end
+      expect(rules.fetch(0)).to eq(rules.fetch(1))
+    end
+
     it 'uses the last definition of a rule, inline or not' do
       source = <<~GRAMMAR
         %token A B

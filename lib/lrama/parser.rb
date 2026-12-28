@@ -655,7 +655,7 @@ end
 module Lrama
   class Parser < Racc::Parser
 
-module_eval(<<'...end parser.y/module_eval...', 'parser.y', 627)
+module_eval(<<'...end parser.y/module_eval...', 'parser.y', 657)
 
 include Lrama::Tracer::Duration
 
@@ -773,182 +773,180 @@ end
 ##### State transition tables begin ###
 
 racc_action_table = [
-    99,    99,   100,   100,    87,   148,    50,    50,   176,    49,
-    82,    98,    50,    50,   182,   176,    82,    82,    50,   179,
-   182,   160,    82,    39,   161,   179,   179,    50,    50,    49,
-    49,   179,    82,    78,    50,    50,    49,    49,    82,    78,
-    50,   149,    49,    41,    82,    78,    88,    94,   180,   123,
-   124,   161,   101,   101,   178,   191,   192,   193,   134,   183,
-   186,   178,    50,    43,    49,   183,   186,    94,    21,    22,
+    99,    99,   100,   100,    87,   148,    50,    50,   179,    49,
+    82,    98,    50,    50,   179,   179,    82,    82,    50,   180,
+   179,   160,    82,    39,   161,   180,   180,    50,    50,    49,
+    49,   180,    82,    78,    50,    50,    49,    49,    82,    78,
+    50,   149,    49,    41,    82,    78,    88,    94,   181,   123,
+   124,   161,   101,   101,   178,   192,   193,   194,   134,   183,
+   187,   178,    50,    43,    49,   183,   187,    94,    21,    22,
     23,    24,    25,    26,    27,    28,    29,    44,    30,    31,
     32,    33,    34,    35,    36,    37,    38,    44,    21,    22,
     23,    24,    25,    26,    27,    28,    29,    47,    30,    31,
     32,    33,    34,    35,    36,    37,    38,     4,    54,     5,
-   216,     9,    10,   217,    54,    11,    12,    13,    14,    15,
+   225,     9,    10,   224,    54,    11,    12,    13,    14,    15,
     16,    17,    21,    22,    23,    24,    25,    26,    27,    28,
     29,    54,    30,    31,    32,    33,    34,    35,    36,    37,
-    38,     4,    57,     5,   221,     9,    10,   217,    54,    11,
+    38,     4,    57,     5,    54,     9,    10,    54,    54,    11,
     12,    13,    14,    15,    16,    17,    21,    22,    23,    24,
     25,    26,    27,    28,    29,    54,    30,    31,    32,    33,
-    34,    35,    36,    37,    38,    50,    54,    49,    54,    82,
-    78,    50,    54,    49,    63,    82,   106,    50,    64,    49,
-    65,    82,   106,    50,    66,    49,    67,    82,   106,    50,
-    69,    49,    69,    82,   106,    50,    50,    49,    49,    82,
+    34,    35,    36,    37,    38,    50,    54,    49,    63,    82,
+    78,    50,    64,    49,    65,    82,   106,    50,    66,    49,
+    67,    82,   106,    50,    69,    49,    69,    82,   106,    50,
+    69,    49,    86,    82,   106,    50,    50,    49,    49,    82,
     82,    50,    50,    49,    49,    82,    82,    50,    50,    49,
-    49,    82,    82,    50,    50,    49,   208,    82,    82,    50,
-    50,   208,   208,    82,    82,    50,    69,   208,    86,    82,
-   191,   192,   193,   134,   229,    89,    95,   217,   191,   192,
-   193,    44,    54,    54,   111,   115,   115,    78,   120,   121,
-   128,    44,   130,   134,   137,   141,   146,   147,   130,   152,
-   153,   154,   155,    82,   164,   146,   167,   170,   171,    69,
-   173,   174,   181,   187,   164,   194,   134,    69,   200,   134,
-   164,   134,   211,   134,    69,   174,    69,   218,    69,   134,
-   226,   134,    69,    69 ]
+    49,    82,    82,    50,    50,    49,   179,    82,    82,    50,
+    89,   179,    95,    82,   192,   193,   194,   134,   192,   193,
+   194,   134,   192,   193,   194,   134,   192,   193,   194,   192,
+   193,   194,    44,    54,    54,   111,   115,   115,    78,   120,
+   121,   128,    44,   130,   134,   137,   141,   146,   147,   130,
+   152,   153,   154,   155,    82,   164,   146,   167,   170,   171,
+    69,   173,   174,   182,   188,   164,   134,   199,    69,   134,
+   164,   134,   134,    69,   217,   134,   134,    69,    69,   174,
+    69,    69,    69,    69,   232 ]
 
 racc_action_check = [
     48,    98,    48,    98,    38,   124,   163,    10,   163,    10,
-   163,    48,   169,   188,   169,   188,   169,   188,   199,   163,
-   199,   145,   199,     1,   145,   169,   188,    70,    33,    70,
-    33,   199,    33,    33,    34,   111,    34,   111,    34,    34,
+   163,    48,   169,   189,   169,   189,   169,   189,   202,   163,
+   202,   145,   202,     1,   145,   169,   189,    70,    33,    70,
+    33,   202,    33,    33,    34,   111,    34,   111,    34,    34,
     35,   124,    35,     3,    35,    35,    38,    41,   166,    88,
     88,   166,    48,    98,   163,   175,   175,   175,   175,   169,
-   169,   188,   112,     5,   112,   199,   199,    90,    41,    41,
+   169,   189,   112,     5,   112,   202,   202,    90,    41,    41,
     41,    41,    41,    41,    41,    41,    41,     7,    41,    41,
     41,    41,    41,    41,    41,    41,    41,     8,    90,    90,
     90,    90,    90,    90,    90,    90,    90,     9,    90,    90,
     90,    90,    90,    90,    90,    90,    90,     0,    11,     0,
-   207,     0,     0,   207,    12,     0,     0,     0,     0,     0,
+   214,     0,     0,   214,    12,     0,     0,     0,     0,     0,
      0,     0,     0,     0,     0,     0,     0,     0,     0,     0,
      0,    13,     0,     0,     0,     0,     0,     0,     0,     0,
-     0,     2,    14,     2,   212,     2,     2,   212,    15,     2,
+     0,     2,    14,     2,    15,     2,     2,    21,    22,     2,
      2,     2,     2,     2,     2,     2,     2,     2,     2,     2,
-     2,     2,     2,     2,     2,    21,     2,     2,     2,     2,
-     2,     2,     2,     2,     2,    36,    22,    36,    23,    36,
-    36,    60,    24,    60,    25,    60,    60,    61,    26,    61,
-    27,    61,    61,    62,    28,    62,    29,    62,    62,   107,
-    30,   107,    31,   107,   107,    72,    75,    72,    75,    72,
+     2,     2,     2,     2,     2,    23,     2,     2,     2,     2,
+     2,     2,     2,     2,     2,    36,    24,    36,    25,    36,
+    36,    60,    26,    60,    27,    60,    60,    61,    28,    61,
+    29,    61,    61,    62,    30,    62,    31,    62,    62,   107,
+    32,   107,    37,   107,   107,    72,    75,    72,    75,    72,
     75,    78,   115,    78,   115,    78,   115,   120,   178,   120,
-   178,   120,   178,   186,   194,   186,   194,   186,   194,   200,
-   217,   200,   217,   200,   217,   218,    32,   218,    37,   218,
-   184,   184,   184,   184,   225,    39,    42,   225,   210,   210,
-   210,    44,    52,    57,    68,    71,    73,    79,    80,    87,
-    91,    92,    93,    94,   103,   114,   121,   122,   130,   133,
-   134,   135,   136,   142,   147,   149,   150,   153,   156,   160,
-   161,   162,   168,   172,   174,   176,   177,   180,   182,   185,
-   187,   190,   197,   202,   203,   205,   206,   208,   213,   216,
-   220,   221,   223,   227 ]
+   178,   120,   178,   187,   199,   187,   199,   187,   199,   224,
+    39,   224,    42,   224,   176,   176,   176,   176,   184,   184,
+   184,   184,   185,   185,   185,   185,   215,   215,   215,   216,
+   216,   216,    44,    52,    57,    68,    71,    73,    79,    80,
+    87,    91,    92,    93,    94,   103,   114,   121,   122,   130,
+   133,   134,   135,   136,   142,   147,   149,   150,   153,   156,
+   160,   161,   162,   168,   172,   174,   177,   179,   181,   186,
+   188,   191,   195,   196,   200,   204,   205,   206,   207,   209,
+   210,   211,   218,   219,   228 ]
 
 racc_action_pointer = [
     97,    23,   131,    34,   nil,    56,   nil,    64,    74,    91,
-     4,    92,    98,   115,   137,   132,   nil,   nil,   nil,   nil,
-   nil,   149,   160,   162,   166,   179,   183,   185,   189,   191,
-   192,   194,   228,    25,    31,    37,   172,   233,    -1,   245,
-   nil,    43,   244,   nil,   238,   nil,   nil,   nil,    -5,   nil,
-   nil,   nil,   236,   nil,   nil,   nil,   nil,   237,   nil,   nil,
-   178,   184,   190,   nil,   nil,   nil,   nil,   nil,   246,   nil,
-    24,   247,   202,   248,   nil,   203,   nil,   nil,   208,   249,
-   250,   nil,   nil,   nil,   nil,   nil,   nil,   215,    45,   nil,
-    63,   251,   248,   249,   208,   nil,   nil,   nil,    -4,   nil,
-   nil,   nil,   nil,   262,   nil,   nil,   nil,   196,   nil,   nil,
-   nil,    32,    59,   nil,   259,   209,   nil,   nil,   nil,   nil,
-   214,   261,   221,   nil,    -3,   nil,   nil,   nil,   nil,   nil,
-   255,   nil,   nil,   223,   265,   260,   255,   nil,   nil,   nil,
-   nil,   nil,   266,   nil,   nil,   -24,   nil,   224,   nil,   270,
-   274,   nil,   nil,   221,   nil,   nil,   261,   nil,   nil,   nil,
-   271,   275,   232,     3,   nil,   nil,     3,   nil,   233,     9,
-   nil,   nil,   237,   nil,   234,     3,   241,   231,   215,   nil,
-   279,   nil,   244,   nil,   188,   234,   220,   240,    10,   nil,
-   236,   nil,   nil,   nil,   221,   nil,   nil,   290,   nil,    15,
-   226,   nil,   238,   286,   nil,   246,   288,    65,   253,   nil,
-   196,   nil,    99,   290,   nil,   nil,   244,   227,   232,   nil,
-   283,   246,   nil,   294,   nil,   199,   nil,   295,   nil,   nil,
-   nil ]
+     4,    92,    98,   115,   137,   128,   nil,   nil,   nil,   nil,
+   nil,   131,   132,   149,   160,   173,   177,   179,   183,   185,
+   186,   188,   192,    25,    31,    37,   172,   197,    -1,   230,
+   nil,    43,   230,   nil,   239,   nil,   nil,   nil,    -5,   nil,
+   nil,   nil,   237,   nil,   nil,   nil,   nil,   238,   nil,   nil,
+   178,   184,   190,   nil,   nil,   nil,   nil,   nil,   247,   nil,
+    24,   248,   202,   249,   nil,   203,   nil,   nil,   208,   250,
+   251,   nil,   nil,   nil,   nil,   nil,   nil,   216,    45,   nil,
+    63,   252,   249,   250,   209,   nil,   nil,   nil,    -4,   nil,
+   nil,   nil,   nil,   263,   nil,   nil,   nil,   196,   nil,   nil,
+   nil,    32,    59,   nil,   260,   209,   nil,   nil,   nil,   nil,
+   214,   262,   222,   nil,    -3,   nil,   nil,   nil,   nil,   nil,
+   256,   nil,   nil,   224,   266,   261,   256,   nil,   nil,   nil,
+   nil,   nil,   267,   nil,   nil,   -24,   nil,   225,   nil,   271,
+   275,   nil,   nil,   222,   nil,   nil,   262,   nil,   nil,   nil,
+   272,   276,   233,     3,   nil,   nil,     3,   nil,   234,     9,
+   nil,   nil,   238,   nil,   235,     3,   182,   231,   215,   243,
+   nil,   280,   nil,   nil,   186,   190,   234,   220,   240,    10,
+   nil,   236,   nil,   nil,   nil,   237,   285,   nil,   nil,   221,
+   292,   nil,    15,   nil,   240,   241,   289,   290,   nil,   250,
+   292,   293,   nil,   nil,    65,   194,   197,   nil,   294,   295,
+   nil,   nil,   nil,   nil,   226,   nil,   nil,   nil,   287,   nil,
+   nil,   nil,   nil ]
 
 racc_action_default = [
-    -1,  -135,    -1,  -135,    -8,  -135,   -14,   -12,   -12,  -135,
-  -135,  -135,  -135,  -135,  -135,  -135,   -27,   -28,   -33,   -34,
-   -35,  -135,  -135,  -135,  -135,  -135,  -135,  -135,  -135,  -135,
-   -53,   -53,   -53,  -135,  -135,  -135,  -135,  -135,  -135,  -135,
-    -2,  -135,  -135,   -11,   -12,   -15,   -16,   -19,  -130,   -99,
-  -100,  -129,   -17,   -22,   -90,   -23,   -24,  -135,   -26,   -36,
-  -135,  -135,  -135,   -40,   -41,   -42,   -43,   -44,   -45,   -54,
-  -135,   -46,  -135,   -47,   -48,   -84,   -88,   -89,  -135,   -94,
-   -96,   -97,  -134,   -49,   -50,   -51,   -52,  -135,  -135,   231,
-    -3,    -5,   -12,  -135,   -73,    -9,   -13,   -20,  -130,  -131,
-  -132,  -133,   -18,  -135,   -25,   -29,   -30,   -31,   -37,   -38,
-   -39,  -135,   -55,   -57,   -59,  -135,   -86,   -85,   -93,   -95,
-  -135,  -135,  -135,   -64,  -135,    -4,    -6,    -7,  -127,  -103,
-  -101,  -104,   -74,  -135,  -135,  -135,  -135,   -91,   -32,   -58,
-   -56,   -60,   -81,   -87,   -98,  -135,   -67,   -71,   -65,  -135,
-  -135,  -102,  -108,  -135,   -10,   -21,  -135,   -61,   -82,   -83,
-   -53,  -135,   -63,   -69,   -72,   -75,  -135,  -128,  -105,  -106,
-  -126,   -92,  -135,   -68,   -71,   -73,   -99,   -73,  -135,  -123,
-   -53,  -108,   -99,  -109,   -73,   -73,  -135,   -71,   -70,   -76,
-   -73,  -115,  -116,  -117,  -135,   -79,   -80,  -135,   -66,  -107,
-  -135,  -110,   -73,   -53,  -114,   -62,   -53,  -135,   -99,  -118,
-  -120,  -124,  -135,   -53,  -113,   -77,   -73,  -135,  -135,  -121,
-  -135,   -73,  -111,   -53,  -119,  -135,  -125,   -53,   -78,  -122,
-  -112 ]
+    -1,  -139,    -1,  -139,    -8,  -139,   -14,   -12,   -12,  -139,
+  -139,  -139,  -139,  -139,  -139,  -139,   -27,   -28,   -33,   -34,
+   -35,  -139,  -139,  -139,  -139,  -139,  -139,  -139,  -139,  -139,
+   -53,   -53,   -53,  -139,  -139,  -139,  -139,  -139,  -139,  -139,
+    -2,  -139,  -139,   -11,   -12,   -15,   -16,   -19,  -134,  -100,
+  -101,  -133,   -17,   -22,   -91,   -23,   -24,  -139,   -26,   -36,
+  -139,  -139,  -139,   -40,   -41,   -42,   -43,   -44,   -45,   -54,
+  -139,   -46,  -139,   -47,   -48,   -85,   -89,   -90,  -139,   -95,
+   -97,   -98,  -138,   -49,   -50,   -51,   -52,  -139,  -139,   233,
+    -3,    -5,   -12,  -139,   -73,    -9,   -13,   -20,  -134,  -135,
+  -136,  -137,   -18,  -139,   -25,   -29,   -30,   -31,   -37,   -38,
+   -39,  -139,   -55,   -57,   -59,  -139,   -87,   -86,   -94,   -96,
+  -139,  -139,  -139,   -64,  -139,    -4,    -6,    -7,  -131,  -104,
+  -102,  -105,   -74,  -139,  -139,  -139,  -139,   -92,   -32,   -58,
+   -56,   -60,   -82,   -88,   -99,  -139,   -67,   -71,   -65,  -139,
+  -139,  -103,  -109,  -139,   -10,   -21,  -139,   -61,   -83,   -84,
+   -53,  -139,   -63,   -69,   -72,   -75,  -139,  -132,  -106,  -107,
+  -130,   -93,  -139,   -68,   -71,   -73,   -73,   -73,  -139,  -100,
+  -127,   -53,  -109,  -110,   -73,   -73,   -73,  -139,   -71,   -70,
+   -76,   -73,  -117,  -118,  -119,   -73,   -53,   -80,   -81,  -139,
+  -139,   -66,  -108,  -111,   -73,   -73,   -53,   -53,  -116,   -62,
+   -53,   -53,   -79,  -120,  -139,  -122,  -124,  -128,   -53,   -53,
+  -114,  -115,   -77,   -78,  -139,  -126,  -123,  -125,  -139,  -112,
+  -113,  -121,  -129 ]
 
 racc_goto_table = [
-    70,   105,   105,   105,   133,    51,    45,    46,    97,   116,
-    91,    93,   117,    58,   162,   118,   108,   109,   110,    59,
-    60,    61,    62,   185,   131,   113,   207,    53,    55,    56,
-    71,    73,   212,   169,     1,   190,   145,    74,    83,    84,
-    85,   126,   127,    96,   202,     3,    42,    40,   105,   135,
-   225,    48,   143,   185,   205,   104,    68,   144,   136,   125,
-    93,   151,   199,   138,   166,   114,   139,   140,   102,   157,
-   219,   142,   122,   188,   158,   159,   103,   156,   119,   168,
-   224,   197,   220,   150,   nil,   189,   nil,   195,   nil,   nil,
-   nil,   129,   nil,   nil,   201,   203,   nil,   nil,   nil,   nil,
-   206,   nil,   nil,   nil,   175,   nil,   114,   114,   nil,   nil,
-   184,   nil,   213,   nil,   nil,   nil,   nil,   nil,   nil,   196,
-   nil,   nil,   nil,   nil,   nil,   nil,   223,   204,   nil,   175,
-   172,   227,   nil,   nil,   nil,   210,   nil,   nil,   nil,   nil,
-   184,   210,   nil,   nil,   nil,   nil,   nil,   nil,   nil,   nil,
-   198,   nil,   nil,   nil,   nil,   nil,   nil,   nil,   210,   210,
-   nil,   nil,   nil,   nil,   nil,   nil,   nil,   nil,   nil,   nil,
-   nil,   nil,   nil,   214,   nil,   nil,   215,   nil,   nil,   nil,
-   nil,   nil,   nil,   222,   nil,   nil,   nil,   nil,   nil,   nil,
-   nil,   nil,   nil,   228,   nil,   nil,   nil,   230 ]
+    70,   133,    51,   185,   105,   105,   105,    97,   113,    45,
+    46,    91,    93,    53,    55,    56,   116,   169,   131,   117,
+   186,    58,   118,   108,   109,   110,   162,    59,    60,    61,
+    62,   191,   195,   216,    71,    73,   185,   145,     1,   126,
+   204,   205,     3,   213,    40,   127,    96,   202,    42,   139,
+   140,   105,   135,   186,   102,   151,    48,   136,   216,   143,
+   125,    93,   114,   104,   144,   166,    68,   209,   231,   157,
+   138,   226,   227,    74,    83,    84,    85,   142,   122,   189,
+   158,   159,   190,   196,   197,   103,   156,   119,   168,   214,
+   200,   203,   206,   207,   129,   228,   150,   nil,   210,   nil,
+   nil,   nil,   211,   114,   114,   nil,   nil,   175,   nil,   nil,
+   nil,   218,   219,   184,   nil,   nil,   nil,   nil,   nil,   nil,
+   nil,   nil,   198,   nil,   nil,   nil,   nil,   nil,   nil,   nil,
+   172,   208,   nil,   175,   nil,   nil,   nil,   nil,   nil,   nil,
+   nil,   nil,   nil,   215,   nil,   nil,   184,   nil,   nil,   nil,
+   nil,   201,   nil,   nil,   nil,   nil,   nil,   nil,   nil,   nil,
+   nil,   nil,   nil,   nil,   nil,   nil,   212,   nil,   215,   nil,
+   nil,   nil,   nil,   nil,   nil,   nil,   220,   221,   nil,   nil,
+   222,   223,   nil,   nil,   nil,   nil,   nil,   nil,   229,   230 ]
 
 racc_goto_check = [
-    28,    21,    21,    21,    42,    30,    13,    13,    15,    45,
-     7,    12,    45,    16,    34,    45,    23,    23,    23,    16,
-    16,    16,    16,    40,    51,    29,    39,    17,    17,    17,
-    25,    25,    39,    53,     1,    38,    33,    26,    26,    26,
-    26,     4,     8,    13,    38,     6,     9,     6,    21,    10,
-    39,    14,    45,    40,    34,    16,    24,    45,    15,     7,
-    12,    51,    53,    23,    33,    30,    29,    29,    17,    31,
-    38,    32,    35,    36,    43,    44,    46,    47,    49,    52,
-    54,    55,    56,    57,   nil,    42,   nil,    42,   nil,   nil,
-   nil,    13,   nil,   nil,    42,    42,   nil,   nil,   nil,   nil,
-    42,   nil,   nil,   nil,    21,   nil,    30,    30,   nil,   nil,
-    21,   nil,    42,   nil,   nil,   nil,   nil,   nil,   nil,    21,
-   nil,   nil,   nil,   nil,   nil,   nil,    42,    21,   nil,    21,
-    28,    42,   nil,   nil,   nil,    21,   nil,   nil,   nil,   nil,
-    21,    21,   nil,   nil,   nil,   nil,   nil,   nil,   nil,   nil,
-    28,   nil,   nil,   nil,   nil,   nil,   nil,   nil,    21,    21,
-   nil,   nil,   nil,   nil,   nil,   nil,   nil,   nil,   nil,   nil,
-   nil,   nil,   nil,    28,   nil,   nil,    28,   nil,   nil,   nil,
-   nil,   nil,   nil,    28,   nil,   nil,   nil,   nil,   nil,   nil,
-   nil,   nil,   nil,    28,   nil,   nil,   nil,    28 ]
+    28,    42,    30,    39,    21,    21,    21,    15,    29,    13,
+    13,     7,    12,    17,    17,    17,    45,    53,    51,    45,
+    40,    16,    45,    23,    23,    23,    34,    16,    16,    16,
+    16,    38,    38,    39,    25,    25,    39,    33,     1,     4,
+    38,    38,     6,    55,     6,     8,    13,    53,     9,    29,
+    29,    21,    10,    40,    17,    51,    14,    15,    39,    45,
+     7,    12,    30,    16,    45,    33,    24,    34,    55,    31,
+    23,    38,    38,    26,    26,    26,    26,    32,    35,    36,
+    43,    44,    42,    42,    42,    46,    47,    49,    52,    54,
+    56,    42,    42,    42,    13,    57,    58,   nil,    42,   nil,
+   nil,   nil,    42,    30,    30,   nil,   nil,    21,   nil,   nil,
+   nil,    42,    42,    21,   nil,   nil,   nil,   nil,   nil,   nil,
+   nil,   nil,    21,   nil,   nil,   nil,   nil,   nil,   nil,   nil,
+    28,    21,   nil,    21,   nil,   nil,   nil,   nil,   nil,   nil,
+   nil,   nil,   nil,    21,   nil,   nil,    21,   nil,   nil,   nil,
+   nil,    28,   nil,   nil,   nil,   nil,   nil,   nil,   nil,   nil,
+   nil,   nil,   nil,   nil,   nil,   nil,    28,   nil,    21,   nil,
+   nil,   nil,   nil,   nil,   nil,   nil,    28,    28,   nil,   nil,
+    28,    28,   nil,   nil,   nil,   nil,   nil,   nil,    28,    28 ]
 
 racc_goto_pointer = [
-   nil,    34,   nil,   nil,   -50,   nil,    45,   -31,   -49,    42,
-   -46,   nil,   -30,    -1,    41,   -40,    -2,    16,   nil,   nil,
-   nil,   -59,   nil,   -44,    26,    -1,     4,   nil,   -30,   -45,
-    -5,   -73,   -43,   -85,  -133,   -16,  -101,   nil,  -140,  -168,
-  -146,   nil,   -90,   -68,   -67,   -63,    22,   -60,   nil,    -1,
-   nil,   -69,   -73,  -119,  -137,   -98,  -129,   -45 ]
+   nil,    38,   nil,   nil,   -52,   nil,    42,   -30,   -46,    44,
+   -43,   nil,   -29,     2,    46,   -41,     6,     2,   nil,   nil,
+   nil,   -56,   nil,   -37,    36,     3,    40,   nil,   -30,   -62,
+    -8,   -73,   -37,   -84,  -121,   -10,   -95,   nil,  -144,  -166,
+  -149,   nil,   -93,   -62,   -61,   -56,    31,   -51,   nil,     8,
+   nil,   -75,   -64,  -135,  -110,  -156,   -90,  -122,   -32 ]
 
 racc_goto_default = [
    nil,   nil,     2,    90,   nil,     6,   nil,   nil,   nil,   nil,
    nil,     7,     8,   nil,   nil,   nil,    52,   nil,    18,    19,
     20,    75,   107,   nil,   nil,   nil,   nil,   112,    72,   nil,
-    76,   nil,   nil,   nil,   nil,   nil,   163,   132,   nil,   nil,
+    76,   nil,   nil,   nil,   nil,   nil,   163,   132,   nil,   176,
    177,   165,   nil,    77,   nil,    80,   nil,   nil,    79,    81,
-    92,   nil,   nil,   nil,   209,   nil,   nil,   nil ]
+    92,   nil,   nil,   nil,   nil,   nil,   nil,   nil,   nil ]
 
 racc_reduce_table = [
   0, 0, :racc_error,
@@ -1029,57 +1027,61 @@ racc_reduce_table = [
   1, 94, :_reduce_75,
   3, 94, :_reduce_76,
   5, 94, :_reduce_77,
-  7, 94, :_reduce_78,
-  3, 94, :_reduce_79,
+  5, 94, :_reduce_78,
+  4, 94, :_reduce_79,
   3, 94, :_reduce_80,
+  3, 94, :_reduce_81,
   0, 102, :_reduce_none,
   1, 102, :_reduce_none,
   1, 89, :_reduce_none,
-  1, 103, :_reduce_84,
-  2, 103, :_reduce_85,
-  2, 83, :_reduce_86,
-  3, 83, :_reduce_87,
+  1, 103, :_reduce_85,
+  2, 103, :_reduce_86,
+  2, 83, :_reduce_87,
+  3, 83, :_reduce_88,
   1, 79, :_reduce_none,
   1, 79, :_reduce_none,
-  0, 104, :_reduce_90,
-  0, 105, :_reduce_91,
-  5, 74, :_reduce_92,
-  2, 106, :_reduce_93,
-  1, 107, :_reduce_94,
-  2, 107, :_reduce_95,
-  1, 84, :_reduce_96,
+  0, 104, :_reduce_91,
+  0, 105, :_reduce_92,
+  5, 74, :_reduce_93,
+  2, 106, :_reduce_94,
+  1, 107, :_reduce_95,
+  2, 107, :_reduce_96,
   1, 84, :_reduce_97,
-  3, 84, :_reduce_98,
+  1, 84, :_reduce_98,
+  3, 84, :_reduce_99,
   1, 88, :_reduce_none,
   1, 88, :_reduce_none,
-  1, 109, :_reduce_101,
-  2, 109, :_reduce_102,
+  1, 109, :_reduce_102,
+  2, 109, :_reduce_103,
   2, 61, :_reduce_none,
   2, 61, :_reduce_none,
-  4, 108, :_reduce_105,
-  1, 110, :_reduce_106,
-  3, 110, :_reduce_107,
-  0, 111, :_reduce_108,
-  2, 111, :_reduce_109,
-  3, 111, :_reduce_110,
-  5, 111, :_reduce_111,
-  7, 111, :_reduce_112,
-  4, 111, :_reduce_113,
-  3, 111, :_reduce_114,
+  4, 108, :_reduce_106,
+  1, 110, :_reduce_107,
+  3, 110, :_reduce_108,
+  0, 111, :_reduce_109,
+  2, 111, :_reduce_110,
+  3, 111, :_reduce_111,
+  5, 111, :_reduce_112,
+  5, 111, :_reduce_113,
+  4, 111, :_reduce_114,
+  4, 111, :_reduce_115,
+  3, 111, :_reduce_116,
   1, 96, :_reduce_none,
   1, 96, :_reduce_none,
   1, 96, :_reduce_none,
-  1, 97, :_reduce_118,
-  3, 97, :_reduce_119,
   1, 112, :_reduce_120,
-  2, 112, :_reduce_121,
-  4, 112, :_reduce_122,
-  0, 113, :_reduce_123,
-  0, 114, :_reduce_124,
-  5, 98, :_reduce_125,
-  3, 95, :_reduce_126,
-  0, 115, :_reduce_127,
-  3, 62, :_reduce_128,
+  3, 112, :_reduce_121,
+  1, 113, :_reduce_122,
+  2, 113, :_reduce_123,
+  1, 113, :_reduce_none,
+  2, 113, :_reduce_125,
+  4, 97, :_reduce_126,
+  0, 114, :_reduce_127,
+  0, 115, :_reduce_128,
+  5, 98, :_reduce_129,
+  3, 95, :_reduce_130,
+  0, 116, :_reduce_131,
+  3, 62, :_reduce_132,
   1, 72, :_reduce_none,
   0, 73, :_reduce_none,
   1, 73, :_reduce_none,
@@ -1087,9 +1089,9 @@ racc_reduce_table = [
   1, 73, :_reduce_none,
   1, 101, :_reduce_none ]
 
-racc_reduce_n = 135
+racc_reduce_n = 139
 
-racc_shift_n = 231
+racc_shift_n = 233
 
 racc_token_table = {
   false => 0,
@@ -1270,7 +1272,7 @@ Racc_token_to_s_table = [
   "rule_rhs",
   "named_ref",
   "parameterized_suffix",
-  "parameterized_args",
+  "parameterized_call",
   "action",
   "\"-option@%empty\"",
   "\"-option@named_ref\"",
@@ -1285,6 +1287,7 @@ Racc_token_to_s_table = [
   "\"-many1@;\"",
   "rhs_list",
   "rhs",
+  "parameterized_args",
   "parameterized_arg",
   "@5",
   "@6",
@@ -1922,9 +1925,9 @@ module_eval(<<'.,.,', 'parser.y', 334)
   def _reduce_78(val, _values, result)
               on_action_error("intermediate %prec in a rule", val[1]) if @trailing_prec_seen
           node = Grammar::Node::RuleRhs::InstantiateRule.new(
-            name: val[1].s_value, args: val[3],
-            alias_name: val[5], lhs_tag: val[6],
-            location: merge_locations(val[1].loc, val[4], val[6]&.loc)
+            name: parameterized_rule_name(val[2]), args: [val[1]],
+            alias_name: val[3], lhs_tag: val[4],
+            location: merge_locations(val[1].location, val[2].loc, val[4]&.loc)
           )
           result.append(node)
 
@@ -1934,6 +1937,20 @@ module_eval(<<'.,.,', 'parser.y', 334)
 
 module_eval(<<'.,.,', 'parser.y', 344)
   def _reduce_79(val, _values, result)
+              on_action_error("intermediate %prec in a rule", val[1]) if @trailing_prec_seen
+          node = Grammar::Node::RuleRhs::InstantiateRule.new(
+            name: val[1].name, args: val[1].args,
+            alias_name: val[2], lhs_tag: val[3],
+            location: merge_locations(val[1].location, val[3]&.loc)
+          )
+          result.append(node)
+
+    result
+  end
+.,.,
+
+module_eval(<<'.,.,', 'parser.y', 354)
+  def _reduce_80(val, _values, result)
               node = Grammar::Node::RuleRhs::Action.new(
             code: val[1], alias_name: val[2],
             location: val[1].loc
@@ -1944,8 +1961,8 @@ module_eval(<<'.,.,', 'parser.y', 344)
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 352)
-  def _reduce_80(val, _values, result)
+module_eval(<<'.,.,', 'parser.y', 362)
+  def _reduce_81(val, _values, result)
               on_action_error("multiple %prec in a rule", val[0]) if prec_seen?
           if val[0].empty? || val[0].last.is_a?(Grammar::Node::RuleRhs::Empty)
             @opening_prec_seen = true
@@ -1963,28 +1980,28 @@ module_eval(<<'.,.,', 'parser.y', 352)
   end
 .,.,
 
-# reduce 81 omitted
-
 # reduce 82 omitted
 
 # reduce 83 omitted
 
-module_eval(<<'.,.,', 'parser.y', 390)
-  def _reduce_84(val, _values, result)
-    result = val[1] ? val[1].unshift(val[0]) : val
-    result
-  end
-.,.,
+# reduce 84 omitted
 
-module_eval(<<'.,.,', 'parser.y', 390)
+module_eval(<<'.,.,', 'parser.y', 400)
   def _reduce_85(val, _values, result)
     result = val[1] ? val[1].unshift(val[0]) : val
     result
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 371)
+module_eval(<<'.,.,', 'parser.y', 400)
   def _reduce_86(val, _values, result)
+    result = val[1] ? val[1].unshift(val[0]) : val
+    result
+  end
+.,.,
+
+module_eval(<<'.,.,', 'parser.y', 381)
+  def _reduce_87(val, _values, result)
               result = val[1].map do |id|
             Grammar::Node::Symbol.new(
               id: id, tag: val[0],
@@ -1996,8 +2013,8 @@ module_eval(<<'.,.,', 'parser.y', 371)
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 380)
-  def _reduce_87(val, _values, result)
+module_eval(<<'.,.,', 'parser.y', 390)
+  def _reduce_88(val, _values, result)
               syms = val[2].map do |id|
             Grammar::Node::Symbol.new(
               id: id, tag: val[1],
@@ -2010,57 +2027,57 @@ module_eval(<<'.,.,', 'parser.y', 380)
   end
 .,.,
 
-# reduce 88 omitted
-
 # reduce 89 omitted
 
-module_eval(<<'.,.,', 'parser.y', 396)
-  def _reduce_90(val, _values, result)
+# reduce 90 omitted
+
+module_eval(<<'.,.,', 'parser.y', 406)
+  def _reduce_91(val, _values, result)
               begin_c_declaration("}")
 
     result
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 400)
-  def _reduce_91(val, _values, result)
+module_eval(<<'.,.,', 'parser.y', 410)
+  def _reduce_92(val, _values, result)
               end_c_declaration
 
     result
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 404)
-  def _reduce_92(val, _values, result)
+module_eval(<<'.,.,', 'parser.y', 414)
+  def _reduce_93(val, _values, result)
               result = val[2]
 
     result
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 447)
-  def _reduce_93(val, _values, result)
+module_eval(<<'.,.,', 'parser.y', 457)
+  def _reduce_94(val, _values, result)
     result = val
     result
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 447)
-  def _reduce_94(val, _values, result)
-    result = val[1] ? val[1].unshift(val[0]) : val
-    result
-  end
-.,.,
-
-module_eval(<<'.,.,', 'parser.y', 447)
+module_eval(<<'.,.,', 'parser.y', 457)
   def _reduce_95(val, _values, result)
     result = val[1] ? val[1].unshift(val[0]) : val
     result
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 410)
+module_eval(<<'.,.,', 'parser.y', 457)
   def _reduce_96(val, _values, result)
+    result = val[1] ? val[1].unshift(val[0]) : val
+    result
+  end
+.,.,
+
+module_eval(<<'.,.,', 'parser.y', 420)
+  def _reduce_97(val, _values, result)
               result = val[0].map do |id|
             Grammar::Node::Token.new(
               id: id,
@@ -2072,8 +2089,8 @@ module_eval(<<'.,.,', 'parser.y', 410)
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 419)
-  def _reduce_97(val, _values, result)
+module_eval(<<'.,.,', 'parser.y', 429)
+  def _reduce_98(val, _values, result)
               result = val[0].flat_map do |tag, ids|
             ids.map do |id|
               Grammar::Node::Token.new(
@@ -2088,8 +2105,8 @@ module_eval(<<'.,.,', 'parser.y', 419)
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 431)
-  def _reduce_98(val, _values, result)
+module_eval(<<'.,.,', 'parser.y', 441)
+  def _reduce_99(val, _values, result)
               # result = [{tag: nil, tokens: val[0]}, {tag: val[1], tokens: val[2]}]
           result = val[0].map do |id|
             Grammar::Node::Token.new(
@@ -2108,30 +2125,30 @@ module_eval(<<'.,.,', 'parser.y', 431)
   end
 .,.,
 
-# reduce 99 omitted
-
 # reduce 100 omitted
 
-module_eval(<<'.,.,', 'parser.y', 455)
-  def _reduce_101(val, _values, result)
-    result = val[1] ? val[1].unshift(val[0]) : val
-    result
-  end
-.,.,
+# reduce 101 omitted
 
-module_eval(<<'.,.,', 'parser.y', 455)
+module_eval(<<'.,.,', 'parser.y', 465)
   def _reduce_102(val, _values, result)
     result = val[1] ? val[1].unshift(val[0]) : val
     result
   end
 .,.,
 
-# reduce 103 omitted
+module_eval(<<'.,.,', 'parser.y', 465)
+  def _reduce_103(val, _values, result)
+    result = val[1] ? val[1].unshift(val[0]) : val
+    result
+  end
+.,.,
 
 # reduce 104 omitted
 
-module_eval(<<'.,.,', 'parser.y', 457)
-  def _reduce_105(val, _values, result)
+# reduce 105 omitted
+
+module_eval(<<'.,.,', 'parser.y', 467)
+  def _reduce_106(val, _values, result)
               result = val[3].map do |rhs|
             if rhs.reject {|sym| sym.is_a?(Grammar::Node::RuleRhs::Action) || sym.is_a?(Grammar::Node::RuleRhs::Prec) }.count > 1
               empties = rhs.select { |sym| sym.is_a?(Grammar::Node::RuleRhs::Empty) }
@@ -2151,24 +2168,24 @@ module_eval(<<'.,.,', 'parser.y', 457)
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 476)
-  def _reduce_106(val, _values, result)
+module_eval(<<'.,.,', 'parser.y', 486)
+  def _reduce_107(val, _values, result)
               result = [val[0]]
 
     result
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 480)
-  def _reduce_107(val, _values, result)
+module_eval(<<'.,.,', 'parser.y', 490)
+  def _reduce_108(val, _values, result)
               result = val[0].append(val[2])
 
     result
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 486)
-  def _reduce_108(val, _values, result)
+module_eval(<<'.,.,', 'parser.y', 496)
+  def _reduce_109(val, _values, result)
               reset_precs
           result = []
 
@@ -2176,8 +2193,8 @@ module_eval(<<'.,.,', 'parser.y', 486)
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 491)
-  def _reduce_109(val, _values, result)
+module_eval(<<'.,.,', 'parser.y', 501)
+  def _reduce_110(val, _values, result)
               node = Grammar::Node::RuleRhs::Empty.new(location: val[1].loc)
           result.append(node)
 
@@ -2185,8 +2202,8 @@ module_eval(<<'.,.,', 'parser.y', 491)
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 496)
-  def _reduce_110(val, _values, result)
+module_eval(<<'.,.,', 'parser.y', 506)
+  def _reduce_111(val, _values, result)
               on_action_error("intermediate %prec in a rule", val[1]) if @trailing_prec_seen
           node = Grammar::Node::RuleRhs::Symbol.new(
             token: val[1], alias_name: val[2],
@@ -2198,8 +2215,8 @@ module_eval(<<'.,.,', 'parser.y', 496)
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 505)
-  def _reduce_111(val, _values, result)
+module_eval(<<'.,.,', 'parser.y', 515)
+  def _reduce_112(val, _values, result)
               on_action_error("intermediate %prec in a rule", val[1]) if @trailing_prec_seen
           argument = Grammar::Node::RuleRhs::Symbol.new(
             token: val[1], location: val[1].loc
@@ -2215,13 +2232,13 @@ module_eval(<<'.,.,', 'parser.y', 505)
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 518)
-  def _reduce_112(val, _values, result)
+module_eval(<<'.,.,', 'parser.y', 528)
+  def _reduce_113(val, _values, result)
               on_action_error("intermediate %prec in a rule", val[1]) if @trailing_prec_seen
           node = Grammar::Node::RuleRhs::InstantiateRule.new(
-            name: val[1].s_value, args: val[3],
-            alias_name: val[5], lhs_tag: val[6],
-            location: merge_locations(val[1].loc, val[6]&.loc)
+            name: parameterized_rule_name(val[2]), args: [val[1]],
+            alias_name: val[3], lhs_tag: val[4],
+            location: merge_locations(val[1].location, val[2].loc, val[4]&.loc)
           )
           result.append(node)
 
@@ -2229,8 +2246,22 @@ module_eval(<<'.,.,', 'parser.y', 518)
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 528)
-  def _reduce_113(val, _values, result)
+module_eval(<<'.,.,', 'parser.y', 538)
+  def _reduce_114(val, _values, result)
+              on_action_error("intermediate %prec in a rule", val[1]) if @trailing_prec_seen
+          node = Grammar::Node::RuleRhs::InstantiateRule.new(
+            name: val[1].name, args: val[1].args,
+            alias_name: val[2], lhs_tag: val[3],
+            location: merge_locations(val[1].location, val[3]&.loc)
+          )
+          result.append(node)
+
+    result
+  end
+.,.,
+
+module_eval(<<'.,.,', 'parser.y', 548)
+  def _reduce_115(val, _values, result)
               node = Grammar::Node::RuleRhs::Action.new(
             code: val[1], alias_name: val[2], tag: val[3],
             location: val[1].loc
@@ -2241,8 +2272,8 @@ module_eval(<<'.,.,', 'parser.y', 528)
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 536)
-  def _reduce_114(val, _values, result)
+module_eval(<<'.,.,', 'parser.y', 556)
+  def _reduce_116(val, _values, result)
               on_action_error("multiple %prec in a rule", val[0]) if prec_seen?
           if val[0].empty?
             @opening_prec_seen = true
@@ -2260,28 +2291,28 @@ module_eval(<<'.,.,', 'parser.y', 536)
   end
 .,.,
 
-# reduce 115 omitted
-
-# reduce 116 omitted
-
 # reduce 117 omitted
 
-module_eval(<<'.,.,', 'parser.y', 556)
-  def _reduce_118(val, _values, result)
+# reduce 118 omitted
+
+# reduce 119 omitted
+
+module_eval(<<'.,.,', 'parser.y', 576)
+  def _reduce_120(val, _values, result)
      result = [val[0]]
     result
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 557)
-  def _reduce_119(val, _values, result)
+module_eval(<<'.,.,', 'parser.y', 577)
+  def _reduce_121(val, _values, result)
      result = val[0].append(val[2])
     result
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 562)
-  def _reduce_120(val, _values, result)
+module_eval(<<'.,.,', 'parser.y', 582)
+  def _reduce_122(val, _values, result)
               result = Grammar::Node::RuleRhs::Symbol.new(
             token: val[0], location: val[0].loc
           )
@@ -2290,8 +2321,8 @@ module_eval(<<'.,.,', 'parser.y', 562)
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 568)
-  def _reduce_121(val, _values, result)
+module_eval(<<'.,.,', 'parser.y', 588)
+  def _reduce_123(val, _values, result)
               symbol = Grammar::Node::RuleRhs::Symbol.new(
             token: val[0], location: val[0].loc
           )
@@ -2304,8 +2335,21 @@ module_eval(<<'.,.,', 'parser.y', 568)
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 578)
-  def _reduce_122(val, _values, result)
+# reduce 124 omitted
+
+module_eval(<<'.,.,', 'parser.y', 599)
+  def _reduce_125(val, _values, result)
+              result = Grammar::Node::RuleRhs::InstantiateRule.new(
+            name: parameterized_rule_name(val[1]), args: [val[0]],
+            location: merge_locations(val[0].location, val[1].loc)
+          )
+
+    result
+  end
+.,.,
+
+module_eval(<<'.,.,', 'parser.y', 608)
+  def _reduce_126(val, _values, result)
               result = Grammar::Node::RuleRhs::InstantiateRule.new(
             name: val[0].s_value, args: val[2],
             location: merge_locations(val[0].loc, val[3].loc)
@@ -2315,8 +2359,8 @@ module_eval(<<'.,.,', 'parser.y', 578)
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 587)
-  def _reduce_123(val, _values, result)
+module_eval(<<'.,.,', 'parser.y', 617)
+  def _reduce_127(val, _values, result)
               if prec_seen?
             on_action_error("multiple User_code after %prec", val[0]) if @code_after_prec
             @code_after_prec = true
@@ -2327,39 +2371,39 @@ module_eval(<<'.,.,', 'parser.y', 587)
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 595)
-  def _reduce_124(val, _values, result)
+module_eval(<<'.,.,', 'parser.y', 625)
+  def _reduce_128(val, _values, result)
               end_c_declaration
 
     result
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 599)
-  def _reduce_125(val, _values, result)
+module_eval(<<'.,.,', 'parser.y', 629)
+  def _reduce_129(val, _values, result)
               result = val[2]
 
     result
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 602)
-  def _reduce_126(val, _values, result)
+module_eval(<<'.,.,', 'parser.y', 632)
+  def _reduce_130(val, _values, result)
      result = val[1].s_value
     result
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 607)
-  def _reduce_127(val, _values, result)
+module_eval(<<'.,.,', 'parser.y', 637)
+  def _reduce_131(val, _values, result)
               begin_c_declaration('\Z')
 
     result
   end
 .,.,
 
-module_eval(<<'.,.,', 'parser.y', 611)
-  def _reduce_128(val, _values, result)
+module_eval(<<'.,.,', 'parser.y', 641)
+  def _reduce_132(val, _values, result)
               end_c_declaration
           result = Grammar::Node::EpilogueDecl.new(code: val[2], location: merge_locations(val[0].loc, val[2].loc))
 
@@ -2367,17 +2411,17 @@ module_eval(<<'.,.,', 'parser.y', 611)
   end
 .,.,
 
-# reduce 129 omitted
-
-# reduce 130 omitted
-
-# reduce 131 omitted
-
-# reduce 132 omitted
-
 # reduce 133 omitted
 
 # reduce 134 omitted
+
+# reduce 135 omitted
+
+# reduce 136 omitted
+
+# reduce 137 omitted
+
+# reduce 138 omitted
 
 def _reduce_none(val, _values, result)
   val[0]

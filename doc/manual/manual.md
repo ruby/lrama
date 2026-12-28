@@ -399,7 +399,7 @@ Three suffixes instantiate rules from the standard library:
 | `X*` | `list(X)` |
 | `X+` | `nonempty_list(X)` |
 
-A suffix can appear wherever a symbol can, including in any argument of a parameterized rule. The following rule recognizes a parenthesized, possibly empty sequence of numbers; it is the same as `delimited('(', list(number), ')')`:
+A suffix can appear wherever a symbol can, including in any argument of a parameterized rule. It can also follow a parameterized-rule use, as in `preceded(':', type)?`. The following rule recognizes a parenthesized, possibly empty sequence of numbers; it is the same as `delimited('(', list(number), ')')`:
 
 ```bison
 program: delimited('(', number*, ')') ;
