@@ -330,13 +330,23 @@ rule
           )
           result.append(node)
         }
-    | rule_rhs IDENTIFIER "(" parameterized_args ")" named_ref? TAG?
+    | rule_rhs parameterized_call parameterized_suffix named_ref? TAG?
         {
           on_action_error("intermediate %prec in a rule", val[1]) if @trailing_prec_seen
           node = Grammar::Node::RuleRhs::InstantiateRule.new(
-            name: val[1].s_value, args: val[3],
-            alias_name: val[5], lhs_tag: val[6],
-            location: merge_locations(val[1].loc, val[4], val[6]&.loc)
+            name: parameterized_rule_name(val[2]), args: [val[1]],
+            alias_name: val[3], lhs_tag: val[4],
+            location: merge_locations(val[1].location, val[2].loc, val[4]&.loc)
+          )
+          result.append(node)
+        }
+    | rule_rhs parameterized_call named_ref? TAG?
+        {
+          on_action_error("intermediate %prec in a rule", val[1]) if @trailing_prec_seen
+          node = Grammar::Node::RuleRhs::InstantiateRule.new(
+            name: val[1].name, args: val[1].args,
+            alias_name: val[2], lhs_tag: val[3],
+            location: merge_locations(val[1].location, val[3]&.loc)
           )
           result.append(node)
         }
@@ -514,13 +524,23 @@ rule
           )
           result.append(node)
         }
-    | rhs IDENTIFIER "(" parameterized_args ")" named_ref? TAG?
+    | rhs parameterized_call parameterized_suffix named_ref? TAG?
         {
           on_action_error("intermediate %prec in a rule", val[1]) if @trailing_prec_seen
           node = Grammar::Node::RuleRhs::InstantiateRule.new(
-            name: val[1].s_value, args: val[3],
-            alias_name: val[5], lhs_tag: val[6],
-            location: merge_locations(val[1].loc, val[6]&.loc)
+            name: parameterized_rule_name(val[2]), args: [val[1]],
+            alias_name: val[3], lhs_tag: val[4],
+            location: merge_locations(val[1].location, val[2].loc, val[4]&.loc)
+          )
+          result.append(node)
+        }
+    | rhs parameterized_call named_ref? TAG?
+        {
+          on_action_error("intermediate %prec in a rule", val[1]) if @trailing_prec_seen
+          node = Grammar::Node::RuleRhs::InstantiateRule.new(
+            name: val[1].name, args: val[1].args,
+            alias_name: val[2], lhs_tag: val[3],
+            location: merge_locations(val[1].location, val[3]&.loc)
           )
           result.append(node)
         }
@@ -574,7 +594,17 @@ rule
             location: merge_locations(val[0].loc, val[1].loc)
           )
         }
-    | IDENTIFIER "(" parameterized_args ")"
+    | parameterized_call
+    | parameterized_call parameterized_suffix
+        {
+          result = Grammar::Node::RuleRhs::InstantiateRule.new(
+            name: parameterized_rule_name(val[1]), args: [val[0]],
+            location: merge_locations(val[0].location, val[1].loc)
+          )
+        }
+
+  parameterized_call:
+      IDENTIFIER "(" parameterized_args ")"
         {
           result = Grammar::Node::RuleRhs::InstantiateRule.new(
             name: val[0].s_value, args: val[2],
