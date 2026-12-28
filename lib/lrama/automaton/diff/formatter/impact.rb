@@ -28,10 +28,11 @@ module Lrama
             lines.join("\n") + "\n"
           end
 
-          # @rbs () -> String
-          def html
+          # @rbs (Graph old, Graph current) -> String
+          def html(old, current)
             file = File.expand_path("../../../../../template/impact.html.erb", File.dirname(__FILE__))
-            ERB.render(file, report: @report, sections: sections, states: @states, edges: edges, formatter: self)
+            ERB.render(file, report: @report, sections: sections, states: @states, edges: edges,
+                       groups: nonterminals(old, current), formatter: self)
           end
 
           # @rbs (change state) -> String
@@ -58,6 +59,23 @@ module Lrama
           end
 
           private
+
+          # @rbs (Graph old, Graph current) -> Hash[String, change]
+          def nonterminals(old, current)
+            groups = {} #: Hash[String, change]
+            names = (old.symbols + current.symbols).select { |s| s.kind == :nterm }.map(&:name).uniq
+            @states.each_with_index do |state, i|
+              state[:kernel].map { |item| names.find { |s| item.start_with?("#{s}: ") } }.compact.uniq.each do |name|
+                group = groups[name] ||= { states: [], uses: [] }
+                group[:states] << i
+              end
+            end
+            (Array(old.rule_info) + Array(current.rule_info)).each do |rule|
+              next unless (group = groups[rule.lhs])
+              group[:uses] |= rule.rhs.select { |s| groups.key?(s) && s != rule.lhs }
+            end
+            groups
+          end
 
           # @rbs () -> Hash[[String, Symbol, Integer], Array[Integer]]
           def edges

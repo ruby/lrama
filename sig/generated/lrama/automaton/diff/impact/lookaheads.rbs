@@ -5,7 +5,7 @@ module Lrama
     module Diff
       module Impact
         class Lookaheads
-          type step = [ Integer, Symbol, Array[String] ]
+          type step = [ Integer, Symbol, Array[String], Integer ]
 
           @sets: Hash[Integer, Hash[String, Array[String]]]
 
@@ -16,8 +16,8 @@ module Lrama
           def for_state: (Integer id) -> Hash[String, Array[String]]
 
           # Follow includes edges before reads edges, as in the two passes of the LALR computation.
-          # @rbs (Integer id, String rule, String token) -> String?
-          def explain: (Integer id, String rule, String token) -> String?
+          # @rbs (Integer id, String rule, String token) -> [String, Integer]?
+          def explain: (Integer id, String rule, String token) -> [ String, Integer ]?
         end
       end
     end

@@ -7,7 +7,7 @@ module Lrama
       module Impact
         class Lookaheads
           # @rbs!
-          #   type step = [Integer, Symbol, Array[String]]
+          #   type step = [Integer, Symbol, Array[String], Integer]
           #   @sets: Hash[Integer, Hash[String, Array[String]]]
 
           # @rbs (Table table) -> void
@@ -32,26 +32,26 @@ module Lrama
           end
 
           # Follow includes edges before reads edges, as in the two passes of the LALR computation.
-          # @rbs (Integer id, String rule, String token) -> String?
+          # @rbs (Integer id, String rule, String token) -> [String, Integer]?
           def explain(id, rule, token)
             index = @table.terms.index(token)
             pair = @pairs[id]
             return unless pair && index
 
             queue = [] #: Array[step]
-            @cover.lookback.dig(pair, rule)&.each { |g| queue << [g, :lookback, [rule]] }
+            @cover.lookback.dig(pair, rule)&.each { |g| queue << [g, :lookback, [rule], g] }
             seen = Set.new
-            queue.each do |g, kind, path|
+            queue.each do |g, kind, path, start|
               next unless seen.add?([g, kind == :reads])
               origin = @cover.origins_by_id.fetch(g)
               name = @cover.symbols_by_id.fetch(g)
               path = path + ["#{kind} goto(#{origin.source}, #{name})"]
               dest = @cover.step(origin, name).source
               if @cover.direct.fetch(dest)[index] == 1
-                return (path + ["state #{dest} shifts #{token}"]).join(" -> ")
+                return [(path + ["state #{dest} shifts #{token}"]).join(" -> "), @cover.origins_by_id.fetch(start).source]
               end
-              @cover.includes[g]&.each { |n| queue << [n, :includes, path] } unless kind == :reads
-              @cover.reads[g]&.each { |n| queue << [n, :reads, path] }
+              @cover.includes[g]&.each { |n| queue << [n, :includes, path, start] } unless kind == :reads
+              @cover.reads[g]&.each { |n| queue << [n, :reads, path, start] }
             end
             nil
           end

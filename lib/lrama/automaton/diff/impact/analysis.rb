@@ -173,7 +173,10 @@ module Lrama
               end
               next unless path
 
-              entry[:explanation] = "#{token ? 'NEW' : 'OLD'}: #{path}"
+              side = token ? :new : :old
+              table = token ? @new : @old
+              entry[:lookback] = { side: side, state: path[1], via: table.rules.fetch(delta[:rule]).lhs }
+              entry[:explanation] = "#{side.to_s.upcase}: #{path[0]}"
               @remaining -= 1
               break
             end

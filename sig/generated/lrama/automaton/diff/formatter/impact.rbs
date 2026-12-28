@@ -11,8 +11,8 @@ module Lrama
           # @rbs () -> String
           def text: () -> String
 
-          # @rbs () -> String
-          def html: () -> String
+          # @rbs (Graph old, Graph current) -> String
+          def html: (Graph old, Graph current) -> String
 
           # @rbs (change state) -> String
           def label: (change state) -> String
@@ -21,6 +21,9 @@ module Lrama
           def details: (change state) -> Array[String]
 
           private
+
+          # @rbs (Graph old, Graph current) -> Hash[String, change]
+          def nonterminals: (Graph old, Graph current) -> Hash[String, change]
 
           # @rbs () -> Hash[[String, Symbol, Integer], Array[Integer]]
           def edges: () -> Hash[[ String, Symbol, Integer ], Array[Integer]]

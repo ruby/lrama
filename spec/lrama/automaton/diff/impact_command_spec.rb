@@ -87,6 +87,8 @@ RSpec.describe Lrama::Automaton::Diff::Command do
     expect(diff("--impact").first).not_to include("why:")
     expect(diff("--impact", "--no-lookaheads").first).to include("annotation only 0")
     expect(diff("--explain=1").first.scan("why: NEW").size).to eq(1)
+    html, = diff("--explain", "-f", "html")
+    expect(html).to include("Nonterminal view", "Lookahead propagation", "via a", "via x")
     expect(diff("--explain").first).to include("lookback", "includes", "shifts 'c'", "annotation only 2")
   end
 

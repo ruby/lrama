@@ -22,6 +22,7 @@
   button[aria-pressed=true] { background:var(--in); color:white }
   .edge { margin:.5rem 0; align-items:center }
   .edge a { color:var(--accent); border:1px solid; text-decoration:none }
+  .via { border-bottom:1px dashed var(--same) }
   .edge a:hover { text-decoration:underline }
   table { border-collapse:collapse; width:100%; margin-top:1rem }
   th, td { text-align:left; padding:.5rem; vertical-align:top; border-bottom:1px solid var(--line) }
@@ -52,6 +53,27 @@
 <h2><%= title %></h2>
 <pre><%= h.call(lines.join("\n")) %></pre>
 <% end -%>
+<% unless groups.empty? -%>
+<h2>Nonterminal view</h2>
+<details<%= " open" if groups.size <= 16 %>>
+<summary>Changed states grouped by kernel nonterminal (<%= groups.size %>)</summary>
+<div class="scroll">
+<table>
+<thead><tr><th>Nonterminal</th><th>Table rows</th><th>Annotations</th><th>Uses in this view</th></tr></thead>
+<tbody>
+<% groups.each do |name, group| -%>
+<% changed = group[:states].count { |i| states[i][:table] == :changed } -%>
+<tr>
+  <td class="<%= scope[:declared].include?(name) ? 'in' : '' %>"><code><%= h.call(name) %></code></td>
+  <td><%= changed %></td><td><%= group[:states].size - changed %></td>
+  <td><code><%= h.call(group[:uses].join(", ")) %></code></td>
+</tr>
+<% end -%>
+</tbody>
+</table>
+</div>
+</details>
+<% end -%>
 <% unless edges.empty? -%>
 <h2>Changed transitions</h2>
 <% edges.each do |(symbol, kind, dest), sources| -%>
@@ -64,6 +86,17 @@
 </div>
 <% end -%>
 <% end -%>
+<% if states.any? { |state| state[:lookback] } -%>
+<h2>Lookahead propagation</h2>
+<% states.each_with_index do |state, i| -%>
+<% next unless (origin = state[:lookback]) -%>
+<div class="edge">
+  <span><%= origin[:side].to_s.upcase %> state <%= origin[:state] %></span>
+  <code class="via">via <%= h.call(origin[:via]) %> →</code>
+  <a class="<%= colors[i] %>" href="#state-<%= i %>"><%= formatter.label(state) %></a>
+</div>
+<% end -%>
+<% end -%>
 <h2>Changed states (<span id="count" aria-live="polite"><%= states.size %></span>)</h2>
 <nav aria-label="Filter changed states">
   <button data-filter="all" aria-pressed="true">All</button>
@@ -73,7 +106,7 @@
   <button data-filter="lookahead" aria-pressed="false">Lookahead</button>
 </nav>
 <div class="scroll">
-<table>
+<table id="states">
 <thead><tr><th>Old → new</th><th>Scope</th><th>Change</th><th>Kernel and details</th></tr></thead>
 <tbody>
 <% states.each_with_index do |state, i| -%>
@@ -91,7 +124,7 @@
   const buttons = document.querySelectorAll('button[data-filter]');
   function filter(key) {
     let count = 0;
-    for (const row of document.querySelectorAll('tbody tr')) {
+    for (const row of document.querySelectorAll('#states tbody tr')) {
       row.hidden = key !== 'all' && !row.classList.contains(key);
       if (!row.hidden) count++;
     }

@@ -43,7 +43,7 @@ module Lrama
           case @options.format
           when "json" then JSON.pretty_generate(report) + "\n"
           when "dot" then Formatter::Dot.new(result, old_graph, new_graph, context: @options.context, impact: report).render
-          when "html" then Formatter::Impact.new(report).html
+          when "html" then Formatter::Impact.new(report).html(old_graph, new_graph)
           else Formatter::Impact.new(report).text
           end
         end
