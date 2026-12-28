@@ -78,6 +78,9 @@ module Lrama
       def initial_rule?: () -> bool
 
       # @rbs (Grammar grammar) -> String?
+      def normalized_code: (Grammar grammar) -> String?
+
+      # @rbs (Grammar grammar) -> String?
       def translated_code: (Grammar grammar) -> String?
 
       # @rbs () -> bool

@@ -406,6 +406,12 @@ module Lrama
       @productive_rules_by_symbol.fetch(sym.number) { [] }
     end
 
+    # @rbs () -> Set[Grammar::Symbol]
+    def shared_midrules
+      occurrences = rules.flat_map(&:rhs).select(&:midrule?).group_by(&:itself)
+      occurrences.select { |_symbol, uses| uses.size > 1 }.keys.to_set
+    end
+
     # @rbs (String s_value) -> Array[Rule]
     def select_rules_by_s_value(s_value)
       @rules.select {|rule| rule.lhs.name == s_value }

@@ -122,6 +122,13 @@ module Lrama
       end
 
       # @rbs (Grammar grammar) -> String?
+      def normalized_code(grammar)
+        return nil unless token_code
+
+        Code::RuleAction.new(type: :rule_action, token_code: token_code, rule: self, grammar: grammar).normalized_source
+      end
+
+      # @rbs (Grammar grammar) -> String?
       def translated_code(grammar)
         return nil unless token_code
 

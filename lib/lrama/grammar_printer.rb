@@ -22,12 +22,7 @@ module Lrama
       @logger = logger
       @midrules = {} #: Hash[Grammar::Symbol, Grammar::Rule]
       grammar.rules.each { |rule| @midrules[rule.lhs] = rule if rule.lhs.midrule? }
-      @shared = if @full
-        occurrences = grammar.rules.flat_map(&:rhs).select(&:midrule?).group_by(&:itself)
-        occurrences.select { |_symbol, uses| uses.size > 1 }.keys.to_set
-      else
-        Set.new
-      end
+      @shared = @full ? grammar.shared_midrules : Set.new
       @names = Names.new(grammar, @shared)
     end
 
@@ -227,10 +222,8 @@ module Lrama
 
     # @rbs (Grammar::Rule rule) -> String?
     def action(rule)
-      return unless (token_code = rule.token_code)
-
-      code = Grammar::Code::RuleAction.new(type: :rule_action, token_code: token_code, rule: rule, grammar: @grammar)
-      "{#{code.normalized_source}}"
+      code = rule.normalized_code(@grammar)
+      "{#{code}}" if code
     end
   end
 end

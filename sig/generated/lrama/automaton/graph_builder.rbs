@@ -14,8 +14,8 @@ module Lrama
 
       private
 
-      # @rbs (Lexer::Token::UserCode? code) -> String?
-      def digest: (Lexer::Token::UserCode? code) -> String?
+      # @rbs (String? text) -> String?
+      def digest: (String? text) -> String?
 
       # @rbs (Grammar::Symbol sym) -> SymbolInfo
       def symbol_info: (Grammar::Symbol sym) -> SymbolInfo

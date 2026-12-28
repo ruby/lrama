@@ -23,6 +23,7 @@ module Lrama
       def initialize(grammar)
         @grammar = grammar
         @keys = Normalizer.new(grammar)
+        @shared = grammar.shared_midrules
       end
 
       # @rbs (States states, Meta meta) -> Graph
@@ -38,12 +39,11 @@ module Lrama
 
       private
 
-      # @rbs (Lexer::Token::UserCode? code) -> String?
-      def digest(code)
-        return unless code
+      # @rbs (String? text) -> String?
+      def digest(text)
+        return unless text
 
         # Inline expansion surrounds the inner action with generated source locations.
-        text = code.s_value
         text = text.gsub(/^#line [0-9]+$/, "#line") if text.include?("{ \n#line ")
         Digest::SHA256.hexdigest(text)
       end
@@ -53,15 +53,17 @@ module Lrama
         prec = sym.precedence
         SymbolInfo.new(name: @keys.symbol_key(sym), kind: sym.term? ? :term : :nterm, display_name: sym.display_name,
                        tag: sym.tag&.s_value, precedence: prec && "#{prec.type} #{prec.precedence}",
-                       printer: digest(sym.printer&.token_code), destructor: digest(sym.destructor&.token_code))
+                       printer: digest(sym.printer&.token_code&.s_value), destructor: digest(sym.destructor&.token_code&.s_value))
       end
 
       # @rbs (Grammar::Rule rule) -> RuleInfo
       def rule_info(rule)
         prec = rule.precedence_sym
+        # Match the representation used by --only-preprocess for shared midrule actions.
+        code = @shared.include?(rule.lhs) ? rule.translated_code(@grammar) : rule.normalized_code(@grammar)
         RuleInfo.new(id: rule.id, key: @keys.rule_key(rule), lhs: @keys.symbol_key(rule.lhs),
                      rhs: rule.rhs.map { |sym| @keys.symbol_key(sym) },
-                     action: digest(rule.token_code), prec: prec && @keys.symbol_key(prec))
+                     action: digest(code), prec: prec && @keys.symbol_key(prec))
       end
 
       # @rbs (State state, bool reported) -> Node
