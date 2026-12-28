@@ -5,12 +5,14 @@ module Lrama
   module Automaton
     module Diff
       class Comparator
-        # @rbs (Graph old_graph, Graph new_graph, Matching matching, ?lookaheads: bool) -> void
-        def initialize(old_graph, new_graph, matching, lookaheads: true)
+        # @rbs (Graph old_graph, Graph new_graph, Matching matching, ?lookaheads: bool, ?actions: bool) -> void
+        def initialize(old_graph, new_graph, matching, lookaheads: true, actions: true)
           @old_graph = old_graph
           @new_graph = new_graph
           @matching = matching
           @lookaheads = lookaheads
+          @actions = actions
+          @attributes_known = !old_graph.rule_info.nil? && !new_graph.rule_info.nil?
         end
 
         # @rbs () -> Result
@@ -21,11 +23,35 @@ module Lrama
                                 by_match_kind: @matching.kinds.values.group_by(&:itself).transform_values(&:size),
                                 old_conflicts: conflict_counts(@old_graph), new_conflicts: conflict_counts(@new_graph))
           Result.new(old_meta: @old_graph.meta, new_meta: @new_graph.meta, summary: summary, states: states,
+                     attributes: compare_attributes, attributes_known: @attributes_known,
                      rules: difference(@old_graph.rules, @new_graph.rules),
                      symbols: difference(@old_graph.symbols.map(&:name), @new_graph.symbols.map(&:name)))
         end
 
         private
+
+        # @rbs () -> attributes
+        def compare_attributes
+          old_rules = @old_graph.rule_info
+          new_rules = @new_graph.rule_info
+          return {} unless old_rules && new_rules
+
+          changes = {} #: attributes
+          rules = old_rules.map { |rule| [rule.key, rule] }.to_h
+          new_rules.each do |rule|
+            next unless (old = rules[rule.key])
+            (changes[:action] ||= []) << rule.key if @actions && old.action != rule.action
+            (changes[:prec] ||= []) << rule.key if old.prec != rule.prec
+          end
+          symbols = @old_graph.symbols.map { |sym| [sym.name, sym] }.to_h
+          @new_graph.symbols.each do |sym|
+            next unless (old = symbols[sym.name])
+            %i[tag precedence printer destructor].each do |name|
+              (changes[name] ||= []) << sym.name if old[name] != sym[name]
+            end
+          end
+          changes
+        end
 
         # @rbs () -> Array[StateDiff]
         def compare_states
@@ -92,23 +118,31 @@ module Lrama
             elsif a && !b
               { symbol: symbol, change: :removed, old_to: a.to }
             elsif a && b
-              edge = { symbol: symbol, old_to: a.to, new_to: b.to } #: change
-              if @matching.pairs[a.to] != b.to
-                edge[:change] = :retargeted
-              end
-              if a.selected != b.selected
-                edge[:change] ||= :selection_changed
-                edge[:old_selected] = a.selected
-                edge[:new_selected] = b.selected
-              end
-              if a.kind != b.kind
-                edge[:change] ||= :kind_changed
-                edge[:old_kind] = a.kind
-                edge[:new_kind] = b.kind
-              end
-              edge if edge.key?(:change)
+              compare_edge(a, b)
             end
           end.compact
+        end
+
+        # @rbs (Transition a, Transition b) -> change?
+        def compare_edge(a, b)
+          edge = { symbol: a.symbol, old_to: a.to, new_to: b.to } #: change
+          edge[:change] = :retargeted if @matching.pairs[a.to] != b.to
+          if @attributes_known && (a.target || b.target) && @matching.pairs[a.table_target] != b.table_target
+            edge[:change] ||= :target_changed
+            edge[:old_target] = a.table_target
+            edge[:new_target] = b.table_target
+          end
+          if a.selected != b.selected
+            edge[:change] ||= :selection_changed
+            edge[:old_selected] = a.selected
+            edge[:new_selected] = b.selected
+          end
+          if a.kind != b.kind
+            edge[:change] ||= :kind_changed
+            edge[:old_kind] = a.kind
+            edge[:new_kind] = b.kind
+          end
+          edge if edge.key?(:change)
         end
 
         # @rbs (Array[Reduction] old, Array[Reduction] current) -> Array[change]

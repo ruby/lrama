@@ -16,6 +16,14 @@ RSpec.describe Lrama::Automaton::Diff::Formatter::Text do
     expect(colored.gsub(/\e\[\d+m/, "")).to eq(plain)
   end
 
+  it "shows changes to emitted targets and their actions" do
+    text = "%define lr.eliminate-unit-rules true\n%%\ns: t; t: 'x';"
+    old = build_graph("old.y", text: text)
+    current = build_graph("new.y", text: text.sub("'x'", "'x' { log(); }"))
+    output = described_class.new(compare_graphs(old, current), old, current, color: false).render
+    expect(output).to include("action      changed 1", "~ t: 'x'", "table target 2 -> 1")
+  end
+
   it "omits unchanged states from the details" do
     same = compare_graphs(old_graph, old_graph)
     output = described_class.new(same, old_graph, old_graph, color: false).render

@@ -12,6 +12,19 @@ RSpec.describe Lrama::Automaton::Diff::Formatter::Json do
     check_golden("json", output)
   end
 
+  it "reports changed actions separately and marks missing v1 metadata as unknown" do
+    old = build_graph("old.y", text: "%%\ns: 'x';")
+    current = build_graph("new.y", text: "%%\ns: 'x' { log(); };")
+    result = compare_graphs(old, current)
+    output = described_class.new(result, old, current).render
+    expect(JSON.parse(output).fetch("attributes")).to eq("action" => ["s: 'x'"])
+    old.rule_info = nil
+    result = compare_graphs(old, current)
+    expect(result).not_to be_differs
+    output = described_class.new(result, old, current).render
+    expect(JSON.parse(output).fetch("attributes")).to be_nil
+  end
+
   it "includes the complete snapshot node for added, removed, split and merged states" do
     path = fixture_path("ielr/merged_lookaheads.y")
     lalr = build_graph(path, ielr: false)

@@ -104,6 +104,13 @@ module Lrama
       keyword_init: true
     )
 
+    class Transition
+      # @rbs () -> Integer
+      def table_target
+        target || to
+      end
+    end
+
     Reduction = Struct.new(
       :rule,      #: String
       :lookahead, #: Array[String]?

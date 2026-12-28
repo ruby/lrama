@@ -124,6 +124,11 @@ module Lrama
                   | ({ ?symbol: String, ?kind: Symbol, ?to: Integer, ?target: Integer?, ?selected: bool }) -> instance
     end
 
+    class Transition
+      # @rbs () -> Integer
+      def table_target: () -> Integer
+    end
+
     class Reduction < Struct[String | Array[String]?]
       attr_accessor rule(): String
 

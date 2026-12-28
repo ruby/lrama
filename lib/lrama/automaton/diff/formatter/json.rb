@@ -26,6 +26,7 @@ module Lrama
               summary: summary.to_h,
               rules: @result.rules,
               symbols: @result.symbols,
+              attributes: @result.attributes_known ? @result.attributes : nil,
               states: @result.states.map { |state| state_record(state) },
             }
             JSON.pretty_generate(document) + "\n"

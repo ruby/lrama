@@ -7,6 +7,8 @@ module Lrama
 
       type change = Hash[Symbol, untyped]
 
+      type attributes = Hash[Symbol, Array[String]]
+
       type counts = Hash[Symbol, Integer]
 
       class StateDiff < Struct[Integer? | Symbol | Symbol? | change]
@@ -41,7 +43,7 @@ module Lrama
                     | ({ ?old_states: Integer, ?new_states: Integer, ?by_status: counts, ?by_match_kind: counts, ?old_conflicts: counts, ?new_conflicts: counts }) -> instance
       end
 
-      class Result < Struct[Meta | Summary | differences[String] | Array[StateDiff]]
+      class Result < Struct[Meta | Summary | differences[String] | attributes | bool | Array[StateDiff]]
         attr_accessor old_meta(): Meta
 
         attr_accessor new_meta(): Meta
@@ -52,10 +54,14 @@ module Lrama
 
         attr_accessor symbols(): differences[String]
 
+        attr_accessor attributes(): attributes
+
+        attr_accessor attributes_known(): bool
+
         attr_accessor states(): Array[StateDiff]
 
-        def self.new: (?old_meta: Meta, ?new_meta: Meta, ?summary: Summary, ?rules: differences[String], ?symbols: differences[String], ?states: Array[StateDiff]) -> instance
-                    | ({ ?old_meta: Meta, ?new_meta: Meta, ?summary: Summary, ?rules: differences[String], ?symbols: differences[String], ?states: Array[StateDiff] }) -> instance
+        def self.new: (?old_meta: Meta, ?new_meta: Meta, ?summary: Summary, ?rules: differences[String], ?symbols: differences[String], ?attributes: attributes, ?attributes_known: bool, ?states: Array[StateDiff]) -> instance
+                    | ({ ?old_meta: Meta, ?new_meta: Meta, ?summary: Summary, ?rules: differences[String], ?symbols: differences[String], ?attributes: attributes, ?attributes_known: bool, ?states: Array[StateDiff] }) -> instance
       end
 
       class Result

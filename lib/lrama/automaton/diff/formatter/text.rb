@@ -30,6 +30,11 @@ module Lrama
               lines << "  #{name.to_s.ljust(11)} +#{delta.fetch(:added).size} -#{delta.fetch(:removed).size}"
               lines.concat(set_lines(name, delta))
             end
+            lines << "  attributes  unknown (v1 snapshot)" unless @result.attributes_known
+            @result.attributes.each do |name, keys|
+              lines << "  #{name.to_s.ljust(11)} changed #{keys.size}"
+              keys.each { |key| lines << line(:changed, key) }
+            end
             @result.states.each do |state|
               next if state.status == :unchanged
 
@@ -80,6 +85,9 @@ module Lrama
                          else "-> #{entry.fetch(:new_to)}"
                          end
                 details = ["#{entry[:symbol]}  #{target}"]
+                if entry.key?(:old_target)
+                  details << "table target #{entry[:old_target]} -> #{entry[:new_target]}"
+                end
                 if entry.key?(:old_selected) && entry.key?(:new_selected) && entry[:old_selected] != entry[:new_selected]
                   details << "selected #{entry[:old_selected]} -> #{entry[:new_selected]}"
                 end

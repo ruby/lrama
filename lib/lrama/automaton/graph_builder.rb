@@ -40,7 +40,12 @@ module Lrama
 
       # @rbs (Lexer::Token::UserCode? code) -> String?
       def digest(code)
-        Digest::SHA256.hexdigest(code.s_value) if code
+        return unless code
+
+        # Inline expansion surrounds the inner action with generated source locations.
+        text = code.s_value
+        text = text.gsub(/^#line [0-9]+$/, "#line") if text.include?("{ \n#line ")
+        Digest::SHA256.hexdigest(text)
       end
 
       # @rbs (Grammar::Symbol sym) -> SymbolInfo

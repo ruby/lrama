@@ -22,6 +22,47 @@ RSpec.describe Lrama::Automaton::Diff::Comparator do
     end
   end
 
+  it "distinguishes rule actions and precedence from symbol attributes" do
+    grammar = <<~GRAMMAR
+      %token <int> T
+      %left P
+      %printer { show($$); } T
+      %destructor { drop($$); } T
+      %%
+      s: T %prec P { use($1); };
+    GRAMMAR
+    before = build_graph("base.y", text: grammar)
+    after = build_graph("new.y", text: grammar.sub("use", "copy").sub("%prec P", "").sub("<int>", "<long>")
+      .sub("%left", "%right").sub("show", "print").sub("drop", "free"))
+    result = compare(before, after)
+    expect(result).to be_differs
+    expect(result.attributes).to eq(action: ["s: T"], prec: ["s: T"], tag: ["T"], precedence: ["P"],
+                                    printer: ["T"], destructor: ["T"])
+    expect(result.states.map(&:status).uniq).to eq([:unchanged])
+  end
+
+  it "can exclude action-only changes while still detecting eliminated transitions" do
+    [false, true].each do |eliminate|
+      text = "%define lr.eliminate-unit-rules #{eliminate}\n%%\ns: t; t: 'x';"
+      before = build_graph("before.y", text: text)
+      after = build_graph("after.y", text: text.sub("'x'", "'x' { f(); }"))
+      expect(compare(before, after)).to be_differs
+      result = compare(before, after, actions: false)
+      expect(result.attributes).to be_empty
+      expect(result.differs?).to eq(eliminate)
+      next unless eliminate
+
+      edge = before.states.first.transitions.find { |t| t.kind == :shift }
+      expect(result.states.first.changes[:transitions]).to include(
+        include(symbol: "'x'", old_target: edge.target, new_target: edge.to)
+      )
+    end
+  end
+
+  it "ignores generated line numbers when inline actions move" do
+    expect(compare(base, modified).attributes).to be_empty
+  end
+
   it "finds no LALR/IELR changes in the unsplit sample grammars" do
     %w[calc.y json.y parse.y sql.y].each do |name|
       path = sample_path(name)

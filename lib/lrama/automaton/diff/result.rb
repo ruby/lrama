@@ -7,6 +7,7 @@ module Lrama
       # @rbs!
       #   type differences[T] = { added: Array[T], removed: Array[T] }
       #   type change = Hash[Symbol, untyped]
+      #   type attributes = Hash[Symbol, Array[String]]
       #   type counts = Hash[Symbol, Integer]
 
       StateDiff = Struct.new(
@@ -29,19 +30,21 @@ module Lrama
       )
 
       Result = Struct.new(
-        :old_meta, #: Meta
-        :new_meta, #: Meta
-        :summary,  #: Summary
-        :rules,    #: differences[String]
-        :symbols,  #: differences[String]
-        :states,   #: Array[StateDiff]
+        :old_meta,         #: Meta
+        :new_meta,         #: Meta
+        :summary,          #: Summary
+        :rules,            #: differences[String]
+        :symbols,          #: differences[String]
+        :attributes,       #: attributes
+        :attributes_known, #: bool
+        :states,           #: Array[StateDiff]
         keyword_init: true
       )
 
       class Result
         # @rbs () -> bool
         def differs?
-          states.any? { |state| state.status != :unchanged } ||
+          !attributes.empty? || states.any? { |state| state.status != :unchanged } ||
             rules.values.any? { |list| !list.empty? } || symbols.values.any? { |list| !list.empty? }
         end
       end
