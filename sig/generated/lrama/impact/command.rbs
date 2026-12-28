@@ -11,11 +11,17 @@ module Lrama
 
       private
 
+      # @rbs (Trials trials, Grammar::Symbol symbol) -> Array[report]
+      def changes: (Trials trials, Grammar::Symbol symbol) -> Array[report]
+
       # @rbs () -> [String, Array[String]]
       def parse_options: () -> [ String, Array[String] ]
 
       # @rbs (report data) -> String
       def render: (report data) -> String
+
+      # @rbs (report trial) -> String
+      def render_trial: (report trial) -> String
     end
   end
 end

@@ -9,4 +9,5 @@ module Lrama
 end
 
 require_relative "impact/analysis"
+require_relative "impact/trials"
 require_relative "impact/command"

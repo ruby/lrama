@@ -9,6 +9,7 @@ module Lrama
         @grammar = grammar
         @keys = Automaton::Normalizer.new(grammar)
         @states = states.states_in_creation_order
+        @omitted = @states.reject { |state| states.include?(state) }.map(&:id)
         @follow = states.follow_sets
       end
 
@@ -24,15 +25,15 @@ module Lrama
       def analyze(symbol)
         users = @grammar.rules.reject(&:initial_rule?).select { |rule| rule.rhs.include?(symbol) }
         host = @states.select { |s| s.closure.any? { |i| i.lhs == symbol } }.map(&:id)
-        inner = @states.select { |s| s.kernels.any? { |i| i.lhs == symbol && i.position > 0 } }.map(&:id)
+        inner = @states.select { |s| s.kernels.any? { |i| i.lhs == symbol } }.map(&:id)
         after = @states.select { |s| s.accessing_symbol == symbol }.map(&:id)
         {
-          symbol: @keys.symbol_key(symbol), states: @states.size,
+          symbol: @keys.symbol_key(symbol), states: @states.size, omitted_states: @omitted,
           rules: @grammar.find_rules_by_symbol!(symbol).map { |rule| @keys.rule_key(rule) },
           nullable: symbol.nullable, first: symbol.first_set.map { |s| @keys.symbol_key(s) }.sort,
           used_by: users.map { |rule| @keys.rule_key(rule) }, references: references(symbol),
           regions: { host: host, inner: inner, after: after },
-          lr0_guarantee: guarantee((host + inner).to_set), contexts: contexts(symbol)
+          lr0_guarantee: guarantee(host.to_set), contexts: contexts(symbol)
         }
       end
 
@@ -56,7 +57,7 @@ module Lrama
         result
       end
 
-      # A path avoiding every item of the edited nonterminal preserves its LR(0) kernels.
+      # Every path into an inner state passes through a host, so blocking hosts suffices.
       # @rbs (Set[Integer] blocked) -> report
       def guarantee(blocked)
         seen = Set.new #: Set[Integer]

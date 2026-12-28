@@ -1,0 +1,27 @@
+# Generated from lib/lrama/impact/trials.rb with RBS::Inline
+
+module Lrama
+  module Impact
+    class Trials
+      # @rbs (Grammar grammar, String path) -> void
+      def initialize: (Grammar grammar, String path) -> void
+
+      # @rbs (Grammar::Symbol symbol) -> Array[report]
+      def deletions: (Grammar::Symbol symbol) -> Array[report]
+
+      # @rbs (Grammar::Symbol symbol, String rhs) -> report
+      def addition: (Grammar::Symbol symbol, String rhs) -> report
+
+      private
+
+      # @rbs (Array[Grammar::Rule] rules) -> String
+      def expanded: (Array[Grammar::Rule] rules) -> String
+
+      # @rbs (Grammar grammar) -> [States, Automaton::Graph]
+      def build: (Grammar grammar) -> [ States, Automaton::Graph ]
+
+      # @rbs (Grammar grammar) -> report
+      def compare: (Grammar grammar) -> report
+    end
+  end
+end

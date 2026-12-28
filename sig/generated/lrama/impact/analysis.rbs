@@ -17,7 +17,7 @@ module Lrama
       # @rbs (Grammar::Symbol symbol) -> Array[report]
       def references: (Grammar::Symbol symbol) -> Array[report]
 
-      # A path avoiding every item of the edited nonterminal preserves its LR(0) kernels.
+      # Every path into an inner state passes through a host, so blocking hosts suffices.
       # @rbs (Set[Integer] blocked) -> report
       def guarantee: (Set[Integer] blocked) -> report
 
