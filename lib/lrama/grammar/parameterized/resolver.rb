@@ -65,6 +65,18 @@ module Lrama
           @rules.any? { |rule| rule.name == name && !rule.parameters.empty? }
         end
 
+        # @rbs (String name, Integer count) -> bool
+        def accepts?(name, count)
+          @rules.any? { |rule| rule.name == name && rule.required_parameters_count == count }
+        end
+
+        # @rbs (String name, Integer count) -> String
+        def arity_message(name, count)
+          counts = @rules.select { |rule| rule.name == name && !rule.parameters.empty? }.map(&:required_parameters_count).uniq.sort
+          expected = [counts[0...-1].to_a.join(", "), counts.last.to_s].reject(&:empty?).join(" or ")
+          "`#{name}` takes #{expected} argument#{"s" unless counts == [1]}, but #{count} #{count == 1 ? "is" : "are"} given"
+        end
+
         # The last definition of a name and arity wins, so a grammar can replace
         # an inline rule of the standard library with an ordinary one.
         #
@@ -187,29 +199,14 @@ module Lrama
 
         # @rbs (Array[Rule] rules, Node::RuleRhs::InstantiateRule instantiate_rule) -> Array[Rule]
         def select_rules(rules, instantiate_rule)
-          rules = reject_inline_rules(rules)
-          rules = select_rules_by_name(rules, instantiate_rule.name)
-          rules = rules.select { |rule| rule.required_parameters_count == instantiate_rule.args.count }
-          if rules.empty?
-            raise "Invalid number of arguments. `#{instantiate_rule.name}`"
-          else
-            rules
-          end
-        end
+          name = instantiate_rule.name
+          rules = rules.select { |rule| rule.name == name && !rule.parameters.empty? }
+          raise instantiate_rule.location.generate_error_message("Parameterized rule does not exist. `#{name}`") if rules.empty?
 
-        # @rbs (Array[Rule] rules) -> Array[Rule]
-        def reject_inline_rules(rules)
-          rules.reject(&:inline?)
-        end
+          matched = rules.select { |rule| !rule.inline? && rule.required_parameters_count == instantiate_rule.args.count }
+          return matched unless matched.empty?
 
-        # @rbs (Array[Rule] rules, String rule_name) -> Array[Rule]
-        def select_rules_by_name(rules, rule_name)
-          rules = rules.select { |rule| rule.name == rule_name }
-          if rules.empty?
-            raise "Parameterized rule does not exist. `#{rule_name}`"
-          else
-            rules
-          end
+          raise instantiate_rule.location.generate_error_message("Invalid number of arguments. #{arity_message(name, instantiate_rule.args.count)}")
         end
       end
     end
