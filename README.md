@@ -134,7 +134,23 @@ lrama diff --exit-code base.json parse.y
 
 With `--exit-code`, the command returns 0 for identical automata, 1 for changes
 and 2 for an error. Run `lrama diff --help` for matching and output options.
-To generate a parser from a grammar named `diff`, use `lrama ./diff`.
+### Check the impact of a grammar change
+
+Before editing a nonterminal, inspect its uses and the tokens that can follow
+it. After editing, compare parser actions and check for changes outside the
+edited rules.
+
+```sh
+lrama impact sample/calc.y expr
+lrama diff --impact --explain old.y new.y
+lrama diff --scope --allow=identical,renamed,equivalent,extension old.y new.y
+lrama diff -f html -o impact.html old.y new.y
+```
+
+The verdict covers token sequences. Review changes to action bodies and
+lexer timing separately. See [Analyzing grammar changes](doc/manual/manual.md#analyzing-grammar-changes)
+for the guarantees and exit codes. Use `lrama ./diff` or `lrama ./impact` to
+generate a parser from a file with the same name as a command.
 
 ### Interpret token sequences
 

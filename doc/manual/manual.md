@@ -133,6 +133,7 @@ Other samples in `sample/` are `parse.y` (the minimal file layout), `json.y` (st
 lrama [options] FILE
 lrama [options] - FILE
 lrama diff [options] OLD NEW
+lrama impact [options] GRAMMAR SYMBOL...
 lrama interpret [options] GRAMMAR [SENTENCE_FILE]
 lrama random-sentence [options] GRAMMAR
 lrama interpret-error [options] GRAMMAR
@@ -865,7 +866,14 @@ $ lrama --graph-snapshot=base.json -o /dev/null parse.y
 $ lrama diff --exit-code base.json parse.y
 ```
 
-A snapshot is a JSON object with `"format": "lrama-graph"` and `"format_version": 1`. It records the Lrama version, the grammar file, the LR type and the `-D` values, then the symbols, the rules, and each state with its kernel items, transitions, reductions with lookaheads, default reduction, conflicts, precedence resolutions, and, for IELR(1), the state it was split from. Lists are sorted, so a snapshot changes only when the automaton does.
+Version 2 snapshots use `"format": "lrama-graph"` and `"format_version": 2`.
+They record symbols, structured rules, precedence, kernel items, transitions,
+reductions, conflicts and IELR splits. They include the state numbers used
+by parser reports and the transition targets after unit rule elimination.
+Actions, printers and destructors are stored as digests. Named references
+use their positional equivalents. Plain `diff` still reads version 1 and
+reports missing attributes as unknown. Impact analysis requires version 2
+or the grammar source on both sides.
 
 ### Diff options
 
@@ -876,12 +884,13 @@ A snapshot is a JSON object with `"format": "lrama-graph"` and `"format_version"
 | `--old-lr-type=TYPE`, `--new-lr-type=TYPE` | Build that side as `lalr` or `ielr`, whatever the grammar declares. |
 | `--match=LIST` | The strategies used to pair states, from `kernel`, `isocore`, `path` and `similar`. The default is all four. See below. |
 | `--similarity=RATIO` | The minimum kernel similarity, from 0 to 1, for the `similar` strategy. The default is 0.5. |
-| `-f FORMAT`, `--format=FORMAT` | `text` (the default), `json`, or `dot`. |
+| `-f FORMAT`, `--format=FORMAT` | `text` (the default), `json`, `dot`, or `html`. HTML enables impact analysis. |
 | `-o FILE`, `--output=FILE` | Write the result to `FILE` instead of standard output. |
 | `--[no-]lookaheads` | Include changes in reduction lookaheads. On by default. |
-| `--context=N` | For `dot`, also draw the unchanged states within `N` transitions of a changed state. The default is 1; `-1` draws every state. |
+| `--context=N` | For `dot`, also draw the unchanged states within `N` transitions of a changed state. The default is 0. Use `-1` to draw every state. |
 | `--[no-]color` | Color the `text` output. On by default when writing to a terminal. |
-| `--exit-code` | Exit with status 1 when the automata differ. |
+| `--no-actions` | Ignore changes to rule action bodies. Changes to generated transition targets still count. |
+| `--exit-code` | Exit with status 1 for any difference, including changes to action bodies and symbol attributes. |
 | `-h`, `--help` | Print the option summary and exit. |
 
 For a side that is a snapshot, Lrama ignores the define and LR-type options and prints a warning.
@@ -908,6 +917,84 @@ Lines starting with `+`, `-` and `~` are additions, removals and modifications. 
 ### Exit status
 
 `lrama diff` exits with 0 on success, whether or not the automata differ, and with 2 on an error. With `--exit-code`, it exits with 1 when the automata differ.
+
+## Analyzing grammar changes
+
+### Before editing a nonterminal
+
+```sh
+lrama impact sample/calc.y expr
+lrama impact -f json sample/calc.y list expr
+lrama impact --what-if sample/calc.y expr
+lrama impact --add="expr '+' NUM" sample/calc.y expr
+```
+
+`lrama impact GRAMMAR SYMBOL...` lists each nonterminal's rules, direct
+uses, semantic value references, nullable status and FIRST set. Each
+context shows the state before and after the nonterminal and the tokens
+that can follow it there. JSON includes state lists for the start of a rule
+(`host`), progress through it (`inner`) and transitions on the symbol (`after`).
+
+The LR(0) bound assumes that only this nonterminal's productions change
+and productivity stays the same. States reachable from the initial state
+without entering a host keep their item sets and transitions. The bound
+applies before IELR splitting. Lookaheads and conflicts can change outside
+this region.
+
+Use `--what-if` to try deleting each alternative separately. Use `--add=RHS`
+with a single nonterminal to try adding an alternative. Lrama expands
+the grammar in memory and rebuilds the tables for each trial. Expansion
+can reorder midrule actions, so each trial uses the expanded grammar as
+its baseline. Compare the actual files before merging a change.
+
+### After editing a grammar
+
+```sh
+lrama diff --impact --explain old.y new.y
+lrama diff -f html -o impact.html old.y new.y
+lrama diff --scope=expr,list --allow=identical,renamed,equivalent,extension old.y new.y
+```
+
+`--impact` reports grammar changes, differences in table rows, and changes
+in the timing of lookahead reads. A different lookahead set can still
+produce the same row when the default reduction absorbs the change.
+The HTML report lets you filter these annotations separately from changed
+rows and follow transitions to individual states. For machine-readable
+results, use `--impact -f json` and inspect `language.verdict`, `scope` and
+`states`. The state list includes graph IDs and the corresponding
+`old_report` and `new_report` numbers from `--report`.
+
+| Verdict | What the comparison establishes |
+| --- | --- |
+| `identical` | The same table actions, allowing for state renumbering. |
+| `renamed` | The same actions after renaming nonterminals. |
+| `equivalent` | Both parsers preserve the other's accepted inputs and shift and reduction sequences. |
+| `extension` | NEW preserves every input accepted by OLD and its parse. |
+| `restriction` | OLD preserves every input accepted by NEW and its parse. |
+| `changed` | Neither direction was proved. Inspect the reported state pairs and examples. |
+
+The directional checks exclude error recovery. A one-way proof does
+not establish that the accepted language grew or shrank strictly.
+All checks assume a fixed token sequence. Review semantic code and
+lexer interactions separately. Lrama replays candidate examples on both
+tables. Its bounded search can miss a distinguishing input.
+
+These options enable impact analysis.
+
+| Option | Effect |
+| --- | --- |
+| `--scope[=LIST]` | Exit with 1 if a row changes outside the listed nonterminals. The default scope uses the left-hand sides of added and removed rules. A state is in scope if a kernel or closure item on either side belongs to one of these nonterminals. Annotations alone pass. |
+| `--allow=LIST` | Exit with 1 unless the verdict appears in this comma-separated list. |
+| `--explain[=N]` | Trace changed lookaheads outside the scope back to a shift in up to N states. The default limit is 3. |
+| `--[no-]examples` | Enable or disable the search for example token sequences. Enabled by default. |
+| `--ignore-unit-rules` | Allow a nonterminal used only through unit rules on one side to stand for its parent. |
+| `--structural[=empty]` | Match reductions by stack structure, allowing one-sided unit reductions. With `empty`, also allow one-sided empty reductions. |
+
+The last two modes relax the reduction sequence check. Review the paired
+and skipped actions. For changed tables with unit rules already eliminated,
+use the default named comparison. The scope and verdict checks are
+independent. Combining either with `--exit-code` still fails on any diff.
+Invalid inputs or options exit with 2.
 
 ## Syntax diagrams
 
@@ -1270,7 +1357,7 @@ Lrama reads the Bison grammar format and generates a Bison-style C parser, but i
 | `%define lr.eliminate-unit-rules` | Lrama extension. |
 | Syntax error diagnostics (`--error-messages`) | Lrama extension. |
 | Syntax diagrams, `--only-preprocess` | Lrama extension. |
-| `lrama diff`, `lrama interpret`, `lrama random-sentence` | Lrama extension. |
+| `lrama diff`, `lrama impact`, `lrama interpret`, `lrama random-sentence` | Lrama extension. |
 
 To move a grammar from Bison to Lrama, generate the parser with `-W`, compare the conflict counts with `%expect`, compare the `.output` reports of both tools, and run the project's parser tests, including tests of syntax errors.
 
