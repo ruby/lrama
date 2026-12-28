@@ -27,7 +27,10 @@ RSpec.describe Lrama::Automaton::Diff::Command do
   it "uses the default scope for reports and requires opt-in to fail the build" do
     out, status = diff("--impact")
     expect(status).to eq(0)
-    expect(out).to include("verdict: extension", "scope: a", "example: 'b'", "State", "error recovery")
+    expect(out).to include("verdict: extension", "scope: a", "example: 'b'", "State", "error recovery",
+                           "Grammar", "Automaton and tables", "Accepted inputs", "Scope check", "inside scope")
+    expect(diff("--no-examples").first).to include("verdict: extension")
+    expect(diff("--no-examples").first).not_to include("example:")
     expect(diff("--scope", "--allow=extension,identical").last).to eq(0)
     expect(diff("--scope=s").last).to eq(1)
     expect(diff("--scope=a", "--allow=restriction").last).to eq(1)
@@ -76,10 +79,26 @@ RSpec.describe Lrama::Automaton::Diff::Command do
   it "colors scope changes in DOT and includes explanatory paths in text" do
     allow(self).to receive(:before).and_return("s: a 'b'; a: x; x: 'x';")
     allow(self).to receive(:after).and_return("s: a 'b' | a 'c'; a: x; x: 'x';")
-    expect(diff("--scope", "-f", "dot")).to match([include('color="orange"', 'color="blue"'), 0])
+    dot, status = diff("--scope", "-f", "dot")
+    expect(status).to eq(0)
+    expect(dot).to include('color="orange"', 'color="blue"', " -> ", "'c'")
+    expect(dot).not_to include("n0 [")
+    expect(diff("--scope", "-f", "dot", "--context=-1").first).to include("n0 [")
+    expect(diff("--impact").first).not_to include("why:")
     expect(diff("--impact", "--no-lookaheads").first).to include("annotation only 0")
     expect(diff("--explain=1").first.scan("why: NEW").size).to eq(1)
     expect(diff("--explain").first).to include("lookback", "includes", "shifts 'c'", "annotation only 2")
+  end
+
+  it "links both removed and added transitions to the state table" do
+    allow(self).to receive(:before).and_return("s: 'a' | 'b';")
+    allow(self).to receive(:after).and_return("s: 'a' | 'c';")
+    html, status = diff("-f", "html")
+    expect(status).to eq(0)
+    expect(html).to include("Changed transitions", "(added)", "(removed)")
+    anchors = html.scan(/href="#(state-\d+)"/).flatten
+    expect(anchors.size).to eq(4)
+    anchors.each { |id| expect(html).to include(%(id="#{id}")) }
   end
 
   it "escapes grammar contents in standalone HTML" do
