@@ -18,6 +18,11 @@ module Lrama
           # Follow includes edges before reads edges, as in the two passes of the LALR computation.
           # @rbs (Integer id, String rule, String token) -> [String, Integer]?
           def explain: (Integer id, String rule, String token) -> [ String, Integer ]?
+
+          private
+
+          # @rbs (Integer id) -> String
+          def label: (Integer id) -> String
         end
       end
     end

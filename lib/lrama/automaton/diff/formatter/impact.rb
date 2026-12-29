@@ -8,9 +8,12 @@ module Lrama
     module Diff
       module Formatter
         class Impact
-          # @rbs (change report) -> void
-          def initialize(report)
+          # @rbs (change report, Graph old, Graph current) -> void
+          def initialize(report, old, current)
             @report = report
+            @old = old
+            @new = current
+            @nodes = { old: old.states_by_id, new: current.states_by_id } #: Hash[Symbol, Hash[Integer, Node]]
             @grammar = report[:grammar]
             @language = report[:language]
             @scope = report[:scope]
@@ -28,11 +31,11 @@ module Lrama
             lines.join("\n") + "\n"
           end
 
-          # @rbs (Graph old, Graph current) -> String
-          def html(old, current)
+          # @rbs () -> String
+          def html
             file = File.expand_path("../../../../../template/impact.html.erb", File.dirname(__FILE__))
             ERB.render(file, report: @report, sections: sections, states: @states, edges: edges,
-                       groups: nonterminals(old, current), formatter: self)
+                       groups: nonterminals, formatter: self)
           end
 
           # @rbs (change state) -> String
@@ -40,12 +43,18 @@ module Lrama
             "#{state[:old_report] || '-'} -> #{state[:new_report] || '-'}"
           end
 
+          # Graph IDs also count the states left out of the parser. Show the numbers of --report.
+          # @rbs (Symbol side, Integer? id) -> String
+          def number(side, id)
+            id ? @nodes.fetch(side).fetch(id).report_label : "-"
+          end
+
           # @rbs (change state) -> Array[String]
           def details(state)
             lines = state[:kernel].map { |item| "  #{item}" }
             changes = state[:changes]
             changes[:transitions]&.each do |t|
-              lines << "  #{t[:symbol]}: #{t[:change]} #{t[:old_target] || t[:old_to] || '-'} -> #{t[:new_target] || t[:new_to] || '-'}"
+              lines << "  #{t[:symbol]}: #{t[:change]} #{number(:old, t[:old_target] || t[:old_to])} -> #{number(:new, t[:new_target] || t[:new_to])}"
             end
             changes[:lookaheads]&.each do |d|
               tokens = d[:added].map { |t| "+#{t}" } + d[:removed].map { |t| "-#{t}" }
@@ -60,17 +69,17 @@ module Lrama
 
           private
 
-          # @rbs (Graph old, Graph current) -> Hash[String, change]
-          def nonterminals(old, current)
+          # @rbs () -> Hash[String, change]
+          def nonterminals
             groups = {} #: Hash[String, change]
-            names = (old.symbols + current.symbols).select { |s| s.kind == :nterm }.map(&:name).uniq
+            names = (@old.symbols + @new.symbols).select { |s| s.kind == :nterm }.map(&:name).uniq
             @states.each_with_index do |state, i|
               state[:kernel].map { |item| names.find { |s| item.start_with?("#{s}: ") } }.compact.uniq.each do |name|
                 group = groups[name] ||= { states: [], uses: [] }
                 group[:states] << i
               end
             end
-            (Array(old.rule_info) + Array(current.rule_info)).each do |rule|
+            (Array(@old.rule_info) + Array(@new.rule_info)).each do |rule|
               next unless (group = groups[rule.lhs])
               group[:uses] |= rule.rhs.select { |s| groups.key?(s) && s != rule.lhs }
             end
@@ -141,26 +150,26 @@ module Lrama
             @language[:paired]&.each { |a, b| lines << "  paired: #{a} -> #{b}" }
             @language[:ignored_old]&.each { |rule| lines << "  ignored in OLD: #{rule}" }
             @language[:ignored_new]&.each { |rule| lines << "  ignored in NEW: #{rule}" }
-            lines.concat(direction("OLD to NEW", @language[:forward]))
-            lines.concat(direction("NEW to OLD", @language[:reverse]))
+            lines.concat(direction("OLD to NEW", @language[:forward], :old, :new))
+            lines.concat(direction("NEW to OLD", @language[:reverse], :new, :old))
             @language[:examples]&.each do |e|
               lines << "  example: #{e[:tokens].join(' ')} (OLD #{e[:old]}, NEW #{e[:new]}, first difference at action #{e[:first_difference]})"
             end
             lines << "  lookahead timing changes: #{@language[:timing].size}"
             @language[:timing].each do |t|
-              lines << "  state #{t[:old_id]} -> #{t[:new_id]}: #{t[:reads_before_reduce]} reads before reducing #{t[:rule]}#{' [has action]' if t[:action]}"
+              lines << "  state #{number(:old, t[:old_id])} -> #{number(:new, t[:new_id])}: #{t[:reads_before_reduce]} reads before reducing #{t[:rule]}#{' [has action]' if t[:action]}"
             end
             lines
           end
 
-          # @rbs (String title, Array[change] violations) -> Array[String]
-          def direction(title, violations)
+          # @rbs (String title, Array[change] violations, Symbol source, Symbol target) -> Array[String]
+          def direction(title, violations, source, target)
             return ["  #{title}: proved on the tables"] if violations.empty?
             groups = violations.group_by { |v| [v[:source], v[:target]] }
             lines = ["  #{title}: not proved (#{groups.size} state pairs)"]
             groups.each_value do |group|
               v = group.first
-              lines << "    state #{v[:source]} / #{v[:target]} on #{v[:symbol]}: #{v[:expected]} / #{v[:actual]}"
+              lines << "    state #{number(source, v[:source])} / #{number(target, v[:target])} on #{v[:symbol]}: #{v[:expected]} / #{v[:actual]}"
             end
             lines
           end

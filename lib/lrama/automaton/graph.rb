@@ -73,6 +73,11 @@ module Lrama
     )
 
     class Node
+      # @rbs () -> String
+      def report_label
+        report_id&.to_s || "omitted"
+      end
+
       # @rbs () -> Array[Hash[Symbol, untyped]]
       def conflict_entries
         conflicts.flat_map do |conflict|

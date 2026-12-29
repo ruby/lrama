@@ -91,7 +91,7 @@
 <% states.each_with_index do |state, i| -%>
 <% next unless (origin = state[:lookback]) -%>
 <div class="edge">
-  <span><%= origin[:side].to_s.upcase %> state <%= origin[:state] %></span>
+  <span><%= origin[:side].to_s.upcase %> state <%= formatter.number(origin[:side], origin[:state]) %></span>
   <code class="via">via <%= h.call(origin[:via]) %> →</code>
   <a class="<%= colors[i] %>" href="#state-<%= i %>"><%= formatter.label(state) %></a>
 </div>

@@ -962,7 +962,8 @@ The HTML report lets you filter these annotations separately from changed
 rows and follow transitions to individual states. For machine-readable
 results, use `--impact -f json` and inspect `language.verdict`, `scope` and
 `states`. The state list includes graph IDs and the corresponding
-`old_report` and `new_report` numbers from `--report`.
+`old_report` and `new_report` numbers from `--report`. Text and HTML reports
+and the `explanation` strings use the numbers from `--report`.
 
 | Verdict | What the comparison establishes |
 | --- | --- |

@@ -5,25 +5,29 @@ module Lrama
     module Diff
       module Formatter
         class Impact
-          # @rbs (change report) -> void
-          def initialize: (change report) -> void
+          # @rbs (change report, Graph old, Graph current) -> void
+          def initialize: (change report, Graph old, Graph current) -> void
 
           # @rbs () -> String
           def text: () -> String
 
-          # @rbs (Graph old, Graph current) -> String
-          def html: (Graph old, Graph current) -> String
+          # @rbs () -> String
+          def html: () -> String
 
           # @rbs (change state) -> String
           def label: (change state) -> String
+
+          # Graph IDs also count the states left out of the parser. Show the numbers of --report.
+          # @rbs (Symbol side, Integer? id) -> String
+          def number: (Symbol side, Integer? id) -> String
 
           # @rbs (change state) -> Array[String]
           def details: (change state) -> Array[String]
 
           private
 
-          # @rbs (Graph old, Graph current) -> Hash[String, change]
-          def nonterminals: (Graph old, Graph current) -> Hash[String, change]
+          # @rbs () -> Hash[String, change]
+          def nonterminals: () -> Hash[String, change]
 
           # @rbs () -> Hash[[String, Symbol, Integer], Array[Integer]]
           def edges: () -> Hash[[ String, Symbol, Integer ], Array[Integer]]
@@ -40,8 +44,8 @@ module Lrama
           # @rbs () -> Array[String]
           def language: () -> Array[String]
 
-          # @rbs (String title, Array[change] violations) -> Array[String]
-          def direction: (String title, Array[change] violations) -> Array[String]
+          # @rbs (String title, Array[change] violations, Symbol source, Symbol target) -> Array[String]
+          def direction: (String title, Array[change] violations, Symbol source, Symbol target) -> Array[String]
 
           # @rbs () -> Array[String]
           def scope: () -> Array[String]

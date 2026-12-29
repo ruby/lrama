@@ -10,7 +10,7 @@ RSpec.describe Lrama::Automaton::Diff::Command do
     Dir.mktmpdir do |dir|
       paths = [before, after].each_with_index.map do |rules, i|
         path = File.join(dir, "#{i}.y")
-        File.write(path, "%%\n#{rules}")
+        File.write(path, rules.include?("%%") ? rules : "%%\n#{rules}")
         path
       end
       output = File.join(dir, "diff")
@@ -90,6 +90,21 @@ RSpec.describe Lrama::Automaton::Diff::Command do
     html, = diff("--explain", "-f", "html")
     expect(html).to include("Nonterminal view", "Lookahead propagation", "via a", "via x")
     expect(diff("--explain").first).to include("lookback", "includes", "shifts 'c'", "annotation only 2")
+  end
+
+  context "when precedence leaves states out of the parser" do
+    let(:before) { "%left 'a'\n%%\ns: 'b' t 'a' | 'b' 'a' u | 'c' v; t: %empty %prec 'a'; u: 'b' | 'd'; v: 'd' | 'd' 'e';" }
+    let(:after) { before.sub("'c' v;", "'c' v | 'd' v 'a';").sub("'d' 'e';", "'d' 'e' | 'd' 'e' 'f';") }
+
+    it "uses the state numbers of --report throughout the text and HTML reports" do
+      states = JSON.parse(diff("--impact", "-f", "json").first).fetch("states")
+      expect(states).to include(include("old" => 13, "old_report" => 9, "new" => 15, "new_report" => 11),
+                                include("old" => nil, "new" => 9, "new_report" => 8))
+      text, = diff("--explain", "--scope=s")
+      expect(text).to include("State 9 -> 11 ", "State - -> 8 ", "v: added - -> 8\n", "state 11 / 9 on 'f'",
+                              "state 9 -> 11: NEW reads", "goto(3, v) -> state 8 shifts 'a'")
+      expect(diff("--explain", "-f", "html").first).to include("v: added - -&gt; 8", "state 11 / 9 on")
+    end
   end
 
   it "links both removed and added transitions to the state table" do

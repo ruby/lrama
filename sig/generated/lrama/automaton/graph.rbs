@@ -102,6 +102,9 @@ module Lrama
     end
 
     class Node
+      # @rbs () -> String
+      def report_label: () -> String
+
       # @rbs () -> Array[Hash[Symbol, untyped]]
       def conflict_entries: () -> Array[Hash[Symbol, untyped]]
 

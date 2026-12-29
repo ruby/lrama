@@ -45,15 +45,22 @@ module Lrama
               next unless seen.add?([g, kind == :reads])
               origin = @cover.origins_by_id.fetch(g)
               name = @cover.symbols_by_id.fetch(g)
-              path = path + ["#{kind} goto(#{origin.source}, #{name})"]
+              path = path + ["#{kind} goto(#{label(origin.source)}, #{name})"]
               dest = @cover.step(origin, name).source
               if @cover.direct.fetch(dest)[index] == 1
-                return [(path + ["state #{dest} shifts #{token}"]).join(" -> "), @cover.origins_by_id.fetch(start).source]
+                return [(path + ["state #{label(dest)} shifts #{token}"]).join(" -> "), @cover.origins_by_id.fetch(start).source]
               end
               @cover.includes[g]&.each { |n| queue << [n, :includes, path, start] } unless kind == :reads
               @cover.reads[g]&.each { |n| queue << [n, :reads, path, start] }
             end
             nil
+          end
+
+          private
+
+          # @rbs (Integer id) -> String
+          def label(id)
+            @table.nodes.fetch(id).report_label
           end
         end
       end
