@@ -19,14 +19,15 @@ module Lrama
 
           # @rbs () -> Hash[String, String]?
           def match
-            return unless @old.rows.size == @new.rows.size
+            return unless parser_states(@old) == parser_states(@new)
             return unless @old.terms.sort == @new.terms.sort
             return {} if @old.rows == @new.rows
 
             pair(0, 0)
             @queue.each { |a, b| compare(@old.rows.fetch(a), @new.rows.fetch(b)) }
-            return unless @pending.empty?
-            return unless @states.size == @old.rows.size && @states.values.uniq.size == @states.size
+            return unless @states.values.uniq.size == @states.size
+
+            bind_unused_gotos
             return unless @rules.values.uniq.size == @rules.size && @symbols.values.uniq.size == @symbols.size
 
             @symbols.reject { |a, b| a == b }
@@ -37,6 +38,35 @@ module Lrama
           private
 
           class Mismatch < StandardError; end
+
+          # @rbs (Table table) -> Integer
+          def parser_states(table)
+            table.nodes.values.count(&:report_id)
+          end
+
+          # The parser never follows a goto of a nonterminal it never reduces.
+          # Such a goto needs a consistent name, but its target does not matter.
+          # @rbs () -> void
+          def bind_unused_gotos
+            left = unused_gotos(@old, @states.keys, @symbols.keys)
+            right = unused_gotos(@new, @states.values, @symbols.values)
+            raise Mismatch unless left.transform_values(&:size) == right.transform_values(&:size)
+
+            left.each do |rows, names|
+              others = right.fetch(rows)
+              (names - others).zip(others - names) { |a, b| @symbols[a] = b || raise(Mismatch) }
+            end
+          end
+
+          # Group the nonterminals by the positions of the rows with their gotos.
+          # @rbs (Table table, Array[Integer] ids, Array[String] bound) -> Hash[Array[Integer], Array[String]]
+          def unused_gotos(table, ids, bound)
+            rows = Hash.new { |hash, name| hash[name] = [] } #: Hash[String, Array[Integer]]
+            ids.each_with_index do |id, i|
+              (table.rows.fetch(id).gotos.keys - bound).each { |name| rows[name] << i }
+            end
+            rows.keys.group_by { |name| rows.fetch(name) }
+          end
 
           # @rbs (Integer a, Integer? b) -> void
           def pair(a, b)

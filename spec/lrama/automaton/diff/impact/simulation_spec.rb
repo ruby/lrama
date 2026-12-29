@@ -25,6 +25,29 @@ RSpec.describe Lrama::Automaton::Diff::Impact::Simulation do
     expect(result[:forward]).to be_empty
   end
 
+  it "infers renames when a disabled shift leaves states out of the parser" do
+    text = "%token a b c d e\n%left a\n%%\ns: b t a | b a u | c v; t: %empty %prec a; u: b | d; v: d | d e;\n%%\n"
+    old, renamed, reordered = [text, text.gsub("v", "w"), text.sub("d | d e", "d e | d")].map do |source|
+      Lrama::Automaton::Diff::Impact::Table.new(build_graph("omitted.y", text: source))
+    end
+    expect(old.nodes.values.count { |node| node.report_id.nil? }).to be > 0
+    expect(described_class.new(old, renamed).compare).to include(verdict: "renamed", renames: {"v" => "w"})
+    expect(described_class.new(old, reordered).compare).to include(verdict: "identical", renames: {})
+  end
+
+  it "infers renames of nonterminals whose unit rules are eliminated" do
+    text = "%define lr.eliminate-unit-rules true\n%token a b\n%%\ns: x b; x: y; y: a;\n%%\n"
+    before, after = [text, text.gsub("y;", "z;").sub("y:", "z:")].map do |source|
+      Lrama::Automaton::Diff::Impact::Table.new(build_graph("unit.y", text: source))
+    end
+    expect(described_class.new(before, after).compare).to include(verdict: "renamed", renames: {"y" => "z"})
+  end
+
+  it "infers renames of nonterminals whose reductions lose every conflict" do
+    old = "s: y z b %prec b | s c | b s; x: %empty | b; y: b x b | b; z: s | x;"
+    expect(compare(old, old.gsub(/\by\b/, "w"))).to include(verdict: "renamed", renames: {"y" => "w"})
+  end
+
   it "rejects inconsistent renames and changes to terminal names" do
     expect(compare("s: a x | b x; x: c;", "s: a y | b z; y: c; z: c;")[:verdict]).to eq("changed")
     expect(compare("s: a;", "s: b;")[:verdict]).to eq("changed")

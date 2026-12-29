@@ -16,6 +16,18 @@ module Lrama
           class Mismatch < StandardError
           end
 
+          # @rbs (Table table) -> Integer
+          def parser_states: (Table table) -> Integer
+
+          # The parser never follows a goto of a nonterminal it never reduces.
+          # Such a goto needs a consistent name, but its target does not matter.
+          # @rbs () -> void
+          def bind_unused_gotos: () -> void
+
+          # Group the nonterminals by the positions of the rows with their gotos.
+          # @rbs (Table table, Array[Integer] ids, Array[String] bound) -> Hash[Array[Integer], Array[String]]
+          def unused_gotos: (Table table, Array[Integer] ids, Array[String] bound) -> Hash[Array[Integer], Array[String]]
+
           # @rbs (Integer a, Integer? b) -> void
           def pair: (Integer a, Integer? b) -> void
 
