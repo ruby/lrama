@@ -1,0 +1,25 @@
+# Generated from lib/lrama/automaton/diff/formatter/impact_dot.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+    module Diff
+      module Formatter
+        class ImpactDot < Impact
+          # @rbs () -> String
+          def render: () -> String
+
+          private
+
+          # @rbs () -> Array[Array[Integer]]
+          def node_groups: () -> Array[Array[Integer]]
+
+          # @rbs (Integer index, Integer count) -> String
+          def node: (Integer index, Integer count) -> String
+
+          # @rbs (Hash[Integer, Integer] ids) -> Array[String]
+          def lookbacks: (Hash[Integer, Integer] ids) -> Array[String]
+        end
+      end
+    end
+  end
+end

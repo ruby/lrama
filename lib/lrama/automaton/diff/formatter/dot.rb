@@ -37,13 +37,13 @@ module Lrama
               node = state.new_id ? @new_nodes.fetch(state.new_id) : @old_nodes.fetch(state.old_id)
               old = state.old_id ? @old_labels.fetch(state.old_id) : "-"
               current = state.new_id ? @new_labels.fetch(state.new_id) : "-"
-              label = ["#{old} → #{current}", *node.kernel].map { |s| escape(s) }.join("\\l")
+              label = ["#{old} → #{current}", *node.kernel].map { |s| Dot.escape(s) }.join("\\l")
               lines << %(  #{id} [label="#{label}\\l"#{style(state.status)}];)
             end
             edges.each do |from, to, symbol, change|
               next unless visible.include?(from) && visible.include?(to)
 
-              lines << %(  #{from} -> #{to} [label="#{escape(symbol)}"#{style(change)}];)
+              lines << %(  #{from} -> #{to} [label="#{Dot.escape(symbol)}"#{style(change)}];)
             end
             (lines << "}").join("\n") + "\n"
           end
@@ -98,7 +98,7 @@ module Lrama
           end
 
           # @rbs (String text) -> String
-          def escape(text)
+          def self.escape(text)
             text.gsub(/["\\]/) { |char| "\\#{char}" }.gsub("\n", "\\n")
           end
 

@@ -44,7 +44,8 @@ module Lrama
         def render_impact(report, old, current)
           case @options.format
           when "json" then JSON.pretty_generate(report) + "\n"
-          when "dot" then raise InputError, "use text or JSON for impact reports"
+          when "html" then Formatter::ImpactHtml.new(report, old, current).html
+          when "dot" then Formatter::ImpactDot.new(report, old, current).render
           else Formatter::Impact.new(report, old, current).text
           end
         end

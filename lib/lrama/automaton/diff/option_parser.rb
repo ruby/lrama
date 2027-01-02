@@ -38,7 +38,7 @@ module Lrama
           @old_defines = {}
           @new_defines = {}
           @stages = Matcher::STAGES
-          @context = 1
+          @context = 0
           @similarity = 0.5
           @examples = true
           @lookaheads = true
@@ -84,11 +84,11 @@ module Lrama
               @scope = parse_scope(v) if v
             end
             o.separator "Output:"
-            o.on("-f", "--format=FORMAT", %w[text json dot], "report format (text, json or dot)") { |v| @format = v }
+            o.on("-f", "--format=FORMAT", %w[text json dot html], "report format (text, json, dot or html)") { |v| @format = v }
             o.on("-o", "--output=FILE", "write report to FILE") { |v| @output = v }
             o.on("--no-actions", "ignore changes to rule action bodies") { @actions = false }
             o.on("--[no-]lookaheads", "include reduction lookahead changes") { |v| @lookaheads = v }
-            o.on("--context=N", Integer, "show DOT neighbors within N steps (default 1, -1 for all)") do |v|
+            o.on("--context=N", Integer, "show DOT neighbors within N steps (default 0, -1 for all)") do |v|
               raise ::OptionParser::InvalidArgument, v.to_s if v < -1
               @context = v
             end
@@ -97,6 +97,7 @@ module Lrama
             o.on("-h", "--help", "show this help") { puts o; exit 0 }
           end
           paths = parser.parse(argv)
+          @impact = true if @format == "html"
           raise ::OptionParser::InvalidArgument, parser.banner unless paths.size == 2
           @old_path, @new_path = paths.fetch(0), paths.fetch(1)
         end

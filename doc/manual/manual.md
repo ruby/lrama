@@ -878,7 +878,7 @@ Snapshots record both the original transitions and any targets changed by unit r
 | `--old-lr-type=TYPE`, `--new-lr-type=TYPE` | Build that side as `lalr` or `ielr`, whatever the grammar declares. |
 | `--match=LIST` | The strategies used to pair states, from `kernel`, `isocore`, `path` and `similar`. The default is all four. See below. |
 | `--similarity=RATIO` | The minimum kernel similarity, from 0 to 1, for the `similar` strategy. The default is 0.5. |
-| `-f FORMAT`, `--format=FORMAT` | `text` (the default), `json`, or `dot`. |
+| `-f FORMAT`, `--format=FORMAT` | `text` (the default), `json`, `dot` or `html`. HTML enables the impact report. |
 | `--impact` | Summarize parser behavior and group affected states by nonterminal. |
 | `--scope[=LIST]` | Check that table changes stay within the edited nonterminals or a comma-separated list. |
 | `--allow=VERDICT` | Require a particular parser verdict or a stronger one. |
@@ -887,7 +887,7 @@ Snapshots record both the original transitions and any targets changed by unit r
 | `-o FILE`, `--output=FILE` | Write the result to `FILE` instead of standard output. |
 | `--[no-]lookaheads` | Include reduction lookahead details by default. Hiding them still checks the selected parser actions. |
 | `--no-actions` | Ignore changes to rule action bodies. Changes to parser transitions caused by unit rule elimination still count. |
-| `--context=N` | For `dot`, also draw the unchanged states within `N` transitions of a changed state. The default is 1; `-1` draws every state. |
+| `--context=N` | For ordinary `dot` output, include unchanged neighbors up to `N` transitions away. The default is 0. Use `-1` for all states or `1` for the previous default. |
 | `--[no-]color` | Color the `text` output. On by default when writing to a terminal. |
 | `--exit-code` | Exit with status 1 when the comparison finds a difference. |
 | `-h`, `--help` | Print the option summary and exit. |
@@ -924,6 +924,8 @@ Use `--impact` to review an edit before deciding what CI should enforce. Each in
 ```shell
 $ git show HEAD:grammar.y > old.y
 $ lrama diff --impact old.y grammar.y
+$ lrama diff -f html -o impact.html old.y grammar.y
+$ lrama diff --impact -f dot old.y grammar.y | dot -Tsvg -o impact.svg
 ```
 
 For example, suppose you add `q Z` to the alternatives for `s` in this grammar.
@@ -965,6 +967,10 @@ Use `lrama diff --allow=extension old.y grammar.y` when adding syntax. It accept
 The checks use token sequences. They do not execute the lexer or semantic actions, and the directional checks exclude error recovery. Review action changes and changes in when the parser reads the next token separately, especially when an action modifies lexer state.
 
 Lrama replays candidate token sequences on both tables. The search is bounded, so an empty list of examples gives no guarantee. A structural comparison can also show how rules correspond after a refactoring that adds unit or empty reductions. This advisory result never satisfies `--allow` on its own.
+
+#### Reading the report
+
+The HTML report lets you filter affected states and follow links from changed transitions to individual rows. The impact DOT graph groups similar changes in large reports and uses dashed links to explain lookahead propagation. For automation, `--impact -f json` emits `lrama-impact` version 1. Use `language.verdict` for preservation and `scope.outside` for the number of changed rows outside the scope.
 
 ### Exit status
 

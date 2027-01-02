@@ -1,0 +1,14 @@
+# Generated from lib/lrama/automaton/diff/formatter/impact_html.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+    module Diff
+      module Formatter
+        class ImpactHtml < Impact
+          # @rbs () -> String
+          def html: () -> String
+        end
+      end
+    end
+  end
+end

@@ -6,16 +6,24 @@ module Lrama
     module Diff
       module Formatter
         class Impact
+          # @rbs!
+          #   @states: Array[change]
+          #   @report: change
+          #   @ids: Hash[Symbol, Hash[Integer, Integer]]
+
           # @rbs (change report, Graph old, Graph current) -> void
           def initialize(report, old, current)
             @report = report
-            @old = old
-            @new = current
+            @states = report[:states] #: Array[change]
+            @ids = Hash.new do |ids, side|
+              index = {} #: Hash[Integer, Integer]
+              @states.each_with_index { |state, i| index[state[side]] = i if state[side] }
+              ids[side] = index
+            end
             @labels = { old: old.state_labels, new: current.state_labels }
             @grammar = report[:grammar]
             @language = report[:language]
             @scope = report[:scope]
-            @states = report[:states] #: Array[change]
           end
 
           # @rbs () -> String
@@ -40,8 +48,8 @@ module Lrama
             lines = state[:kernel].map { |item| "  #{item}" }
             changes = state[:changes]
             changes[:transitions]&.each do |edge|
-              from = number(:old, edge[:old_target] || edge[:old_to])
-              to = number(:new, edge[:new_target] || edge[:new_to])
+              from = number(:old, target(edge, :old))
+              to = number(:new, target(edge, :new))
               lines << "  #{edge[:symbol]}: #{edge[:change]} #{from} -> #{to}"
             end
             changes[:lookaheads]&.each do |delta|
@@ -55,16 +63,42 @@ module Lrama
             lines
           end
 
+          # @rbs (change origin) -> Integer?
+          def source(origin)
+            @ids[origin[:side]][origin[:state]]
+          end
+
+          # @rbs () -> Hash[[String, Symbol, Integer], Array[Integer]]
+          def transitions
+            groups = {} #: Hash[[String, Symbol, Integer], Array[Integer]]
+            @states.each_with_index do |state, i|
+              state[:changes][:transitions]&.each do |edge|
+                kind = edge[:change]
+                next unless [:added, :removed, :retargeted, :target_changed].include?(kind)
+                side = kind == :removed ? :old : :new
+                id = target(edge, side)
+                dest = id && @ids[side][id]
+                (groups[[edge[:symbol], kind, dest]] ||= []) << i if dest
+              end
+            end
+            groups
+          end
+
           private
 
-          # @rbs () -> Hash[String, Array[String]]
-          def sections
+          # @rbs (change edge, Symbol side) -> Integer?
+          def target(edge, side)
+            side == :old ? (edge[:old_target] || edge[:old_to]) : (edge[:new_target] || edge[:new_to])
+          end
+
+          # @rbs (?include_states: bool) -> Hash[String, Array[String]]
+          def sections(include_states: true)
             result = { "Impact" => summary }
             if @language[:verdict] == "renamed"
               result["Renamed nonterminals"] = @language[:renames].map { |old, current| "  #{old} -> #{current}" }
               return result
             end
-            outside = @states.reject { |s| s[:in_scope] }
+            outside = include_states ? @states.reject { |s| s[:in_scope] } : [] #: Array[change]
             unless outside.empty?
               result["Outside scope"] = outside.flat_map do |s|
                 ["  State #{label(s)} [#{s[:status]}, table #{s[:table]}, #{s[:class]}]", *details(s)]
@@ -75,7 +109,9 @@ module Lrama
               result["Structural comparison (advisory)"] = structural(reference)
             end
             result["Examples of inputs parsed differently"] = examples unless Array(@language[:examples]).empty?
-            result["Changed states by nonterminal"] = groups unless @states.empty?
+            if include_states && !@states.empty?
+              result["Changed states by nonterminal"] = nonterminals.map { |name, ids| "  #{name}  #{ids.size}" }
+            end
             result
           end
 
@@ -138,10 +174,9 @@ module Lrama
           def direction(title, violations, source, target)
             return ["  #{title}: proved on the tables"] if violations.empty?
 
-            groups = violations.group_by { |v| [v[:source], v[:target]] }
+            groups = violations.uniq { |v| [v[:source], v[:target]] }
             lines = ["  #{title}: not proved (#{groups.size} state pairs)"]
-            groups.values.first(5).each do |group|
-              v = group.first
+            groups.first(5).each do |v|
               pair = "#{number(source, v[:source])} / #{number(target, v[:target])}"
               lines << "    state #{pair} on #{v[:symbol]}: #{v[:expected]} / #{v[:actual]}"
             end
@@ -149,10 +184,13 @@ module Lrama
             lines
           end
 
-          # @rbs () -> Array[String]
-          def groups
-            counts = @states.flat_map { |s| s[:owners] }.group_by(&:itself).transform_values(&:size)
-            counts.sort_by { |name, count| [-count, name] }.map { |name, count| "  #{name}  #{count}" }
+          # @rbs () -> Hash[String, Array[Integer]]
+          def nonterminals
+            groups = {} #: Hash[String, Array[Integer]]
+            @states.each_with_index do |state, i|
+              state[:owners].each { |name| (groups[name] ||= []) << i }
+            end
+            groups.sort_by { |name, members| [-members.size, name] }.to_h
           end
         end
       end
