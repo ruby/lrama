@@ -80,7 +80,7 @@ RSpec.describe "preprocessed grammar round trips" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "midrule.y")
       report = File.join(dir, "midrule.xml")
-      grammar = Lrama::Pipeline.new.build_grammar("%token A\n%left X\n%%\na: A { mid(); } %prec X;\n", path)
+      grammar = Lrama::Pipeline.new.build_grammar("%token A\n%left X\n%%\na: A { mid(); } %prec X { finish(); };\n", path)
       File.write(path, preprocess(grammar, path))
       _, stderr, status = Open3.capture3(bison, "--xml=#{report}", "-o", File::NULL, path)
       expect(status.success?).to be(true), stderr

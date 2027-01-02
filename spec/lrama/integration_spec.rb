@@ -360,6 +360,11 @@ RSpec.describe "integration" do
     it "returns 6 for '1 + 2 + 3'" do
       test_parser("no_union", "1 + 2 + 3", "=> 6\n")
     end
+
+    it "keeps the value and associativity of a rule with a trailing %prec" do
+      test_parser("no_union", "8 - 2 - 1", "=> 5\n")
+      test_parser("no_union", "8 - 2 - 1", "=> 5\n", preprocess: true)
+    end
   end
 
   it "prologue and epilogue are optional" do

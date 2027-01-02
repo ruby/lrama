@@ -13,6 +13,8 @@ static int yyerror(YYLTYPE *loc, const char *str);
 %}
 
 %token NUMBER
+%left '+' '-'
+%expect 0
 
 %locations
 
@@ -23,8 +25,8 @@ program: /* empty */
        ;
 
 expr: NUMBER
-    | expr '+' NUMBER { $$ = $1 + $3; }
-    | expr '-' NUMBER { $$ = $1 - $3; }
+    | expr '+' expr { $$ = $1 + $3; }
+    | expr '-' expr { $$ = $1 - $3; } %prec '-'
     ;
 
 %%

@@ -68,13 +68,14 @@ RSpec.describe Lrama::Grammar::RuleBuilder do
       expect(rule_builder.action).to equal(action)
     end
 
-    it "keeps an action before %prec in rhs" do
+    it "extracts an action before trailing %prec from rhs" do
       rule_builder.add_rhs(action)
       rule_builder.precedence_sym = sym
       rule_builder.complete_input
 
-      expect(rule_builder.rhs).to eq([action])
-      expect(rule_builder.action).to be_nil
+      expect(rule_builder.rhs).to eq([])
+      expect(rule_builder.action).to equal(action)
+      expect(rule_builder.precedence_sym).to equal(sym)
     end
 
     it "extracts an action after %prec from rhs" do
