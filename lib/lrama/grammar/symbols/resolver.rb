@@ -363,6 +363,9 @@ module Lrama
           if sym || (token_id && find_symbol_by_token_id(token_id))
             @terms.delete(literal)
             reset_symbols
+            if sym && (tag = literal.tag)
+              redeclare_term(sym, id, nil, tag, nil, tag.location)
+            end
             return sym
           end
 
