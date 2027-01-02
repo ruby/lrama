@@ -210,7 +210,7 @@ module Lrama
       a = [0]
 
       @states.rules.each do |rule|
-        a << (unit_rule_without_action?(rule) ? 1 : 0)
+        a << (Context.unit_rule_without_action?(rule) ? 1 : 0)
       end
 
       return a
@@ -259,7 +259,7 @@ module Lrama
     end
 
     # @rbs (Grammar::Rule rule) -> bool
-    def unit_rule_without_action?(rule)
+    def self.unit_rule_without_action?(rule)
       rule.rhs.count == 1 && rule.token_code.nil? && !rule.initial_rule?
     end
 
@@ -268,25 +268,28 @@ module Lrama
     # can go directly to the destination of A from the same state.
     #
     # @rbs (State state) -> Grammar::Rule?
-    def eliminable_unit_rule(state)
-      return nil unless @eliminate_unit_rules
-      return @eliminable_unit_rules[state.id] if @eliminable_unit_rules.key?(state.id)
-
+    def self.eliminable_unit_rule(state)
       rule = state.default_reduction_rule
-      @eliminable_unit_rules[state.id] =
-        if rule && unit_rule_without_action?(rule) &&
-           state.term_transitions.empty? && state.nterm_transitions.empty? && state.reduces.count == 1
-          rule
-        end
+      return unless rule && unit_rule_without_action?(rule) && state.reduces.count == 1
+      rule if state.term_transitions.empty? && state.nterm_transitions.empty?
     end
 
     # @rbs (State from_state, State to_state) -> State
     def follow_eliminated_unit_rules(from_state, to_state)
-      while (rule = eliminable_unit_rule(to_state))
+      return to_state unless @eliminate_unit_rules
+      Context.follow_eliminated_unit_rules(from_state, to_state, @eliminable_unit_rules)
+    end
+    public :follow_eliminated_unit_rules
+
+    # Graph construction needs the same destinations without packing the tables.
+    def self.follow_eliminated_unit_rules(from_state, to_state, cache)
+      while (rule = cache.fetch(to_state.id) { cache[to_state.id] = eliminable_unit_rule(to_state) })
         to_state = from_state.transition(rule.lhs)
       end
       to_state
     end
+
+    private_class_method :eliminable_unit_rule
 
     def terms_count
       @terms_count ||= @states.terms.count

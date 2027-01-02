@@ -257,6 +257,9 @@ module Lrama
     # @rbs (Grammar::Symbol sym) -> Array[Rule]
     def find_productive_rules_by_symbol: (Grammar::Symbol sym) -> Array[Rule]
 
+    # @rbs () -> Set[Grammar::Symbol]
+    def shared_midrules: () -> Set[Grammar::Symbol]
+
     # @rbs (String s_value) -> Array[Rule]
     def select_rules_by_s_value: (String s_value) -> Array[Rule]
 

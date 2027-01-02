@@ -14,6 +14,8 @@ module Lrama
           # @rbs (Result result, Graph old_graph, Graph new_graph, context: Integer) -> void
           def initialize(result, old_graph, new_graph, context:)
             @states = result.states
+            @old_labels = old_graph.state_labels
+            @new_labels = new_graph.state_labels
             @old_nodes = old_graph.states_by_id
             @new_nodes = new_graph.states_by_id
             @context = context
@@ -33,7 +35,9 @@ module Lrama
               next unless visible.include?(id)
 
               node = state.new_id ? @new_nodes.fetch(state.new_id) : @old_nodes.fetch(state.old_id)
-              label = ["#{state.old_id || '-'} → #{state.new_id || '-'}", *node.kernel].map { |s| escape(s) }.join("\\l")
+              old = state.old_id ? @old_labels.fetch(state.old_id) : "-"
+              current = state.new_id ? @new_labels.fetch(state.new_id) : "-"
+              label = ["#{old} → #{current}", *node.kernel].map { |s| escape(s) }.join("\\l")
               lines << %(  #{id} [label="#{label}\\l"#{style(state.status)}];)
             end
             edges.each do |from, to, symbol, change|
@@ -103,7 +107,7 @@ module Lrama
             case kind
             when :added, :split then ', color="green"'
             when :removed, :merged then ', color="red", style="dashed"'
-            when :changed, :retargeted, :selection_changed, :kind_changed then ', color="orange"'
+            when :changed, :retargeted, :selection_changed, :kind_changed, :target_changed then ', color="orange"'
             when :unchanged then ', color="gray"'
             else ""
             end

@@ -26,6 +26,7 @@ module Lrama
               summary: summary.to_h,
               rules: @result.rules,
               symbols: @result.symbols,
+              attributes: @result.attributes_known ? @result.attributes : nil,
               states: @result.states.map { |state| state_record(state) },
             }
             JSON.pretty_generate(document) + "\n"
@@ -36,6 +37,8 @@ module Lrama
           # @rbs (StateDiff state) -> Hash[Symbol, untyped]
           def state_record(state)
             record = state.to_h
+            record[:old_report_id] = @old_nodes.fetch(state.old_id).report_id if state.old_id
+            record[:new_report_id] = @new_nodes.fetch(state.new_id).report_id if state.new_id
             if state.new_id && !state.old_id
               record[:new_node] = Snapshot.to_h(@new_nodes.fetch(state.new_id))
             elsif state.old_id && !state.new_id

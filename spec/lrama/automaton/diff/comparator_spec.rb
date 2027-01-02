@@ -22,6 +22,47 @@ RSpec.describe Lrama::Automaton::Diff::Comparator do
     end
   end
 
+  it "distinguishes rule actions and precedence from symbol attributes" do
+    grammar = <<~GRAMMAR
+      %token <int> T
+      %left P
+      %printer { show($$); } T
+      %destructor { drop($$); } T
+      %%
+      s: T %prec P { use($1); };
+    GRAMMAR
+    before = build_graph("base.y", text: grammar)
+    after = build_graph("new.y", text: grammar.sub("use", "copy").sub("%prec P", "").sub("<int>", "<long>")
+      .sub("%left", "%right").sub("show", "print").sub("drop", "free"))
+    result = compare(before, after)
+    expect(result).to be_differs
+    expect(result.attributes).to eq(action: ["s: T"], prec: ["s: T"], tag: ["T"], precedence: ["P"],
+                                    printer: ["T"], destructor: ["T"])
+    expect(result.states.map(&:status).uniq).to eq([:unchanged])
+  end
+
+  it "can exclude action-only changes while still detecting eliminated transitions" do
+    [false, true].each do |eliminate|
+      text = "%define lr.eliminate-unit-rules #{eliminate}\n%%\ns: t; t: 'x';"
+      before = build_graph("before.y", text: text)
+      after = build_graph("after.y", text: text.sub("'x'", "'x' { f(); }"))
+      expect(compare(before, after)).to be_differs
+      result = compare(before, after, actions: false)
+      expect(result.attributes).to be_empty
+      expect(result.differs?).to eq(eliminate)
+      next unless eliminate
+
+      edge = before.states.first.transitions.find { |t| t.kind == :shift }
+      expect(result.states.first.changes[:transitions]).to include(
+        include(symbol: "'x'", old_target: edge.target, new_target: edge.to)
+      )
+    end
+  end
+
+  it "ignores generated line numbers when inline actions move" do
+    expect(compare(base, modified).attributes).to be_empty
+  end
+
   it "finds no LALR/IELR changes in the unsplit sample grammars" do
     %w[calc.y json.y parse.y sql.y].each do |name|
       path = sample_path(name)
@@ -54,6 +95,25 @@ RSpec.describe Lrama::Automaton::Diff::Comparator do
     expect(added).to eq(removed)
   end
 
+  it "distinguishes changed rows from lookaheads absorbed by the default reduction" do
+    source = "%%\ns: a 'x' | 'z'; a: %empty;"
+    old = build_graph("old.y", text: source)
+    current = build_graph("new.y", text: source.sub("'x'", "'y'"))
+    result = compare(old, current)
+    expect(result.states.first).to have_attributes(status: :changed, table_row: :unchanged)
+    expect(result.summary.by_table_row).to include(unchanged: 1, changed: 1)
+    current.rule_info = nil
+    expect(compare(old, current).states.first.table_row).to eq(:unknown)
+  end
+
+  it "reports rows that appear or disappear when precedence changes reachability" do
+    source = "%left 'x'\n%%\ns: 'a' t 'x' | 'a' 'x' u; t: %empty %prec 'x'; u: 'b' | v; v: 'b';"
+    old = build_graph("old.y", text: source)
+    current = build_graph("new.y", text: source.sub("left", "right"))
+    expect(compare(old, current).summary.by_table_row).to include(added: 4)
+    expect(compare(current, old).summary.by_table_row).to include(removed: 4)
+  end
+
   it "compares lookahead and selected tokens only when requested" do
     changed = Marshal.load(Marshal.dump(base))
     reduce = changed.states.flat_map(&:reductions).find { |r| r.lookahead && !r.lookahead.empty? }
@@ -77,6 +137,21 @@ RSpec.describe Lrama::Automaton::Diff::Comparator do
       changed = result.states.find { |state| state.changes.fetch(:transitions, []).any? { |t| t[:symbol] == "'x'" } }
       expect(changed.changes).not_to have_key(:reductions)
     end
+  end
+
+  it "distinguishes a shift from a goto on a symbol with the same name" do
+    old = build_graph("old.y", text: "%token A\n%%\ns: A;")
+    current = build_graph("new.y", text: "%%\ns: A; A: 'x';")
+    changes = compare(old, current).states.first.changes[:transitions]
+    expect(changes).to include(include(symbol: "A", old_kind: :shift, new_kind: :goto))
+  end
+
+  it "detects selection changes when the target stays the same" do
+    source = "%left '+'\n%%\ns: s '+' s | 'n';"
+    old = build_graph("old.y", text: source)
+    current = build_graph("new.y", text: source.sub("left", "right"))
+    changes = compare(old, current).states.flat_map { |s| s.changes.fetch(:transitions, []) }
+    expect(changes).to include(include(change: :selection_changed, old_selected: false, new_selected: true))
   end
 
   it "exposes selection changes alongside a retargeted transition" do

@@ -16,8 +16,17 @@ module Lrama
       # @rbs (String text) -> Graph
       def self.load: (String text) -> Graph
 
-      # @rbs (Hash[String, untyped] data) -> Node
-      def self.node: (Hash[String, untyped] data) -> Node
+      # @rbs (Hash[String, untyped] root) -> Array[RuleInfo]
+      def self.rule_info: (Hash[String, untyped] root) -> Array[RuleInfo]
+
+      # @rbs (Graph graph, Array[RuleInfo] rules) -> void
+      def self.validate_rules: (Graph graph, Array[RuleInfo] rules) -> void
+
+      # @rbs (Hash[String, untyped] data, bool legacy) -> SymbolInfo
+      def self.symbol_info: (Hash[String, untyped] data, bool legacy) -> SymbolInfo
+
+      # @rbs (Hash[String, untyped] data, bool legacy) -> Node
+      def self.node: (Hash[String, untyped] data, bool legacy) -> Node
 
       # @rbs (Array[Node] states) -> void
       def self.validate_states: (Array[Node] states) -> void

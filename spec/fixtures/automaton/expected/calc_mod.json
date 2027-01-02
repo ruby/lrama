@@ -32,6 +32,10 @@
       "kernel": 11,
       "path": 6
     },
+    "by_table_row": {
+      "changed": 10,
+      "unchanged": 2
+    },
     "old_conflicts": {
       "shift_reduce": 0,
       "reduce_reduce": 0
@@ -54,19 +58,24 @@
     ],
     "removed": []
   },
+  "attributes": {},
   "states": [
     {
       "old_id": 0,
       "new_id": 0,
       "status": "unchanged",
       "match_kind": "initial",
-      "changes": {}
+      "table_row": null,
+      "changes": {},
+      "old_report_id": 0,
+      "new_report_id": 0
     },
     {
       "old_id": 1,
       "new_id": 1,
       "status": "changed",
       "match_kind": "kernel",
+      "table_row": "changed",
       "changes": {
         "transitions": [
           {
@@ -75,37 +84,51 @@
             "new_to": 5
           }
         ]
-      }
+      },
+      "old_report_id": 1,
+      "new_report_id": 1
     },
     {
       "old_id": 2,
       "new_id": 2,
       "status": "unchanged",
       "match_kind": "kernel",
-      "changes": {}
+      "table_row": null,
+      "changes": {},
+      "old_report_id": 2,
+      "new_report_id": 2
     },
     {
       "old_id": 3,
       "new_id": 3,
       "status": "unchanged",
       "match_kind": "kernel",
-      "changes": {}
+      "table_row": null,
+      "changes": {},
+      "old_report_id": 3,
+      "new_report_id": 3
     },
     {
       "old_id": 4,
       "new_id": 4,
       "status": "unchanged",
       "match_kind": "kernel",
-      "changes": {}
+      "table_row": null,
+      "changes": {},
+      "old_report_id": 4,
+      "new_report_id": 4
     },
     {
       "old_id": null,
       "new_id": 5,
       "status": "added",
       "match_kind": null,
+      "table_row": null,
       "changes": {},
+      "new_report_id": 5,
       "new_node": {
         "id": 5,
+        "report_id": 5,
         "accessing_symbol": "'-'",
         "kernel": [
           "expr: '-' • expr"
@@ -115,24 +138,28 @@
             "symbol": "'('",
             "kind": "shift",
             "to": 6,
+            "target": null,
             "selected": true
           },
           {
             "symbol": "'-'",
             "kind": "shift",
             "to": 5,
+            "target": null,
             "selected": true
           },
           {
             "symbol": "NUM",
             "kind": "shift",
             "to": 4,
+            "target": null,
             "selected": true
           },
           {
             "symbol": "expr",
             "kind": "goto",
             "to": 8,
+            "target": null,
             "selected": true
           }
         ],
@@ -148,6 +175,7 @@
       "new_id": 6,
       "status": "changed",
       "match_kind": "kernel",
+      "table_row": "changed",
       "changes": {
         "transitions": [
           {
@@ -156,13 +184,16 @@
             "new_to": 5
           }
         ]
-      }
+      },
+      "old_report_id": 5,
+      "new_report_id": 6
     },
     {
       "old_id": 6,
       "new_id": 7,
       "status": "changed",
       "match_kind": "path",
+      "table_row": "changed",
       "changes": {
         "kernel": {
           "added": [
@@ -177,16 +208,21 @@
             "new_to": 15
           }
         ]
-      }
+      },
+      "old_report_id": 6,
+      "new_report_id": 7
     },
     {
       "old_id": null,
       "new_id": 8,
       "status": "added",
       "match_kind": null,
+      "table_row": null,
       "changes": {},
+      "new_report_id": 8,
       "new_node": {
         "id": 8,
+        "report_id": 8,
         "accessing_symbol": "expr",
         "kernel": [
           "expr: '-' expr •",
@@ -201,30 +237,35 @@
             "symbol": "'%'",
             "kind": "shift",
             "to": 15,
+            "target": null,
             "selected": false
           },
           {
             "symbol": "'*'",
             "kind": "shift",
             "to": 13,
+            "target": null,
             "selected": false
           },
           {
             "symbol": "'+'",
             "kind": "shift",
             "to": 11,
+            "target": null,
             "selected": false
           },
           {
             "symbol": "'-'",
             "kind": "shift",
             "to": 12,
+            "target": null,
             "selected": false
           },
           {
             "symbol": "'/'",
             "kind": "shift",
             "to": 14,
+            "target": null,
             "selected": false
           }
         ],
@@ -293,6 +334,7 @@
       "new_id": 9,
       "status": "changed",
       "match_kind": "path",
+      "table_row": "changed",
       "changes": {
         "kernel": {
           "added": [
@@ -307,20 +349,26 @@
             "new_to": 15
           }
         ]
-      }
+      },
+      "old_report_id": 7,
+      "new_report_id": 9
     },
     {
       "old_id": 8,
       "new_id": 10,
       "status": "unchanged",
       "match_kind": "kernel",
-      "changes": {}
+      "table_row": null,
+      "changes": {},
+      "old_report_id": 8,
+      "new_report_id": 10
     },
     {
       "old_id": 9,
       "new_id": 11,
       "status": "changed",
       "match_kind": "kernel",
+      "table_row": "changed",
       "changes": {
         "transitions": [
           {
@@ -329,13 +377,16 @@
             "new_to": 5
           }
         ]
-      }
+      },
+      "old_report_id": 9,
+      "new_report_id": 11
     },
     {
       "old_id": 10,
       "new_id": 12,
       "status": "changed",
       "match_kind": "kernel",
+      "table_row": "changed",
       "changes": {
         "transitions": [
           {
@@ -344,13 +395,16 @@
             "new_to": 5
           }
         ]
-      }
+      },
+      "old_report_id": 10,
+      "new_report_id": 12
     },
     {
       "old_id": 11,
       "new_id": 13,
       "status": "changed",
       "match_kind": "kernel",
+      "table_row": "changed",
       "changes": {
         "transitions": [
           {
@@ -359,13 +413,16 @@
             "new_to": 5
           }
         ]
-      }
+      },
+      "old_report_id": 11,
+      "new_report_id": 13
     },
     {
       "old_id": 12,
       "new_id": 14,
       "status": "changed",
       "match_kind": "kernel",
+      "table_row": "changed",
       "changes": {
         "transitions": [
           {
@@ -374,16 +431,21 @@
             "new_to": 5
           }
         ]
-      }
+      },
+      "old_report_id": 12,
+      "new_report_id": 14
     },
     {
       "old_id": null,
       "new_id": 15,
       "status": "added",
       "match_kind": null,
+      "table_row": null,
       "changes": {},
+      "new_report_id": 15,
       "new_node": {
         "id": 15,
+        "report_id": 15,
         "accessing_symbol": "'%'",
         "kernel": [
           "expr: expr '%' • expr"
@@ -393,24 +455,28 @@
             "symbol": "'('",
             "kind": "shift",
             "to": 6,
+            "target": null,
             "selected": true
           },
           {
             "symbol": "'-'",
             "kind": "shift",
             "to": 5,
+            "target": null,
             "selected": true
           },
           {
             "symbol": "NUM",
             "kind": "shift",
             "to": 4,
+            "target": null,
             "selected": true
           },
           {
             "symbol": "expr",
             "kind": "goto",
             "to": 21,
+            "target": null,
             "selected": true
           }
         ],
@@ -426,13 +492,17 @@
       "new_id": 16,
       "status": "unchanged",
       "match_kind": "kernel",
-      "changes": {}
+      "table_row": null,
+      "changes": {},
+      "old_report_id": 13,
+      "new_report_id": 16
     },
     {
       "old_id": 14,
       "new_id": 17,
       "status": "changed",
       "match_kind": "path",
+      "table_row": "changed",
       "changes": {
         "kernel": {
           "added": [
@@ -470,13 +540,16 @@
           ],
           "removed": []
         }
-      }
+      },
+      "old_report_id": 14,
+      "new_report_id": 17
     },
     {
       "old_id": 15,
       "new_id": 18,
       "status": "changed",
       "match_kind": "path",
+      "table_row": "changed",
       "changes": {
         "kernel": {
           "added": [
@@ -514,13 +587,16 @@
           ],
           "removed": []
         }
-      }
+      },
+      "old_report_id": 15,
+      "new_report_id": 18
     },
     {
       "old_id": 16,
       "new_id": 19,
       "status": "changed",
       "match_kind": "path",
+      "table_row": "unchanged",
       "changes": {
         "kernel": {
           "added": [
@@ -564,13 +640,16 @@
           ],
           "removed": []
         }
-      }
+      },
+      "old_report_id": 16,
+      "new_report_id": 19
     },
     {
       "old_id": 17,
       "new_id": 20,
       "status": "changed",
       "match_kind": "path",
+      "table_row": "unchanged",
       "changes": {
         "kernel": {
           "added": [
@@ -614,16 +693,21 @@
           ],
           "removed": []
         }
-      }
+      },
+      "old_report_id": 17,
+      "new_report_id": 20
     },
     {
       "old_id": null,
       "new_id": 21,
       "status": "added",
       "match_kind": null,
+      "table_row": null,
       "changes": {},
+      "new_report_id": 21,
       "new_node": {
         "id": 21,
+        "report_id": 21,
         "accessing_symbol": "expr",
         "kernel": [
           "expr: expr '%' expr •",
@@ -638,30 +722,35 @@
             "symbol": "'%'",
             "kind": "shift",
             "to": 15,
+            "target": null,
             "selected": false
           },
           {
             "symbol": "'*'",
             "kind": "shift",
             "to": 13,
+            "target": null,
             "selected": false
           },
           {
             "symbol": "'+'",
             "kind": "shift",
             "to": 11,
+            "target": null,
             "selected": false
           },
           {
             "symbol": "'-'",
             "kind": "shift",
             "to": 12,
+            "target": null,
             "selected": false
           },
           {
             "symbol": "'/'",
             "kind": "shift",
             "to": 14,
+            "target": null,
             "selected": false
           }
         ],

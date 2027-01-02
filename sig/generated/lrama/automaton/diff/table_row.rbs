@@ -1,0 +1,21 @@
+# Generated from lib/lrama/automaton/diff/table_row.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+    module Diff
+      class TableRow
+        @rules: Hash[String, RuleInfo]
+
+        type actions = Hash[String, Integer | String | :error]
+
+        type row = :accept | [ String?, actions, Hash[String, Integer] ]
+
+        # @rbs (Graph graph) -> void
+        def initialize: (Graph graph) -> void
+
+        # @rbs (Node node, ?Hash[Integer, Integer]? pairs) -> row
+        def row: (Node node, ?Hash[Integer, Integer]? pairs) -> row
+      end
+    end
+  end
+end

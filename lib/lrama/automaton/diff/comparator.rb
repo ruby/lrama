@@ -5,12 +5,16 @@ module Lrama
   module Automaton
     module Diff
       class Comparator
-        # @rbs (Graph old_graph, Graph new_graph, Matching matching, ?lookaheads: bool) -> void
-        def initialize(old_graph, new_graph, matching, lookaheads: true)
+        # @rbs (Graph old_graph, Graph new_graph, Matching matching, ?lookaheads: bool, ?actions: bool) -> void
+        def initialize(old_graph, new_graph, matching, lookaheads: true, actions: true)
           @old_graph = old_graph
           @new_graph = new_graph
+          @old_nodes = old_graph.states_by_id
           @matching = matching
           @lookaheads = lookaheads
+          @actions = actions
+          @attributes_known = !old_graph.rule_info.nil? && !new_graph.rule_info.nil?
+          @old_rows, @new_rows = TableRow.new(old_graph), TableRow.new(new_graph) if @attributes_known
         end
 
         # @rbs () -> Result
@@ -18,25 +22,58 @@ module Lrama
           states = compare_states
           summary = Summary.new(old_states: @old_graph.states.size, new_states: @new_graph.states.size,
                                 by_status: states.group_by(&:status).transform_values(&:size),
+                                by_table_row: states.map(&:table_row).compact.group_by(&:itself).transform_values(&:size),
                                 by_match_kind: @matching.kinds.values.group_by(&:itself).transform_values(&:size),
-                                old_conflicts: conflict_counts(@old_graph), new_conflicts: conflict_counts(@new_graph))
+                                old_conflicts: Comparator.conflict_counts(@old_graph.states), new_conflicts: Comparator.conflict_counts(@new_graph.states))
           Result.new(old_meta: @old_graph.meta, new_meta: @new_graph.meta, summary: summary, states: states,
+                     attributes: compare_attributes, attributes_known: @attributes_known,
                      rules: difference(@old_graph.rules, @new_graph.rules),
                      symbols: difference(@old_graph.symbols.map(&:name), @new_graph.symbols.map(&:name)))
         end
 
+        # Keep the original LR destination unless the caller supplies a table target.
+        # @rbs (Transition edge, Symbol kind, ?Integer target) -> change
+        def self.transition(edge, kind, target = edge.to)
+          side = kind == :removed ? :old_to : :new_to
+          { symbol: edge.symbol, change: kind, side => target }
+        end
+
         private
+
+        # @rbs () -> attributes
+        def compare_attributes
+          old_rules = @old_graph.rule_info
+          new_rules = @new_graph.rule_info
+          return {} unless old_rules && new_rules
+
+          changes = {} #: attributes
+          rules = old_rules.map { |rule| [rule.key, rule] }.to_h
+          new_rules.each do |rule|
+            next unless (old = rules[rule.key])
+            (changes[:action] ||= []) << rule.key if @actions && old.action != rule.action
+            (changes[:prec] ||= []) << rule.key if old.prec != rule.prec
+          end
+          symbols = @old_graph.symbols.map { |sym| [sym.name, sym] }.to_h
+          @new_graph.symbols.each do |sym|
+            next unless (old = symbols[sym.name])
+            %i[tag precedence printer destructor].each do |name|
+              (changes[name] ||= []) << sym.name if old[name] != sym[name]
+            end
+          end
+          changes
+        end
 
         # @rbs () -> Array[StateDiff]
         def compare_states
-          old_nodes = @old_graph.states_by_id
           new_to_old = @matching.pairs.invert
           split = @matching.split.to_set
           states = @new_graph.states.sort_by(&:id).map do |node|
             if (old_id = new_to_old[node.id])
-              changes = compare_nodes(old_nodes.fetch(old_id), node)
+              old = @old_nodes.fetch(old_id)
+              changes = compare_nodes(old, node)
+              row = compare_row(old, node, changes.empty?)
               StateDiff.new(old_id: old_id, new_id: node.id, match_kind: @matching.kinds.fetch(old_id),
-                            status: changes.empty? ? :unchanged : :changed, changes: changes)
+                            status: row ? :changed : :unchanged, table_row: row, changes: changes)
             else
               StateDiff.new(new_id: node.id, status: split.include?(node.id) ? :split : :added, changes: {})
             end
@@ -46,6 +83,17 @@ module Lrama
             states << StateDiff.new(old_id: id, status: merged.include?(id) ? :merged : :removed, changes: {})
           end
           states
+        end
+
+        # @rbs (Node old, Node current, bool unchanged) -> Symbol?
+        def compare_row(old, current, unchanged)
+          return unchanged ? nil : :unknown unless @old_rows && @new_rows
+          return :added if !old.report_id && current.report_id
+          return :removed if old.report_id && !current.report_id
+          return unchanged ? nil : :omitted unless old.report_id
+          return :changed unless @old_rows.row(old, @matching.pairs) == @new_rows.row(current)
+
+          unchanged ? nil : :unchanged
         end
 
         # @rbs (Node old_node, Node new_node) -> change
@@ -88,13 +136,18 @@ module Lrama
             a = old_edges[symbol]
             b = new_edges[symbol]
             if !a && b
-              { symbol: symbol, change: :added, new_to: b.to }
+              Comparator.transition(b, :added)
             elsif a && !b
-              { symbol: symbol, change: :removed, old_to: a.to }
+              Comparator.transition(a, :removed)
             elsif a && b
               edge = { symbol: symbol, old_to: a.to, new_to: b.to } #: change
               if @matching.pairs[a.to] != b.to
                 edge[:change] = :retargeted
+              end
+              if @attributes_known && (a.target || b.target) && @matching.pairs[a.table_target] != b.table_target
+                edge[:change] ||= :target_changed
+                edge[:old_target] = a.table_target
+                edge[:new_target] = b.table_target
               end
               if a.selected != b.selected
                 edge[:change] ||= :selection_changed
@@ -137,10 +190,10 @@ module Lrama
           end.compact
         end
 
-        # @rbs (Graph graph) -> counts
-        def conflict_counts(graph)
+        # @rbs (Array[Node] nodes) -> counts
+        def self.conflict_counts(nodes)
           sr = rr = 0
-          graph.states.each do |node|
+          nodes.each do |node|
             next if node.conflicts.empty?
             shifts, reductions = node.conflicts.partition { |c| c.type == :shift_reduce }
             sr += shifts.flat_map(&:symbols).uniq.size

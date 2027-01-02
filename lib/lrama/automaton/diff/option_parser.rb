@@ -15,7 +15,7 @@ module Lrama
         attr_reader :similarity #: Float
         attr_reader :output #: String?
         attr_reader :format #: String
-        attr_reader :lookaheads, :exit_code #: bool
+        attr_reader :lookaheads, :actions, :exit_code #: bool
         attr_reader :color #: bool?
 
         # @rbs (Array[String] argv) -> void
@@ -27,6 +27,7 @@ module Lrama
           @context = 1
           @similarity = 0.5
           @lookaheads = true
+          @actions = true
           @exit_code = false
           @format = "text"
 
@@ -53,6 +54,7 @@ module Lrama
             o.separator "Output:"
             o.on("-f", "--format=FORMAT", %w[text json dot], "report format (text, json or dot)") { |v| @format = v }
             o.on("-o", "--output=FILE", "write report to FILE") { |v| @output = v }
+            o.on("--no-actions", "ignore changes to rule action bodies") { @actions = false }
             o.on("--[no-]lookaheads", "include reduction lookahead changes") { |v| @lookaheads = v }
             o.on("--context=N", Integer, "show DOT neighbors within N steps (default 1, -1 for all)") do |v|
               raise ::OptionParser::InvalidArgument, v.to_s if v < -1
