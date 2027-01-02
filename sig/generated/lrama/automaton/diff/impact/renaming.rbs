@@ -1,0 +1,52 @@
+# Generated from lib/lrama/automaton/diff/impact/renaming.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+    module Diff
+      module Impact
+        class Renaming
+          attr_reader rules: Hash[String, String]
+
+          # @rbs (Table old_table, Table new_table) -> void
+          def initialize: (Table old_table, Table new_table) -> void
+
+          # @rbs () -> Hash[String, String]?
+          def match: () -> Hash[String, String]?
+
+          private
+
+          class Mismatch < StandardError
+          end
+
+          # Keep the occurrence number even if two identical productions have different actions.
+          # @rbs (Table table) -> Hash[String, Integer]
+          def duplicate_positions: (Table table) -> Hash[String, Integer]
+
+          # @rbs () -> void
+          def bind_unused_gotos: () -> void
+
+          # Group the nonterminals by the positions of the rows with their gotos.
+          # @rbs (Table table, Array[Integer] ids, Array[String] bound) -> Hash[Array[Integer], Array[String]]
+          def unused_gotos: (Table table, Array[Integer] ids, Array[String] bound) -> Hash[Array[Integer], Array[String]]
+
+          # Only the first occurrence of a mapping needs to be explored.
+          # @rbs [T < Object] (Hash[T, T] map, T a, T b) -> bool
+          def register: [T < Object] (Hash[T, T] map, T a, T b) -> bool
+
+          # @rbs (Integer a, Integer? b) -> void
+          def pair: (Integer a, Integer? b) -> void
+
+          # Defer gotos until a corresponding reduction identifies the nonterminal.
+          # @rbs (String a, String b) -> void
+          def bind: (String a, String b) -> void
+
+          # @rbs (String? a, String? b) -> void
+          def reduction: (String? a, String? b) -> void
+
+          # @rbs (Row a, Row b) -> void
+          def compare: (Row a, Row b) -> void
+        end
+      end
+    end
+  end
+end

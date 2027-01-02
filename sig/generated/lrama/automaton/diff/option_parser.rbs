@@ -4,7 +4,13 @@ module Lrama
   module Automaton
     module Diff
       class OptionParser
+        ALLOWED: untyped
+
         attr_reader explain: Integer?
+
+        attr_reader examples: bool
+
+        attr_reader allow: Array[String]?
 
         attr_reader impact: bool
 

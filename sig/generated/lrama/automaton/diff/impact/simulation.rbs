@@ -1,0 +1,78 @@
+# Generated from lib/lrama/automaton/diff/impact/simulation.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+    module Diff
+      module Impact
+        class Simulation
+          attr_reader renaming: Renaming
+
+          # @rbs (Table old_table, Table new_table) -> void
+          def initialize: (Table old_table, Table new_table) -> void
+
+          # @rbs () -> Hash[Symbol, untyped]
+          def compare: () -> Hash[Symbol, untyped]
+
+          private
+
+          # Structural comparisons ignore some reductions and never replace the named verdict.
+          # @rbs () -> Hash[Symbol, untyped]?
+          def structural_reference: () -> Hash[Symbol, untyped]?
+
+          # @rbs (Preservation forward, Preservation reverse) -> String
+          def verdict: (Preservation forward, Preservation reverse) -> String
+        end
+
+        class Preservation
+          type pair = Cover::Pair
+
+          type event = Hash[Symbol, untyped]
+
+          @cover: Cover
+
+          @parents: Hash[pair, [ pair, String ]?]
+
+          @queue: Array[pair]
+
+          @source: Table
+
+          @target: Table
+
+          attr_reader violations: Array[event]
+
+          attr_reader timing: Array[event]
+
+          # @rbs (Table source, Table target, ?require_gotos: bool) -> void
+          def initialize: (Table source, Table target, ?require_gotos: bool) -> void
+
+          # @rbs () -> self
+          def run: () -> self
+
+          private
+
+          # @rbs (pair pair, String symbol, Integer id) -> pair
+          def next_pair: (pair pair, String symbol, Integer id) -> pair
+
+          # @rbs (pair pair, Row a, Row b) -> void
+          def compare: (pair pair, Row a, Row b) -> void
+
+          # @rbs (pair pair, String key, untyped actual) -> bool
+          def reduction_matches?: (pair pair, String key, untyped actual) -> bool
+
+          # Cover already resolved the destination. Keep only the first BFS predecessor.
+          # @rbs (pair pair, String symbol) -> bool
+          def visit: (pair pair, String symbol) -> bool
+
+          # @rbs (pair pair, Row a, Row b) -> void
+          def record_timing: (pair pair, Row a, Row b) -> void
+
+          # @rbs (pair pair, String symbol, untyped expected, untyped actual) -> void
+          def violation: (pair pair, String symbol, untyped expected, untyped actual) -> void
+
+          # @rbs (untyped action) -> String
+          def describe: (untyped action) -> String
+        end
+      end
+    end
+  end
+end

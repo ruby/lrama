@@ -14,10 +14,10 @@ module Lrama
         # @rbs (Transition edge, Symbol kind, ?Integer target) -> change
         def self.transition: (Transition edge, Symbol kind, ?Integer target) -> change
 
-        private
+        # @rbs (Graph before, Graph after, bool actions, ?Hash[String, String] keys, ?Hash[String, String] names) -> attributes
+        def self.attributes: (Graph before, Graph after, bool actions, ?Hash[String, String] keys, ?Hash[String, String] names) -> attributes
 
-        # @rbs () -> attributes
-        def compare_attributes: () -> attributes
+        private
 
         # @rbs () -> Array[StateDiff]
         def compare_states: () -> Array[StateDiff]

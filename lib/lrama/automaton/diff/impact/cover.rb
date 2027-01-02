@@ -15,6 +15,18 @@ module Lrama
             keyword_init: true
           )
 
+          START = Pair.new(source: 0, target: 0, width: 1).freeze #: Pair
+
+          # Compare selected parser paths only. Cover construction also needs disabled edges.
+          # A policy may enqueue more pairs when the last pending pair is processed.
+          # @rbs (Table source, Table target, Array[Pair] queue) { (Pair, Row, Row) -> void } -> void
+          def self.traverse(source, target, queue)
+            queue << START
+            while (pair = queue.shift)
+              yield pair, source.rows.fetch(pair.source), target.rows.fetch(pair.target || raise)
+            end
+          end
+
           # @rbs!
           #   type edges = Hash[String, Pair]
           #   type links = Array[Array[Integer]?]
@@ -32,7 +44,7 @@ module Lrama
           # @rbs (Table source) { (Pair, String, Integer, Integer) -> Pair } -> void
           def initialize(source)
             @source = source
-            @start = Pair.new(source: 0, target: 0, width: 1)
+            @start = START
             @edges = {}
             @goto_ids = {}
             @origins_by_id = [] #: Array[Pair]
@@ -68,8 +80,15 @@ module Lrama
             (@lookback.dig(pair, key) || []).map { |id| @origins_by_id.fetch(id) }
           end
 
-          # @rbs (Pair pair) { (String, String) -> void } -> void
-          def reductions(pair)
+          # Eliminated unit rules bypass LR paths. Check every token for those rows.
+          # @rbs (Pair pair, ?Row? fallback) { (String, String) -> void } -> void
+          def reductions(pair, fallback = nil)
+            if fallback
+              return @source.terms.each do |token|
+                key = fallback.action(token)
+                yield key, token if key.is_a?(String)
+              end
+            end
             @lookback[pair]&.each do |key, ids|
               bits = ids.reduce(0) { |set, id| set | @follow.fetch(id) }
               Bitmap.each(bits) { |index| yield key, @source.terms.fetch(index) }

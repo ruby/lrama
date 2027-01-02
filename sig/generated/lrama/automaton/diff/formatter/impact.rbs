@@ -31,6 +31,18 @@ module Lrama
           # @rbs (Array[String] values) -> String
           def list: (Array[String] values) -> String
 
+          # @rbs (change reference) -> Array[String]
+          def structural: (change reference) -> Array[String]
+
+          # @rbs () -> Array[String]
+          def examples: () -> Array[String]
+
+          # @rbs () -> Array[String]
+          def actions: () -> Array[String]
+
+          # @rbs (String title, Array[change] violations, Symbol source, Symbol target) -> Array[String]
+          def direction: (String title, Array[change] violations, Symbol source, Symbol target) -> Array[String]
+
           # @rbs () -> Array[String]
           def groups: () -> Array[String]
         end

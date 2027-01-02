@@ -7,7 +7,18 @@ module Lrama
   module Automaton
     module Diff
       class OptionParser
+        ALLOWED = {
+          "identical" => %w[identical],
+          "renamed" => %w[identical renamed],
+          "equivalent" => %w[identical renamed equivalent],
+          "extension" => %w[identical renamed equivalent extension],
+          "restriction" => %w[identical renamed equivalent restriction],
+          "changed" => %w[identical renamed equivalent extension restriction changed],
+        }.freeze
+
         attr_reader :explain #: Integer?
+        attr_reader :examples #: bool
+        attr_reader :allow #: Array[String]?
         attr_reader :impact, :check_scope #: bool
         attr_reader :scope #: Array[String]?
         attr_reader :old_path, :new_path #: String
@@ -29,6 +40,7 @@ module Lrama
           @stages = Matcher::STAGES
           @context = 1
           @similarity = 0.5
+          @examples = true
           @lookaheads = true
           @actions = true
           @exit_code = false
@@ -57,10 +69,15 @@ module Lrama
             end
             o.separator "Impact analysis:"
             o.on("--impact", "summarize table changes outside edited nonterminals") { @impact = true }
+            o.on("--no-examples", "skip the search for example inputs") { @impact = true; @examples = false }
             o.on("--explain=N", Integer, "limit explanations for out-of-scope lookahead changes") do |value|
               raise ::OptionParser::InvalidArgument, value.to_s if value.negative?
               @impact = true
               @explain = value
+            end
+            o.on("--allow=VERDICT", "require this verdict or stronger: #{ALLOWED.keys.join(', ')}") do |value|
+              @impact = true
+              @allow = ALLOWED.fetch(value) { raise ::OptionParser::InvalidArgument, value }
             end
             o.on("--scope[=LIST]", "fail on changes outside the edited or listed nonterminals") do |v|
               @impact = @check_scope = true

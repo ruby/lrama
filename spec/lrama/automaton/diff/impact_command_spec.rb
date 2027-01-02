@@ -80,6 +80,56 @@ RSpec.describe Lrama::Automaton::Diff::Command do
     end
   end
 
+  context "when only the nonterminal name changes" do
+    let(:after) { "s: item; item: 'a';" }
+
+    it "shows a rename map instead of listing states" do
+      out, = diff("--impact")
+      expect(out).to include("renamed", "a -> item")
+      expect(out).not_to include("Changed states by nonterminal")
+      expect(JSON.parse(diff("--impact", "-f", "json").first)["language"]["renames"]).to eq("a" => "item")
+    end
+  end
+
+  it "accepts stronger verdicts and distinguishes extension from restriction" do
+    expect(diff("--allow=extension").last).to eq(0)
+    expect(diff("--allow=equivalent").last).to eq(1)
+    expect(diff("--allow=restriction").last).to eq(1)
+    expect(diff("--allow=extension", "--scope=s").last).to eq(1)
+    expect { expect(diff("--allow=equivalent,extension").last).to eq(2) }.to output(/invalid argument/).to_stderr
+    expect { expect(diff("--allow=ext").last).to eq(2) }.to output(/invalid argument/).to_stderr
+    expect(diff("--impact").first).to include("extension", "OLD to NEW", "NEW to OLD")
+  end
+
+  context "with an action-only edit" do
+    let(:after) { "s: a; a: 'a' { run(); };" }
+
+    it "keeps table guarantees separate from action changes" do
+      out, status = diff("--allow=extension")
+      expect(status).to eq(0)
+      expect(out).to include("identical", "action changed")
+      expect(diff("--allow=identical", "--exit-code").last).to eq(1)
+      expect(diff("--allow=identical", "--exit-code", "--no-actions").last).to eq(0)
+    end
+  end
+
+  context "with a restriction" do
+    let(:before) { "s: 'a' | 'b';" }
+    let(:after) { "s: 'a';" }
+
+    it "checks the direction of preservation" do
+      expect(diff("--allow=extension").last).to eq(1)
+      expect(diff("--allow=restriction").last).to eq(0)
+    end
+  end
+
+  it "replays examples by default and can skip the search" do
+    expect(diff("--impact").first).to include("example: 'b'", "OLD: error", "NEW: shift 'b'")
+    out, = diff("--no-examples", "-f", "json")
+    expect(JSON.parse(out)["language"]).not_to have_key("examples")
+    expect { expect(diff("--explain=-1").last).to eq(2) }.to output(/invalid argument/).to_stderr
+  end
+
   context "when a midrule action is added to an edited rule" do
     let(:before) { "s: 'a' ',' 'x' | p; p: 'b';" }
     let(:after) { "s: 'a' ',' { f(); } 'x' | p; p: 'b';" }
@@ -110,9 +160,31 @@ RSpec.describe Lrama::Automaton::Diff::Command do
     end
   end
 
+  context "when factoring out an alternative" do
+    let(:before) { "s: 'a' 'b' | 'c';" }
+    let(:after) { "s: x | 'c'; x: 'a' 'b';" }
+
+    it "offers structural equivalence as a reference without changing --allow" do
+      out, status = diff("--allow=equivalent")
+      expect(status).to eq(1)
+      expect(out).to include("verdict        changed", "Structural comparison", "equivalent", "ignored in NEW: s: x")
+      expect(out).to include("s: 'a' 'b' -> x: 'a' 'b'")
+      expect { expect(diff("--structural").last).to eq(2) }.to output(/invalid option/).to_stderr
+    end
+  end
+
   context "when the selected reduction changes outside the edited rule" do
     let(:before) { "%token A W X Y Z\n%%\ns: p X | p W | q Y; p: A; q: A;" }
     let(:after) { before.sub("q Y", "q Y | q Z") }
+
+    it "shows why the manual's extension passes preservation but fails scope" do
+      report, status = diff("--allow=extension")
+      expect(status).to eq(0)
+      expect(report).to include("OLD to NEW: proved on the tables", "state 1 / 1 on Z: reduce q: A / reduce p: A",
+                                "State 1 -> 1 [changed, table changed, lookahead]", "lookahead of q: A: +Z", "example: A Z")
+      expect(diff("--scope=s,p,q").last).to eq(0)
+      expect(diff("--scope=p").first).to include("edited outside scope: s", "Z: added - -> 9", "State - -> 9")
+    end
 
     it "checks table rows even when lookahead details are hidden" do
       expect(diff("--scope").last).to eq(1)
@@ -122,6 +194,35 @@ RSpec.describe Lrama::Automaton::Diff::Command do
       expect(data["scope"]).to include("outside" => 1, "inside" => 2, "total" => 7)
       expect(data["summary"]["by_status"]).to include("unchanged" => 7)
       expect(status).to eq(1)
+    end
+  end
+
+  context "when a shift delays a semantic action" do
+    let(:before) { "s: 'a' { x(); };" }
+    let(:after) { "s: 'a' { x(); } | 'a' 'b';" }
+
+    it "locates the reduction that now reads a token first" do
+      report, = diff("--impact")
+      expect(report).to include("lookahead timing changes: 1", "State 1 -> 1: NEW reads before reducing s: 'a' [has action]")
+    end
+  end
+
+  context "when a nonterminal loses every reduce/reduce conflict" do
+    let(:before) { "%token A W X\n%%\ns: p X | p W | q X; p: A; q: A;" }
+    let(:after) { before.sub("q X", "q W") }
+
+    it "checks the emitted rows reached by its goto" do
+      expect(diff("--allow=identical").last).to eq(1)
+    end
+  end
+
+  context "when a rename also changes an action" do
+    let(:before) { "%token A\n%%\ns: p; p: A { print_1(); };" }
+    let(:after) { "%token A\n%%\ns: q; q: A { print_2(); };" }
+
+    it "reports the new rule name unless actions are excluded" do
+      expect(diff("--impact").first).to include("renamed", "action changed: q: A")
+      expect(diff("--impact", "--no-actions").first).not_to include("action changed")
     end
   end
 end

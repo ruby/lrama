@@ -145,11 +145,13 @@ changes that leave the parser table unchanged.
 
 ```sh
 lrama diff --impact old.y new.y
-lrama diff --scope old.y new.y
+lrama diff --scope --allow=extension old.y new.y
 ```
 
-Use `--scope` to fail on table changes outside the edited nonterminals. See
-[Grammar impact](doc/manual/manual.md#grammar-impact) for an example.
+The last command checks that every changed table row falls within the edited
+nonterminals and that the new parser preserves how the old parser handled
+accepted token sequences. Either check can fail independently. See
+[Grammar impact](doc/manual/manual.md#grammar-impact) for the verdicts and limits.
 
 ### Interpret token sequences
 

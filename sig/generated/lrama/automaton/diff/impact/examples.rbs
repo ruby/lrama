@@ -1,0 +1,38 @@
+# Generated from lib/lrama/automaton/diff/impact/examples.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+    module Diff
+      module Impact
+        class Examples
+          type sequence = Array[String]
+
+          type expansions = Hash[String, sequence]
+
+          # @rbs (Table old, Table current) -> void
+          def initialize: (Table old, Table current) -> void
+
+          # @rbs (change language) -> Array[change]
+          def find: (change language) -> Array[change]
+
+          # @rbs (Table table) -> expansions
+          def shortest_words: (Table table) -> expansions
+
+          # @rbs (sequence symbols, expansions words) -> sequence?
+          def expand: (sequence symbols, expansions words) -> sequence?
+
+          # A failed bounded search says nothing about preservation.
+          # @rbs (Table table, sequence prefix) -> change?
+          def complete: (Table table, sequence prefix) -> change?
+
+          # Reuse the accepting run from the search, including its action trace.
+          # @rbs (sequence tokens, ?Table? accepted, ?sequence trace) -> change?
+          def verify: (sequence tokens, ?Table? accepted, ?sequence trace) -> change?
+
+          # @rbs (Table table, sequence tokens) -> [Symbol, sequence, Row?]
+          def replay: (Table table, sequence tokens) -> [ Symbol, sequence, Row? ]
+        end
+      end
+    end
+  end
+end
