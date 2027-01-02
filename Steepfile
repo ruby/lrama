@@ -6,6 +6,7 @@ target :lib do
   repo_path '.gem_rbs_collection/'
   signature "sig"
   library "json"
+  library "digest"
   library "did_you_mean"
   library "stringio"
 

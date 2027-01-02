@@ -9,6 +9,8 @@ module Lrama
           # @rbs (Result result, Graph old_graph, Graph new_graph, color: bool) -> void
           def initialize(result, old_graph, new_graph, color:)
             @result = result
+            @old_labels = old_graph.state_labels
+            @new_labels = new_graph.state_labels
             @old_nodes = old_graph.states_by_id
             @new_nodes = new_graph.states_by_id
             @color = color
@@ -26,15 +28,26 @@ module Lrama
               "  matched     #{counts(summary.by_match_kind, %i[initial kernel isocore path similar])}",
               "  conflicts   S/R #{summary.old_conflicts[:shift_reduce]} -> #{summary.new_conflicts[:shift_reduce]}, R/R #{summary.old_conflicts[:reduce_reduce]} -> #{summary.new_conflicts[:reduce_reduce]}",
             ]
+            unless summary.by_table_row.empty?
+              lines << "  table rows  #{counts(summary.by_table_row, %i[changed unchanged added removed omitted unknown])} (matched states with differences)"
+            end
             { rules: @result.rules, symbols: @result.symbols }.each do |name, delta|
               lines << "  #{name.to_s.ljust(11)} +#{delta.fetch(:added).size} -#{delta.fetch(:removed).size}"
               lines.concat(set_lines(name, delta))
             end
+            lines << "  attributes  unknown (v1 snapshot)" unless @result.attributes_known
+            @result.attributes.each do |name, keys|
+              lines << "  #{name.to_s.ljust(11)} changed #{keys.size}"
+              keys.each { |key| lines << line(:changed, key) }
+            end
             @result.states.each do |state|
               next if state.status == :unchanged
 
-              heading = "State #{state.old_id || '-'} -> #{state.new_id || '-'}  [#{state.status}]"
+              old = state.old_id ? @old_labels.fetch(state.old_id) : "-"
+              current = state.new_id ? @new_labels.fetch(state.new_id) : "-"
+              heading = "State #{old} -> #{current}  [#{state.status}]"
               heading += "  matched by #{state.match_kind}" if state.match_kind
+              heading += "  table row #{state.table_row}" if state.table_row
               lines << "" << paint(state.status, heading)
               if state.status == :changed
                 state.changes.each do |name, delta|
@@ -47,7 +60,8 @@ module Lrama
                 node.kernel.each { |item| lines << "    #{item}" }
                 unless node.transitions.empty?
                   lines << "  transitions"
-                  node.transitions.each { |t| lines << "    #{t.symbol} -> #{t.to}" }
+                  labels = state.new_id ? @new_labels : @old_labels
+                  node.transitions.each { |t| lines << "    #{t.symbol} -> #{labels.fetch(t.to)}" }
                 end
                 unless node.conflicts.empty?
                   lines << "  conflicts"
@@ -74,12 +88,15 @@ module Lrama
             when :transitions
               delta.map do |entry|
                 target = case entry[:change]
-                         when :added then "-> #{entry[:new_to]}"
-                         when :removed then "-> #{entry[:old_to]}"
-                         when :retargeted then "#{entry[:old_to]} -> #{entry[:new_to]}"
-                         else "-> #{entry.fetch(:new_to)}"
+                         when :added then "-> #{@new_labels.fetch(entry[:new_to])}"
+                         when :removed then "-> #{@old_labels.fetch(entry[:old_to])}"
+                         when :retargeted then "#{@old_labels.fetch(entry[:old_to])} -> #{@new_labels.fetch(entry[:new_to])}"
+                         else "-> #{@new_labels.fetch(entry.fetch(:new_to))}"
                          end
                 details = ["#{entry[:symbol]}  #{target}"]
+                if entry.key?(:old_target)
+                  details << "table target #{@old_labels.fetch(entry[:old_target])} -> #{@new_labels.fetch(entry[:new_target])}"
+                end
                 if entry.key?(:old_selected) && entry.key?(:new_selected) && entry[:old_selected] != entry[:new_selected]
                   details << "selected #{entry[:old_selected]} -> #{entry[:new_selected]}"
                 end

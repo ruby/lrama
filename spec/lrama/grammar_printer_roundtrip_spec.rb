@@ -14,7 +14,7 @@ RSpec.describe "preprocessed grammar round trips" do
     spec/fixtures/parameterized/error/invalid_argument_number.y
     spec/fixtures/parameterized/error/invalid_rule_name.y
   ]
-  fixtures = Dir.glob(%w[sample/*.y spec/fixtures/integration/*.y spec/fixtures/parameterized/**/*.y spec/fixtures/inlining/*.y], base: root) - invalid
+  fixtures = Dir.glob(%w[sample/*.y spec/fixtures/common/basic.y spec/fixtures/integration/*.y spec/fixtures/parameterized/**/*.y spec/fixtures/inlining/*.y], base: root) - invalid
 
   def preprocess(grammar, path)
     out = StringIO.new

@@ -20,7 +20,7 @@ module Lrama
           old_graph = load_graph(@options.old_path, "OLD", @options.old_defines, @options.old_lr_type)
           new_graph = load_graph(@options.new_path, "NEW", @options.new_defines, @options.new_lr_type)
           matching = Matcher.new(old_graph, new_graph, stages: @options.stages, similarity: @options.similarity).match
-          result = Comparator.new(old_graph, new_graph, matching, lookaheads: @options.lookaheads).compare
+          result = Comparator.new(old_graph, new_graph, matching, lookaheads: @options.lookaheads, actions: @options.actions).compare
           write_report(render(result, old_graph, new_graph))
           exit 1 if @options.exit_code && result.differs?
         rescue InputError, SystemCallError, IOError, EncodingError, JSON::GeneratorError => e

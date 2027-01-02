@@ -846,7 +846,7 @@ This produces input for the generated parser. Lrama puts a space between two tok
 
 ## Comparing automata
 
-`lrama diff` compares the automata of two grammars: their states, transitions, reductions and conflicts. It pairs states across the two versions even when states and rules are renumbered, so the report shows what a grammar change did to the parser rather than a line diff of two `.output` files.
+`lrama diff` compares two grammars and their parser automata. It pairs states even when states and rules are renumbered. It also checks rule actions, rule precedence (`%prec`), type tags, precedence declarations, `%printer` and `%destructor`.
 
 ```shell
 $ lrama diff old.y new.y
@@ -865,7 +865,9 @@ $ lrama --graph-snapshot=base.json -o /dev/null parse.y
 $ lrama diff --exit-code base.json parse.y
 ```
 
-A snapshot is a JSON object with `"format": "lrama-graph"` and `"format_version": 1`. It records the Lrama version, the grammar file, the LR type and the `-D` values, then the symbols, the rules, and each state with its kernel items, transitions, reductions with lookaheads, default reduction, conflicts, precedence resolutions, and, for IELR(1), the state it was split from. Lists are sorted, so a snapshot changes only when the automaton does.
+A snapshot is a JSON object with `"format": "lrama-graph"`. It records the Lrama version, grammar file, LR type, `-D` values, symbols, structured rules and states. It stores digests of action, printer and destructor code. Rule actions use positional references for named values.
+
+Snapshots record both the original transitions and any targets changed by unit rule elimination. Lrama can still read older snapshots. If either input lacks structured rules, the report marks attribute and table row comparisons as unknown.
 
 ### Diff options
 
@@ -878,10 +880,11 @@ A snapshot is a JSON object with `"format": "lrama-graph"` and `"format_version"
 | `--similarity=RATIO` | The minimum kernel similarity, from 0 to 1, for the `similar` strategy. The default is 0.5. |
 | `-f FORMAT`, `--format=FORMAT` | `text` (the default), `json`, or `dot`. |
 | `-o FILE`, `--output=FILE` | Write the result to `FILE` instead of standard output. |
-| `--[no-]lookaheads` | Include changes in reduction lookaheads. On by default. |
+| `--[no-]lookaheads` | Include reduction lookahead details by default. Hiding them still checks the selected parser actions. |
+| `--no-actions` | Ignore changes to rule action bodies. Changes to parser transitions caused by unit rule elimination still count. |
 | `--context=N` | For `dot`, also draw the unchanged states within `N` transitions of a changed state. The default is 1; `-1` draws every state. |
 | `--[no-]color` | Color the `text` output. On by default when writing to a terminal. |
-| `--exit-code` | Exit with status 1 when the automata differ. |
+| `--exit-code` | Exit with status 1 when the comparison finds a difference. |
 | `-h`, `--help` | Print the option summary and exit. |
 
 For a side that is a snapshot, Lrama ignores the define and LR-type options and prints a warning.
@@ -892,6 +895,10 @@ States are paired in stages. The initial states are always paired. Then each str
 
 Each state is then reported as `unchanged`, `changed`, `added`, `removed`, `split` (one old state became several) or `merged` (several old states became one). For a changed state, the report lists the differences in kernel items, transitions, reductions, default reduction, conflicts and precedence resolutions.
 
+For matched states with differences, the `table rows` summary compares the selected shifts, reductions, explicit errors, default action and goto targets. A lookahead can change while the row stays the same when the default reduction already handles that token. Lrama compares the lookaheads recorded in the graph. It does not reconstruct lookahead sets for unconditional reductions.
+
+The text and DOT reports use the state numbers from `--report` when available. If Lrama drops an unreachable state, its label shows `omitted` and the original graph ID. A matched row can be `added` or `removed` when reachability changes, or `omitted` when neither parser includes it.
+
 ### Output
 
 The `text` format starts with a summary of state counts, conflict counts, and added or removed rules and symbols, then shows each state that is not unchanged:
@@ -900,14 +907,14 @@ The `text` format starts with a summary of state counts, conflict counts, and ad
 --- old.y (lalr, 14 states)
 +++ new.y (lalr, 15 states)
 ...
-State 7 -> 8  [changed]  matched by kernel
+State 7 -> 8  [changed]  matched by kernel  table row unchanged
 ```
 
 Lines starting with `+`, `-` and `~` are additions, removals and modifications. The `json` format (`"format": "lrama-graph-diff"`) contains the same information for tools. The `dot` format draws the changed part of the automaton for Graphviz: added and split states in green, removed and merged states in red, changed states in orange.
 
 ### Exit status
 
-`lrama diff` exits with 0 on success, whether or not the automata differ, and with 2 on an error. With `--exit-code`, it exits with 1 when the automata differ.
+`lrama diff` exits with 0 on success and 2 on an error. With `--exit-code`, it exits with 1 for any reported difference, including an action-only change or a state change that leaves the table row unchanged.
 
 ## Syntax diagrams
 

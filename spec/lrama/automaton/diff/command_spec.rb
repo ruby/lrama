@@ -19,6 +19,22 @@ RSpec.describe "lrama diff" do
     expect(run_diff("--exit-code", calc, modified)).to match([include("changed"), "", 1])
   end
 
+  it "counts action-only changes unless --no-actions is given" do
+    Dir.mktmpdir do |dir|
+      old = File.join(dir, "old.y")
+      current = File.join(dir, "new.y")
+      File.write(old, "%%\ns: 'x' { before(); };")
+      File.write(current, "%%\ns: 'x' { after(); };")
+      output = File.join(dir, "report")
+      args = ["--exit-code", "-o", output, old, current]
+      command = Lrama::Automaton::Diff::Command
+      expect { command.new(args).run }.to raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
+      expect(File.read(output)).to include("action      changed 1")
+      command.new(["--no-actions", *args]).run
+      expect(File.read(output)).not_to include("action      changed")
+    end
+  end
+
   it "reports a change when rule order changes the winning reduce/reduce action" do
     Dir.mktmpdir do |dir|
       old_path = File.join(dir, "old.y")

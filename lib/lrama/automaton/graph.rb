@@ -4,10 +4,11 @@
 module Lrama
   module Automaton
     Graph = Struct.new(
-      :meta,    #: Meta
-      :symbols, #: Array[SymbolInfo]
-      :rules,   #: Array[String]
-      :states,  #: Array[Node]
+      :meta,      #: Meta
+      :symbols,   #: Array[SymbolInfo]
+      :rules,     #: Array[String]
+      :rule_info, #: Array[RuleInfo]?
+      :states,    #: Array[Node]
       keyword_init: true
     )
 
@@ -17,10 +18,19 @@ module Lrama
         states.map { |state| [state.id, state] }.to_h
       end
 
+      # @rbs () -> Hash[Integer, String]
+      def state_labels
+        states.map do |node|
+          number = rule_info ? node.report_id : node.id
+          [node.id, number ? number.to_s : "omitted (graph #{node.id})"]
+        end.to_h
+      end
+
       # @rbs () -> Graph
       def sort!
         symbols.sort_by!(&:name)
         rules.sort!
+        rule_info&.sort_by!(&:id)
         states.sort_by!(&:id).each(&:sort!)
         self
       end
@@ -38,11 +48,26 @@ module Lrama
       :name,         #: String
       :kind,         #: Symbol
       :display_name, #: String
+      :tag,          #: String?
+      :precedence,   #: String?
+      :printer,      #: String?
+      :destructor,   #: String?
+      keyword_init: true
+    )
+
+    RuleInfo = Struct.new(
+      :id,     #: Integer
+      :key,    #: String
+      :lhs,    #: String
+      :rhs,    #: Array[String]
+      :action, #: String?
+      :prec,   #: String?
       keyword_init: true
     )
 
     Node = Struct.new(
       :id,                #: Integer
+      :report_id,         #: Integer?
       :accessing_symbol,  #: String
       :kernel,            #: Array[String]
       :transitions,       #: Array[Transition]
@@ -80,9 +105,17 @@ module Lrama
       :symbol,   #: String
       :kind,     #: Symbol
       :to,       #: Integer
+      :target,   #: Integer?
       :selected, #: bool
       keyword_init: true
     )
+
+    class Transition
+      # @rbs () -> Integer
+      def table_target
+        target || to
+      end
+    end
 
     Reduction = Struct.new(
       :rule,      #: String

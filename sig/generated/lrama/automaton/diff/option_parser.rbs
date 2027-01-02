@@ -30,6 +30,8 @@ module Lrama
 
         attr_reader lookaheads: bool
 
+        attr_reader actions: bool
+
         attr_reader exit_code: bool
 
         attr_reader color: bool?

@@ -119,8 +119,9 @@ for the rule syntax and examples.
 
 ### Compare parser automata
 
-`lrama diff OLD NEW` compares the states, transitions, reductions and conflicts of
-two grammars. It matches states across changes in state and rule numbering.
+`lrama diff OLD NEW` compares grammar attributes and parser automata.
+It matches states across changes in state and rule numbering and shows which
+matched states have different parser table rows.
 Each input can also be a JSON snapshot saved by `--graph-snapshot[=FILE]`.
 
 ```sh
@@ -132,8 +133,9 @@ lrama --graph-snapshot=base.json -o /dev/null parse.y
 lrama diff --exit-code base.json parse.y
 ```
 
-With `--exit-code`, the command returns 0 for identical automata, 1 for changes
-and 2 for an error. Run `lrama diff --help` for matching and output options.
+With `--exit-code`, the command returns 0 for no differences, 1 for changes
+and 2 for an error. Changes to rule actions count by default. Use
+`--no-actions` to ignore action bodies. Run `lrama diff --help` for all options.
 To generate a parser from a grammar named `diff`, use `lrama ./diff`.
 
 ### Interpret token sequences

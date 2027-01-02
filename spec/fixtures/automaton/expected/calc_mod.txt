@@ -5,13 +5,14 @@ Summary
   states      18 -> 22   unchanged 6, changed 12, added 4
   matched     initial 1, kernel 11, path 6
   conflicts   S/R 0 -> 0, R/R 0 -> 0
+  table rows  changed 10, unchanged 2 (matched states with differences)
   rules       +2 -0
     + expr: '-' expr
     + expr: expr '%' expr
   symbols     +1 -0
     + '%'
 
-State 1 -> 1  [changed]  matched by kernel
+State 1 -> 1  [changed]  matched by kernel  table row changed
   transitions
     + '-'  -> 5
 
@@ -24,11 +25,11 @@ State - -> 5  [added]
     NUM -> 4
     expr -> 8
 
-State 5 -> 6  [changed]  matched by kernel
+State 5 -> 6  [changed]  matched by kernel  table row changed
   transitions
     + '-'  -> 5
 
-State 6 -> 7  [changed]  matched by path
+State 6 -> 7  [changed]  matched by path  table row changed
   kernel
     + expr: expr • '%' expr
   transitions
@@ -49,25 +50,25 @@ State - -> 8  [added]
     '-' -> 12
     '/' -> 14
 
-State 7 -> 9  [changed]  matched by path
+State 7 -> 9  [changed]  matched by path  table row changed
   kernel
     + expr: expr • '%' expr
   transitions
     + '%'  -> 15
 
-State 9 -> 11  [changed]  matched by kernel
+State 9 -> 11  [changed]  matched by kernel  table row changed
   transitions
     + '-'  -> 5
 
-State 10 -> 12  [changed]  matched by kernel
+State 10 -> 12  [changed]  matched by kernel  table row changed
   transitions
     + '-'  -> 5
 
-State 11 -> 13  [changed]  matched by kernel
+State 11 -> 13  [changed]  matched by kernel  table row changed
   transitions
     + '-'  -> 5
 
-State 12 -> 14  [changed]  matched by kernel
+State 12 -> 14  [changed]  matched by kernel  table row changed
   transitions
     + '-'  -> 5
 
@@ -80,7 +81,7 @@ State - -> 15  [added]
     NUM -> 4
     expr -> 21
 
-State 14 -> 17  [changed]  matched by path
+State 14 -> 17  [changed]  matched by path  table row changed
   kernel
     + expr: expr • '%' expr
   transitions
@@ -90,7 +91,7 @@ State 14 -> 17  [changed]  matched by path
   resolutions
     + '%'  expr: expr '+' expr -> shift (precedence)
 
-State 15 -> 18  [changed]  matched by path
+State 15 -> 18  [changed]  matched by path  table row changed
   kernel
     + expr: expr • '%' expr
   transitions
@@ -100,7 +101,7 @@ State 15 -> 18  [changed]  matched by path
   resolutions
     + '%'  expr: expr '-' expr -> shift (precedence)
 
-State 16 -> 19  [changed]  matched by path
+State 16 -> 19  [changed]  matched by path  table row unchanged
   kernel
     + expr: expr • '%' expr
   transitions
@@ -110,7 +111,7 @@ State 16 -> 19  [changed]  matched by path
   resolutions
     + '%'  expr: expr '*' expr -> reduce (%left)
 
-State 17 -> 20  [changed]  matched by path
+State 17 -> 20  [changed]  matched by path  table row unchanged
   kernel
     + expr: expr • '%' expr
   transitions

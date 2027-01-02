@@ -1,5 +1,8 @@
 module Lrama
   class Context
+    def self.unit_rule_without_action?: (Grammar::Rule rule) -> bool
+    def self.follow_eliminated_unit_rules: (State from_state, State to_state, Hash[Integer, Grammar::Rule?] cache) -> State
+    def follow_eliminated_unit_rules: (State from_state, State to_state) -> State
     attr_reader states: States
     def initialize: (States states, ?preserve_unit_rules: bool) -> void
     def yyfinal: () -> Integer
