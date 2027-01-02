@@ -684,6 +684,12 @@ module Lrama
         end
       end
 
+      # A later %token can merge symbols that already have precedence declarations.
+      @precedences.each do |prec|
+        prec.symbol = find_symbol_by_id!(prec.symbol.id)
+        prec.symbol.precedence = prec
+      end
+
       # A %type declaration may precede the corresponding %token.
       type_declarations.each do |node|
         node.symbols.each do |sym|
@@ -1001,7 +1007,10 @@ module Lrama
     def fill_default_precedence
       @rules.each do |rule|
         # Explicitly specified precedence has the highest priority
-        next if rule.precedence_sym
+        if (explicit = rule.precedence_sym)
+          rule.precedence_sym = find_symbol_by_id!(explicit.id)
+          next
+        end
 
         precedence_sym = nil
         rule.rhs.each do |sym|
