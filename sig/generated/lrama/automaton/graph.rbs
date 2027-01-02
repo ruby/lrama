@@ -48,6 +48,8 @@ module Lrama
 
       attr_accessor display_name(): String
 
+      attr_accessor parameterized(): String?
+
       attr_accessor tag(): String?
 
       attr_accessor precedence(): String?
@@ -56,8 +58,8 @@ module Lrama
 
       attr_accessor destructor(): String?
 
-      def self.new: (?name: String, ?kind: Symbol, ?display_name: String, ?tag: String?, ?precedence: String?, ?printer: String?, ?destructor: String?) -> instance
-                  | ({ ?name: String, ?kind: Symbol, ?display_name: String, ?tag: String?, ?precedence: String?, ?printer: String?, ?destructor: String? }) -> instance
+      def self.new: (?name: String, ?kind: Symbol, ?display_name: String, ?parameterized: String?, ?tag: String?, ?precedence: String?, ?printer: String?, ?destructor: String?) -> instance
+                  | ({ ?name: String, ?kind: Symbol, ?display_name: String, ?parameterized: String?, ?tag: String?, ?precedence: String?, ?printer: String?, ?destructor: String? }) -> instance
     end
 
     class RuleInfo < Struct[Integer | String | Array[String] | String?]

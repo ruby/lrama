@@ -1,0 +1,34 @@
+# Generated from lib/lrama/automaton/diff/impact/table.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+    module Diff
+      module Impact
+        class Table < TableRow
+          attr_reader eof: String
+
+          attr_reader graph: Graph
+
+          attr_reader nodes: Hash[Integer, Node]
+
+          attr_reader terms: Array[String]
+
+          attr_reader reported: Hash[Integer, Node]
+
+          attr_reader rules_by_lhs: Hash[String, Array[RuleInfo]]
+
+          attr_reader nullable: Set[String]
+
+          # @rbs () -> Hash[Integer, Integer]
+          def direct_reads: () -> Hash[Integer, Integer]
+
+          # @rbs () -> bool
+          def optimized?: () -> bool
+
+          # @rbs (Graph graph) -> void
+          def initialize: (Graph graph) -> void
+        end
+      end
+    end
+  end
+end

@@ -138,6 +138,19 @@ and 2 for an error. Changes to rule actions count by default. Use
 `--no-actions` to ignore action bodies. Run `lrama diff --help` for all options.
 To generate a parser from a grammar named `diff`, use `lrama ./diff`.
 
+Use `--impact` to see which parser decisions changed outside the rules you
+edited. For example, adding an alternative can change the reduction selected
+for a token in another rule. The report separates these changes from lookahead
+changes that leave the parser table unchanged.
+
+```sh
+lrama diff --impact old.y new.y
+lrama diff --scope old.y new.y
+```
+
+Use `--scope` to fail on table changes outside the edited nonterminals. See
+[Grammar impact](doc/manual/manual.md#grammar-impact) for an example.
+
 ### Interpret token sequences
 
 `lrama interpret GRAMMAR [SENTENCE_FILE]` checks token sequences against the

@@ -7,6 +7,9 @@ module Lrama
   module Automaton
     module Diff
       class OptionParser
+        attr_reader :explain #: Integer?
+        attr_reader :impact, :check_scope #: bool
+        attr_reader :scope #: Array[String]?
         attr_reader :old_path, :new_path #: String
         attr_reader :defines, :old_defines, :new_defines #: Hash[String, String?]
         attr_reader :old_lr_type, :new_lr_type #: String?
@@ -29,6 +32,7 @@ module Lrama
           @lookaheads = true
           @actions = true
           @exit_code = false
+          @impact = @check_scope = false
           @format = "text"
 
           parser = ::OptionParser.new do |o|
@@ -51,6 +55,17 @@ module Lrama
               raise ::OptionParser::InvalidArgument, v.to_s unless v.between?(0, 1)
               @similarity = v
             end
+            o.separator "Impact analysis:"
+            o.on("--impact", "summarize table changes outside edited nonterminals") { @impact = true }
+            o.on("--explain=N", Integer, "limit explanations for out-of-scope lookahead changes") do |value|
+              raise ::OptionParser::InvalidArgument, value.to_s if value.negative?
+              @impact = true
+              @explain = value
+            end
+            o.on("--scope[=LIST]", "fail on changes outside the edited or listed nonterminals") do |v|
+              @impact = @check_scope = true
+              @scope = parse_scope(v) if v
+            end
             o.separator "Output:"
             o.on("-f", "--format=FORMAT", %w[text json dot], "report format (text, json or dot)") { |v| @format = v }
             o.on("-o", "--output=FILE", "write report to FILE") { |v| @output = v }
@@ -70,6 +85,13 @@ module Lrama
         end
 
         private
+
+        # @rbs (String value) -> Array[String]
+        def parse_scope(value)
+          names = value.split(",", -1)
+          raise ::OptionParser::InvalidArgument, value if names.empty? || names.any?(&:empty?)
+          names.uniq
+        end
 
         # @rbs (Hash[String, String?] defines, String argument) -> void
         def add_define(defines, argument)

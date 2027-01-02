@@ -4,8 +4,8 @@ module Lrama
   module Automaton
     module Diff
       class Comparator
-        # @rbs (Graph old_graph, Graph new_graph, Matching matching, ?lookaheads: bool, ?actions: bool) -> void
-        def initialize: (Graph old_graph, Graph new_graph, Matching matching, ?lookaheads: bool, ?actions: bool) -> void
+        # @rbs (Graph old_graph, Graph new_graph, Matching matching, ?lookaheads: bool, ?actions: bool, ?tables: [Impact::Table, Impact::Table]?) -> void
+        def initialize: (Graph old_graph, Graph new_graph, Matching matching, ?lookaheads: bool, ?actions: bool, ?tables: [ Impact::Table, Impact::Table ]?) -> void
 
         # @rbs () -> Result
         def compare: () -> Result

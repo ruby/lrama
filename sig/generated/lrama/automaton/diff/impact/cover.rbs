@@ -1,0 +1,70 @@
+# Generated from lib/lrama/automaton/diff/impact/cover.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+    module Diff
+      module Impact
+        # Split each source state by the target state reached along the same path.
+        # A merged LALR state can have different valid lookaheads on those paths.
+        class Cover
+          class Pair < Struct[Integer | Integer?]
+            attr_accessor source(): Integer
+
+            attr_accessor target(): Integer?
+
+            attr_accessor width(): Integer
+
+            def self.new: (?source: Integer, ?target: Integer?, ?width: Integer) -> instance
+                        | ({ ?source: Integer, ?target: Integer?, ?width: Integer }) -> instance
+          end
+
+          type edges = Hash[String, Pair]
+
+          type links = Array[Array[Integer]?]
+
+          @edges: Hash[Pair, edges]
+
+          @goto_ids: Hash[Pair, Hash[String, Integer]]
+
+          @lookback: Hash[Pair, Hash[String, Array[Integer]]]
+
+          attr_reader start: Pair
+
+          attr_reader pairs: Array[Pair]
+
+          attr_reader origins_by_id: Array[Pair]
+
+          attr_reader lookback: Hash[Pair, Hash[String, Array[Integer]]]
+
+          attr_reader symbols_by_id: Array[String]
+
+          attr_reader reads: links
+
+          attr_reader includes: links
+
+          attr_reader direct: Hash[Integer, Integer]
+
+          # @rbs (Table source) { (Pair, String, Integer, Integer) -> Pair } -> void
+          def initialize: (Table source) { (Pair, String, Integer, Integer) -> Pair } -> void
+
+          # @rbs (Pair pair, String symbol) -> Pair
+          def step: (Pair pair, String symbol) -> Pair
+
+          # @rbs (Pair pair, String key) -> Array[Pair]
+          def origins: (Pair pair, String key) -> Array[Pair]
+
+          # @rbs (Pair pair) { (String, String) -> void } -> void
+          def reductions: (Pair pair) { (String, String) -> void } -> void
+
+          private
+
+          # @rbs () -> Array[Integer]
+          def compute_follow: () -> Array[Integer]
+
+          # @rbs (Pair pair, RuleInfo rule, Integer id, links includes) -> void
+          def trace: (Pair pair, RuleInfo rule, Integer id, links includes) -> void
+        end
+      end
+    end
+  end
+end

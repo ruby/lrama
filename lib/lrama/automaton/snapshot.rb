@@ -101,6 +101,7 @@ module Lrama
                                 display_name: field(data, "display_name", String))
         return symbol if legacy
 
+        symbol.parameterized = field(data, "parameterized", String, NilClass) if data.key?("parameterized")
         symbol.tag = field(data, "tag", String, NilClass)
         symbol.precedence = field(data, "precedence", String, NilClass)
         symbol.printer = field(data, "printer", String, NilClass)

@@ -48,6 +48,7 @@ module Lrama
       :name,         #: String
       :kind,         #: Symbol
       :display_name, #: String
+      :parameterized, #: String?
       :tag,          #: String?
       :precedence,   #: String?
       :printer,      #: String?
