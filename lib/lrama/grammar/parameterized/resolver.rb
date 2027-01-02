@@ -14,7 +14,7 @@ module Lrama
         attr_accessor :declared_tags #: Hash[String, Lexer::Token::Tag?]
         attr_accessor :inline_tags #: Hash[String, Lexer::Token::Tag?]
         attr_reader :inline_midrules #: Hash[Lexer::Location, String]
-        attr_reader :inline_stack_builders #: Hash[Inline::Action::StackAction, RuleBuilder]
+        attr_reader :midrule_builders #: Hash[Node::RuleRhs::Action, RuleBuilder]
         attr_reader :rules #: Array[Rule]
         attr_reader :instantiations #: Hash[String, Node::RuleRhs::InstantiateRule]
         attr_reader :reserved_names #: Set[String]
@@ -31,7 +31,7 @@ module Lrama
           @declared_tags = {}
           @inline_tags = {}
           @inline_midrules = {}
-          @inline_stack_builders = {}
+          @midrule_builders = Hash.new.compare_by_identity
           @rules = []
           @instantiations = {}
           @reserved_names = Set.new

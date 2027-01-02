@@ -19,7 +19,7 @@ module Lrama
 
         attr_reader inline_midrules: Hash[Lexer::Location, String]
 
-        attr_reader inline_stack_builders: Hash[Inline::Action::StackAction, RuleBuilder]
+        attr_reader midrule_builders: Hash[Node::RuleRhs::Action, RuleBuilder]
 
         attr_reader rules: Array[Rule]
 

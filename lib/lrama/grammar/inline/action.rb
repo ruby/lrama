@@ -4,7 +4,6 @@
 require "set"
 require_relative "action/expanded_action"
 require_relative "action/generated_code"
-require_relative "action/stack_action"
 
 module Lrama
   class Grammar
@@ -44,7 +43,7 @@ module Lrama
           previous = previous_location(prefixes)
           code = action_prefix(previous, location_dependencies(prefixes, previous))
           origin = Node::RuleRhs::Action.new(code: Lexer::Token::UserCode.new(s_value: code, location: location), tag: @tag, location: location)
-          StackAction.new([], code, origin, nil, nil)
+          ExpandedAction.new([], code, origin, nil, nil)
         end
 
         # @rbs (Node::RuleRhs::Action action, Integer position) -> Node::RuleRhs::Action
@@ -59,8 +58,7 @@ module Lrama
             before << midrule_location_prefix(before, location)
             default_location ||= midrule_default_location(position, location)
           end
-          action_type = action.is_a?(StackAction) ? StackAction : ExpandedAction
-          action_type.new(before.concat(after), body, action, nil, default_location)
+          ExpandedAction.new(before.concat(after), body, action, nil, default_location)
         end
 
         # @rbs () -> Node::RuleRhs::Action?

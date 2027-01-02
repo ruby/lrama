@@ -44,6 +44,7 @@ static int right_calls;
 
 %%
 start: NUM pair NUM NUM { printf("%d", $1 + $2 + $3 * 10 + $4); }
+     | 'a' NUM { $<i>$ = $2 + ++calls; } optional_dashes { printf("%d %d", $<i>3, calls); }
      | 'u' nested { printf("%d", @2.last_line); }
      | 'c' wrapped { printf("%d", @2.last_line); }
      | 'x' wrapped { printf("%d..%d", @2.first_column, @2.last_column); }
