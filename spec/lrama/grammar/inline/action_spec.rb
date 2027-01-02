@@ -3,6 +3,18 @@
 RSpec.describe Lrama::Grammar::Inline::Action do
   let(:pipeline) { Lrama::Pipeline.new }
 
+  it "shares a midrule action only among alternatives of the same inline call" do
+    grammar = pipeline.build_grammar(<<~YACC, "inline.y")
+      %rule %inline suffix: 'a' | 'a' 'b';
+      %%
+      start: 'x' { consume(); } suffix
+           | 'x' { consume(); } 'c';
+    YACC
+
+    expect(pipeline.compute_states(grammar).rr_conflicts_count).to eq(0)
+    expect(grammar.rules.count { |rule| rule.lhs.midrule? }).to eq(2)
+  end
+
   it "does not add a conflict when an empty inline alternative precedes a midrule action" do
     grammar = pipeline.build_grammar(<<~YACC, "inline.y")
       %locations
