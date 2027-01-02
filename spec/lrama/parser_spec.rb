@@ -1061,6 +1061,28 @@ RSpec.describe Lrama::Parser do
       expect(grammar.terms.map(&:name)).to contain_exactly("END", "YYerror", "YYUNDEF", "A")
     end
 
+    it "keeps the precedence of a string literal when it becomes an existing token's alias" do
+      grammar = Lrama::Pipeline.new.build_grammar(<<~GRAMMAR, "aliases.y")
+        %token NUM MINUS
+        %left <i> "-"
+        %token MINUS "-"
+        %%
+        e: NUM | e MINUS e;
+      GRAMMAR
+
+      minus = grammar.find_symbol_by_s_value!("MINUS")
+      expect(minus.tag.s_value).to eq("<i>")
+      expect(minus.precedence.type).to eq(:left)
+      expect(grammar.precedences.first.symbol).to equal(minus)
+    end
+
+    it "reports both precedence declarations when a token acquires an alias" do
+      y = "%left MINUS\n%right \"-\"\n%token MINUS \"-\"\n%%\ne: MINUS;\n"
+
+      expect { Lrama::Pipeline.new.build_grammar(y, "aliases.y") }
+        .to raise_error("%right redeclaration for MINUS (line: 2) previous declaration was %left (line: 1)")
+    end
+
     it "resolves string aliases in precedence declarations to their named tokens" do
       grammar = Lrama::Pipeline.new.build_grammar(<<~GRAMMAR, "aliases.y")
         %token OR "//" AND "&&" EQ "==" NE "!="
