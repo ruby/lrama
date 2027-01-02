@@ -25,8 +25,9 @@ module Lrama
                                   lookaheads: @options.lookaheads, actions: @options.actions).compare
           if @options.impact
             report = Impact.compare(old_graph, new_graph, tables: tables, result: result, scope: @options.scope, actions: @options.actions,
-                                    lookaheads: @options.lookaheads, explain: @options.explain)
+                                    lookaheads: @options.lookaheads, examples: @options.examples, explain: @options.explain)
             write_report(render_impact(report, old_graph, new_graph))
+            exit 1 if @options.allow && !@options.allow.include?(report[:language][:verdict])
             exit 1 if @options.check_scope && !report[:scope][:ok]
           else
             write_report(render(result, old_graph, new_graph))

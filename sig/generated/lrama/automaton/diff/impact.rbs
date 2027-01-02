@@ -7,8 +7,8 @@ module Lrama
         # @rbs (Graph old, Graph current) -> [Table, Table]
         def self.tables: (Graph old, Graph current) -> [ Table, Table ]
 
-        # @rbs (Graph old, Graph current, ?tables: [Table, Table]?, ?result: Result?, ?scope: Array[String]?, ?lookaheads: bool, ?actions: bool, ?explain: Integer?) -> change
-        def self.compare: (Graph old, Graph current, ?tables: [ Table, Table ]?, ?result: Result?, ?scope: Array[String]?, ?lookaheads: bool, ?actions: bool, ?explain: Integer?) -> change
+        # @rbs (Graph old, Graph current, ?tables: [Table, Table]?, ?result: Result?, ?scope: Array[String]?, ?lookaheads: bool, ?actions: bool, ?examples: bool, ?explain: Integer?) -> change
+        def self.compare: (Graph old, Graph current, ?tables: [ Table, Table ]?, ?result: Result?, ?scope: Array[String]?, ?lookaheads: bool, ?actions: bool, ?examples: bool, ?explain: Integer?) -> change
       end
     end
   end

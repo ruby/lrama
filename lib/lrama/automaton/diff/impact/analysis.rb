@@ -28,8 +28,15 @@ module Lrama
             @scope = scope ? @names.select { |k, v| scope.include?(k) || scope.include?(v) }.keys : @edited
           end
 
-          # @rbs (bool lookaheads, Integer? explain) -> change
-          def report(lookaheads, explain)
+          # @rbs (bool lookaheads, bool examples, Integer? explain, bool actions) -> change
+          def report(lookaheads, examples, explain, actions)
+            simulation = Simulation.new(@old, @new)
+            language = simulation.compare
+            attributes = @result.attributes
+            if language[:verdict] == "renamed"
+              attributes = Comparator.attributes(@old.graph, @new.graph, actions, simulation.renaming.rules, language[:renames])
+            end
+            language[:examples] = Examples.new(@old, @new).find(language) if examples
             if lookaheads
               @before = Lookaheads.new(@old)
               @after = Lookaheads.new(@new)
@@ -39,7 +46,8 @@ module Lrama
             {
               format: "lrama-impact", format_version: 1,
               old: @result.old_meta.to_h, new: @result.new_meta.to_h,
-              grammar: { rules: @result.rules, symbols: @result.symbols, attributes: @result.attributes, edited: names(@edited) },
+              grammar: { rules: @result.rules, symbols: @result.symbols, attributes: attributes, edited: names(@edited) },
+              language: language,
               summary: summary(states), states: states, scope: check_scope(states),
             }
           end

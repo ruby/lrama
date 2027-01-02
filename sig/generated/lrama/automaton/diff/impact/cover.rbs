@@ -18,6 +18,13 @@ module Lrama
                         | ({ ?source: Integer, ?target: Integer?, ?width: Integer }) -> instance
           end
 
+          START: Pair
+
+          # Compare selected parser paths only. Cover construction also needs disabled edges.
+          # A policy may enqueue more pairs when the last pending pair is processed.
+          # @rbs (Table source, Table target, Array[Pair] queue) { (Pair, Row, Row) -> void } -> void
+          def self.traverse: (Table source, Table target, Array[Pair] queue) { (Pair, Row, Row) -> void } -> void
+
           type edges = Hash[String, Pair]
 
           type links = Array[Array[Integer]?]
@@ -53,8 +60,9 @@ module Lrama
           # @rbs (Pair pair, String key) -> Array[Pair]
           def origins: (Pair pair, String key) -> Array[Pair]
 
-          # @rbs (Pair pair) { (String, String) -> void } -> void
-          def reductions: (Pair pair) { (String, String) -> void } -> void
+          # Eliminated unit rules bypass LR paths. Check every token for those rows.
+          # @rbs (Pair pair, ?Row? fallback) { (String, String) -> void } -> void
+          def reductions: (Pair pair, ?Row? fallback) { (String, String) -> void } -> void
 
           private
 

@@ -16,8 +16,8 @@ module Lrama
           # @rbs (Table old, Table current, Result result, Array[String]? scope) -> void
           def initialize: (Table old, Table current, Result result, Array[String]? scope) -> void
 
-          # @rbs (bool lookaheads, Integer? explain) -> change
-          def report: (bool lookaheads, Integer? explain) -> change
+          # @rbs (bool lookaheads, bool examples, Integer? explain, bool actions) -> change
+          def report: (bool lookaheads, bool examples, Integer? explain, bool actions) -> change
 
           private
 

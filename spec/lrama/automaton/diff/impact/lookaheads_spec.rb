@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../../helper"
-require "lrama/automaton/diff/impact/table"
-require "lrama/automaton/diff/impact/cover"
+require "lrama/automaton/diff/impact/simulation"
 require "lrama/automaton/diff/impact/lookaheads"
 
 RSpec.describe Lrama::Automaton::Diff::Impact::Lookaheads do

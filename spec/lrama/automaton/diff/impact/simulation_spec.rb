@@ -1,0 +1,64 @@
+# frozen_string_literal: true
+
+require_relative "../../helper"
+require "lrama/automaton/diff/impact/simulation"
+
+RSpec.describe Lrama::Automaton::Diff::Impact::Simulation do
+  include AutomatonSpecHelper
+
+  def table(rules, ielr: false)
+    graph = build_graph("test.y", text: "%token a b c d e f g h\n%%\n#{rules}\n%%\n", ielr: ielr)
+    Lrama::Automaton::Diff::Impact::Table.new(graph)
+  end
+
+  def compare(old, new_rules)
+    described_class.new(table(old), table(new_rules)).compare
+  end
+
+  it "retains the strongest verdict when state numbers or nonterminal names differ" do
+    expect(compare("s: a | b;", "s: b | a;")).to include(verdict: "identical", renames: {})
+    expect(compare("s: x; x: a | x b;", "t: y; y: a | y b;")).to include(
+      verdict: "renamed", renames: {"s" => "t", "x" => "y"}, forward: [], reverse: [], timing: []
+    )
+  end
+
+  it "rejects simultaneous additions and deletions" do
+    expect(compare("s: a;", "s: b;")[:verdict]).to eq("changed")
+  end
+
+  it "distinguishes extra error recovery paths from a change to accepted inputs" do
+    expect(compare("s: a;", "s: a | error;")[:verdict]).to eq("equivalent")
+  end
+
+  it "reports when the lexer runs before an action that previously ran unconditionally" do
+    result = compare("s: a { x(); };", "s: a { x(); } | a b;")
+    expect(result).to include(verdict: "extension", forward: [])
+    expect(result[:reverse]).to include(include(symbol: "b", path: ["a"], expected: "shift", actual: "reduce s: a"))
+    expect(result[:timing]).to contain_exactly(include(reads_before_reduce: "NEW", rule: "s: a", action: true))
+  end
+
+  it "refines lookaheads when a deletion merges states and introduces a reduce/reduce conflict" do
+    old = "s: a x | b u c | b v d; x: y e | f g; y: u d | v h; u: f; v: f;"
+    result = compare(old, old.sub(" | f g", ""))
+    expect(result).to include(verdict: "restriction", reverse: [])
+    expect(result[:forward]).to contain_exactly(
+      include(path: %w[a f], symbol: "g", expected: "shift", actual: "error"),
+      include(path: %w[b f], symbol: "d", expected: "reduce v: f", actual: "reduce u: f")
+    )
+  end
+
+  it "compares optimized transitions even when no unit reduction remains on the LR path" do
+    text = "%define lr.eliminate-unit-rules true\n%token a\n%%\ns: x; x: a;\n%%"
+    before, after = [text, text.sub("x: a;", "x: a { action(); };")].map do |source|
+      Lrama::Automaton::Diff::Impact::Table.new(build_graph("unit.y", text: source))
+    end
+    expect(described_class.new(before, before).compare[:verdict]).to eq("identical")
+    expect(described_class.new(before, after).compare[:verdict]).to eq("changed")
+  end
+
+  it "preserves inputs in only one direction when IELR splits a conflicting LALR state" do
+    rules = "s: a x d | b x e | a y e | b y d; x: c; y: c;"
+    result = described_class.new(table(rules), table(rules, ielr: true)).compare
+    expect(result[:verdict]).to eq("extension")
+  end
+end

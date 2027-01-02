@@ -26,7 +26,7 @@ module Lrama
                                 by_match_kind: @matching.kinds.values.group_by(&:itself).transform_values(&:size),
                                 old_conflicts: Comparator.conflict_counts(@old_graph.states), new_conflicts: Comparator.conflict_counts(@new_graph.states))
           Result.new(old_meta: @old_graph.meta, new_meta: @new_graph.meta, summary: summary, states: states,
-                     attributes: compare_attributes, attributes_known: @attributes_known,
+                     attributes: Comparator.attributes(@old_graph, @new_graph, @actions), attributes_known: @attributes_known,
                      rules: difference(@old_graph.rules, @new_graph.rules),
                      symbols: difference(@old_graph.symbols.map(&:name), @new_graph.symbols.map(&:name)))
         end
@@ -38,23 +38,21 @@ module Lrama
           { symbol: edge.symbol, change: kind, side => target }
         end
 
-        private
-
-        # @rbs () -> attributes
-        def compare_attributes
-          old_rules = @old_graph.rule_info
-          new_rules = @new_graph.rule_info
+        # @rbs (Graph before, Graph after, bool actions, ?Hash[String, String] keys, ?Hash[String, String] names) -> attributes
+        def self.attributes(before, after, actions, keys = {}, names = {})
+          old_rules = before.rule_info
+          new_rules = after.rule_info
           return {} unless old_rules && new_rules
 
           changes = {} #: attributes
-          rules = old_rules.map { |rule| [rule.key, rule] }.to_h
+          rules = old_rules.map { |rule| [keys.fetch(rule.key, rule.key), rule] }.to_h
           new_rules.each do |rule|
             next unless (old = rules[rule.key])
-            (changes[:action] ||= []) << rule.key if @actions && old.action != rule.action
+            (changes[:action] ||= []) << rule.key if actions && old.action != rule.action
             (changes[:prec] ||= []) << rule.key if old.prec != rule.prec
           end
-          symbols = @old_graph.symbols.map { |sym| [sym.name, sym] }.to_h
-          @new_graph.symbols.each do |sym|
+          symbols = before.symbols.map { |sym| [names.fetch(sym.name, sym.name), sym] }.to_h
+          after.symbols.each do |sym|
             next unless (old = symbols[sym.name])
             %i[tag precedence printer destructor].each do |name|
               (changes[name] ||= []) << sym.name if old[name] != sym[name]
@@ -62,6 +60,8 @@ module Lrama
           end
           changes
         end
+
+        private
 
         # @rbs () -> Array[StateDiff]
         def compare_states

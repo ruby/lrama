@@ -1,0 +1,72 @@
+# Generated from lib/lrama/automaton/diff/impact/structural.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+    module Diff
+      module Impact
+        class Structural < Preservation
+          MAX_PASSES: ::Integer
+
+          type pair = Cover::Pair
+
+          @prefix: pair
+
+          type overrides = Hash[[ pair, String ], pair]
+
+          @settled: Hash[[ pair, String, String? ], bool]
+
+          attr_reader paired: Set[[ String, String ]]
+
+          attr_reader ignored: Set[String]
+
+          attr_reader extra: Set[String]
+
+          # @rbs (Table source, Table target, Symbol mode) -> void
+          def initialize: (Table source, Table target, Symbol mode) -> void
+
+          # Each new correspondence fixes a goto on the next pass. Conflicting
+          # destinations for an already fixed goto count as a failed proof.
+          # @rbs () -> self
+          def run: () -> self
+
+          private
+
+          # @rbs (Table table, Table other) -> Hash[String, String]
+          def aliases: (Table table, Table other) -> Hash[String, String]
+
+          # @rbs (String name, Hash[String, String] map) -> String
+          def canonical: (String name, Hash[String, String] map) -> String
+
+          # @rbs (String name, Hash[String, String] map) -> String
+          def resolve: (String name, Hash[String, String] map) -> String
+
+          # @rbs (RuleInfo rule, Table table, Hash[String, String] map) -> bool
+          def silent?: (RuleInfo rule, Table table, Hash[String, String] map) -> bool
+
+          # The first shift also accounts for forced empty reductions before the first token.
+          # @rbs (pair pair, String symbol, Integer id) -> pair
+          def next_pair: (pair pair, String symbol, Integer id) -> pair
+
+          # Only unit and empty reductions are silent. Neither exposes a third state.
+          # @rbs (pair origin, pair dest) -> pair
+          def advance: (pair origin, pair dest) -> pair
+
+          # @rbs (Integer id) -> RuleInfo?
+          def forced: (Integer id) -> RuleInfo?
+
+          # @rbs (pair pair, String key, untyped actual) -> bool
+          def reduction_matches?: (pair pair, String key, untyped actual) -> bool
+
+          # @rbs (pair pair, RuleInfo rule, RuleInfo? other) -> bool
+          def settle: (pair pair, RuleInfo rule, RuleInfo? other) -> bool
+
+          # @rbs (RuleInfo a, RuleInfo b) -> bool
+          def compatible?: (RuleInfo a, RuleInfo b) -> bool
+
+          # @rbs (pair origin, pair top, RuleInfo rule, RuleInfo? other) -> bool
+          def align: (pair origin, pair top, RuleInfo rule, RuleInfo? other) -> bool
+        end
+      end
+    end
+  end
+end

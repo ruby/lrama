@@ -881,6 +881,8 @@ Snapshots record both the original transitions and any targets changed by unit r
 | `-f FORMAT`, `--format=FORMAT` | `text` (the default), `json`, or `dot`. |
 | `--impact` | Summarize parser behavior and group affected states by nonterminal. |
 | `--scope[=LIST]` | Check that table changes stay within the edited nonterminals or a comma-separated list. |
+| `--allow=VERDICT` | Require a particular parser verdict or a stronger one. |
+| `--no-examples` | Skip the search for token sequences that show a difference. |
 | `--explain=N` | Explain up to `N` out-of-scope lookahead changes. By default Lrama tries to explain all of them. |
 | `-o FILE`, `--output=FILE` | Write the result to `FILE` instead of standard output. |
 | `--[no-]lookaheads` | Include reduction lookahead details by default. Hiding them still checks the selected parser actions. |
@@ -917,7 +919,7 @@ Lines starting with `+`, `-` and `~` are additions, removals and modifications. 
 
 ### Grammar impact
 
-Use `--impact` to review an edit before deciding what CI should enforce. Each input must be a grammar or a snapshot with structured rules. The options `--scope` and `--explain` also enable this report.
+Use `--impact` to review an edit before deciding what CI should enforce. Each input must be a grammar or a snapshot with structured rules. The options `--scope`, `--allow`, `--no-examples` and `--explain` also enable this report.
 
 ```shell
 $ git show HEAD:grammar.y > old.y
@@ -947,11 +949,28 @@ The first command returns 1 for the example. Lrama infers the scope from the lef
 
 The second command explicitly includes the affected rules and returns 0. An explicit list also requires every edited production to belong to a listed nonterminal. Use the definition name of a parameterized rule to include its instantiations.
 
+#### Checking parser behavior
+
+Use `lrama diff --allow=extension old.y grammar.y` when adding syntax. It accepts the first four verdicts in this table. Use `--allow=restriction` when removing syntax. It accepts the first three verdicts and `restriction`.
+
+| Verdict | What Lrama established |
+| --- | --- |
+| `identical` | The parser rows match after accounting for state numbering. |
+| `renamed` | The rows match after consistently giving nonterminals new names. Exchanging existing names does not count. |
+| `equivalent` | Each parser preserves the other's shifts and reductions on accepted token sequences. |
+| `extension` | NEW preserves OLD's successful parses. The reverse check was inconclusive. |
+| `restriction` | OLD preserves NEW's successful parses. The reverse check was inconclusive. |
+| `changed` | Neither direction was established. Inspect the reported state pairs and input examples. |
+
+The checks use token sequences. They do not execute the lexer or semantic actions, and the directional checks exclude error recovery. Review action changes and changes in when the parser reads the next token separately, especially when an action modifies lexer state.
+
+Lrama replays candidate token sequences on both tables. The search is bounded, so an empty list of examples gives no guarantee. A structural comparison can also show how rules correspond after a refactoring that adds unit or empty reductions. This advisory result never satisfies `--allow` on its own.
+
 ### Exit status
 
 `lrama diff` exits with 0 on success and 2 on an error. With `--exit-code`, it exits with 1 for any reported difference, including an action-only change or a state change that leaves the table row unchanged.
 
-`--impact` alone returns 0 even when it finds changes. Use `--scope` to return 1 when a change falls outside the scope.
+`--impact` alone returns 0 even when it finds changes. Each of `--scope`, `--allow` and `--exit-code` can independently cause exit status 1. Combine `--scope` and `--allow` to enforce both checks in CI.
 
 ## Syntax diagrams
 

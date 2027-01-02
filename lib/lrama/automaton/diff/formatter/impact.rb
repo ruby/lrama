@@ -13,6 +13,7 @@ module Lrama
             @new = current
             @labels = { old: old.state_labels, new: current.state_labels }
             @grammar = report[:grammar]
+            @language = report[:language]
             @scope = report[:scope]
             @states = report[:states] #: Array[change]
           end
@@ -59,12 +60,21 @@ module Lrama
           # @rbs () -> Hash[String, Array[String]]
           def sections
             result = { "Impact" => summary }
+            if @language[:verdict] == "renamed"
+              result["Renamed nonterminals"] = @language[:renames].map { |old, current| "  #{old} -> #{current}" }
+              return result
+            end
             outside = @states.reject { |s| s[:in_scope] }
             unless outside.empty?
               result["Outside scope"] = outside.flat_map do |s|
                 ["  State #{label(s)} [#{s[:status]}, table #{s[:table]}, #{s[:class]}]", *details(s)]
               end
             end
+            result["Parser actions"] = actions
+            if (reference = @language[:reference])
+              result["Structural comparison (advisory)"] = structural(reference)
+            end
+            result["Examples of inputs parsed differently"] = examples unless Array(@language[:examples]).empty?
             result["Changed states by nonterminal"] = groups unless @states.empty?
             result
           end
@@ -73,6 +83,7 @@ module Lrama
           def summary
             inside = @states.select { |s| s[:in_scope] }.group_by { |s| s[:status] }.transform_values(&:size)
             lines = [
+              "  verdict        #{@language[:verdict]}",
               "  edited         #{list(@grammar[:edited])}",
               "  scope          #{list(@scope[:declared])} (#{@scope[:total]} of #{@report[:summary][:new_states]} states in NEW)",
               "  outside scope  table rows changed #{@scope[:outside]}, annotation only #{@scope[:annotation_only]}",
@@ -86,6 +97,56 @@ module Lrama
           # @rbs (Array[String] values) -> String
           def list(values)
             values.empty? ? "none" : values.join(", ")
+          end
+
+          # @rbs (change reference) -> Array[String]
+          def structural(reference)
+            lines = ["  #{reference[:verdict]} (#{reference[:mode]}), ignoring the reductions listed below"]
+            reference[:paired].each { |a, b| lines << "  paired: #{a} -> #{b}" unless a == b }
+            reference[:ignored_old].each { |rule| lines << "  ignored in OLD: #{rule}" }
+            reference[:ignored_new].each { |rule| lines << "  ignored in NEW: #{rule}" }
+            lines
+          end
+
+          # @rbs () -> Array[String]
+          def examples
+            @language[:examples].flat_map do |example|
+              tokens = example[:tokens]
+              [
+                "  example: #{tokens.empty? ? '%empty' : tokens.join(' ')}",
+                "    first difference at action #{example[:first_difference]}",
+                "    OLD: #{example[:old_action]} (#{example[:old]})",
+                "    NEW: #{example[:new_action]} (#{example[:new]})",
+              ]
+            end
+          end
+
+          # @rbs () -> Array[String]
+          def actions
+            lines = ["  Compares token sequences, excluding error recovery and action bodies."]
+            lines.concat(direction("OLD to NEW", @language[:forward], :old, :new))
+            lines.concat(direction("NEW to OLD", @language[:reverse], :new, :old))
+            lines << "  lookahead timing changes: #{@language[:timing].size}"
+            @language[:timing].each do |t|
+              pair = "#{number(:old, t[:old_id])} -> #{number(:new, t[:new_id])}"
+              lines << "  State #{pair}: #{t[:reads_before_reduce]} reads before reducing #{t[:rule]}#{' [has action]' if t[:action]}"
+            end
+            lines
+          end
+
+          # @rbs (String title, Array[change] violations, Symbol source, Symbol target) -> Array[String]
+          def direction(title, violations, source, target)
+            return ["  #{title}: proved on the tables"] if violations.empty?
+
+            groups = violations.group_by { |v| [v[:source], v[:target]] }
+            lines = ["  #{title}: not proved (#{groups.size} state pairs)"]
+            groups.values.first(5).each do |group|
+              v = group.first
+              pair = "#{number(source, v[:source])} / #{number(target, v[:target])}"
+              lines << "    state #{pair} on #{v[:symbol]}: #{v[:expected]} / #{v[:actual]}"
+            end
+            lines << "    ... #{groups.size - 5} more pairs in JSON" if groups.size > 5
+            lines
           end
 
           # @rbs () -> Array[String]
