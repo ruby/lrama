@@ -52,6 +52,7 @@ module Lrama
       def symbol_info(sym)
         prec = sym.precedence
         SymbolInfo.new(name: @keys.symbol_key(sym), kind: sym.term? ? :term : :nterm, display_name: sym.display_name,
+                       parameterized: @grammar.parameterized_resolver.instantiations[sym.name]&.name,
                        tag: sym.tag&.s_value, precedence: prec && "#{prec.type} #{prec.precedence}",
                        printer: digest(sym.printer&.token_code&.s_value), destructor: digest(sym.destructor&.token_code&.s_value))
       end

@@ -15,6 +15,9 @@ module Lrama
 
         private
 
+        # @rbs (change report, Graph old, Graph current) -> String
+        def render_impact: (change report, Graph old, Graph current) -> String
+
         # @rbs (String report) -> void
         def write_report: (String report) -> void
 

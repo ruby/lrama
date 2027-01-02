@@ -879,6 +879,9 @@ Snapshots record both the original transitions and any targets changed by unit r
 | `--match=LIST` | The strategies used to pair states, from `kernel`, `isocore`, `path` and `similar`. The default is all four. See below. |
 | `--similarity=RATIO` | The minimum kernel similarity, from 0 to 1, for the `similar` strategy. The default is 0.5. |
 | `-f FORMAT`, `--format=FORMAT` | `text` (the default), `json`, or `dot`. |
+| `--impact` | Summarize parser behavior and group affected states by nonterminal. |
+| `--scope[=LIST]` | Check that table changes stay within the edited nonterminals or a comma-separated list. |
+| `--explain=N` | Explain up to `N` out-of-scope lookahead changes. By default Lrama tries to explain all of them. |
 | `-o FILE`, `--output=FILE` | Write the result to `FILE` instead of standard output. |
 | `--[no-]lookaheads` | Include reduction lookahead details by default. Hiding them still checks the selected parser actions. |
 | `--no-actions` | Ignore changes to rule action bodies. Changes to parser transitions caused by unit rule elimination still count. |
@@ -912,9 +915,43 @@ State 7 -> 8  [changed]  matched by kernel  table row unchanged
 
 Lines starting with `+`, `-` and `~` are additions, removals and modifications. The `json` format (`"format": "lrama-graph-diff"`) contains the same information for tools. The `dot` format draws the changed part of the automaton for Graphviz: added and split states in green, removed and merged states in red, changed states in orange.
 
+### Grammar impact
+
+Use `--impact` to review an edit before deciding what CI should enforce. Each input must be a grammar or a snapshot with structured rules. The options `--scope` and `--explain` also enable this report.
+
+```shell
+$ git show HEAD:grammar.y > old.y
+$ lrama diff --impact old.y grammar.y
+```
+
+For example, suppose you add `q Z` to the alternatives for `s` in this grammar.
+
+```yacc
+%token A W X Y Z
+%%
+s: p X | p W | q Y;
+p: A;
+q: A;
+```
+
+After shifting `A`, the old parser uses its default reduction `p: A` on `Z`. The new parser reduces `q: A` instead. That state contains items for `p` and `q`, so the change falls outside `s`. The new parser can preserve existing inputs and still change a table row outside the edit.
+
+#### Checking the scope
+
+```shell
+$ lrama diff --scope old.y grammar.y
+$ lrama diff --scope=s,p,q old.y grammar.y
+```
+
+The first command returns 1 for the example. Lrama infers the scope from the left-hand sides of added and removed productions. A state is in scope if its kernel or closure on either side contains an item for a nonterminal in scope. An added or removed row counts as a change. A lookahead change alone passes when the parser still takes the same action.
+
+The second command explicitly includes the affected rules and returns 0. An explicit list also requires every edited production to belong to a listed nonterminal. Use the definition name of a parameterized rule to include its instantiations.
+
 ### Exit status
 
 `lrama diff` exits with 0 on success and 2 on an error. With `--exit-code`, it exits with 1 for any reported difference, including an action-only change or a state change that leaves the table row unchanged.
+
+`--impact` alone returns 0 even when it finds changes. Use `--scope` to return 1 when a change falls outside the scope.
 
 ## Syntax diagrams
 

@@ -5,16 +5,16 @@ module Lrama
   module Automaton
     module Diff
       class Comparator
-        # @rbs (Graph old_graph, Graph new_graph, Matching matching, ?lookaheads: bool, ?actions: bool) -> void
-        def initialize(old_graph, new_graph, matching, lookaheads: true, actions: true)
+        # @rbs (Graph old_graph, Graph new_graph, Matching matching, ?lookaheads: bool, ?actions: bool, ?tables: [Impact::Table, Impact::Table]?) -> void
+        def initialize(old_graph, new_graph, matching, lookaheads: true, actions: true, tables: nil)
           @old_graph = old_graph
           @new_graph = new_graph
-          @old_nodes = old_graph.states_by_id
+          @old_nodes = tables ? tables.fetch(0).nodes : old_graph.states_by_id
           @matching = matching
           @lookaheads = lookaheads
           @actions = actions
           @attributes_known = !old_graph.rule_info.nil? && !new_graph.rule_info.nil?
-          @old_rows, @new_rows = TableRow.new(old_graph), TableRow.new(new_graph) if @attributes_known
+          @old_rows, @new_rows = tables || [TableRow.new(old_graph), TableRow.new(new_graph)] if @attributes_known
         end
 
         # @rbs () -> Result

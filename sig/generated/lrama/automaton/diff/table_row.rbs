@@ -3,18 +3,47 @@
 module Lrama
   module Automaton
     module Diff
+      class Row < Struct[Hash[String, Integer] | Hash[String, String] | Array[String] | String? | bool]
+        attr_accessor shifts(): Hash[String, Integer]
+
+        attr_accessor gotos(): Hash[String, Integer]
+
+        attr_accessor reductions(): Hash[String, String]
+
+        attr_accessor errors(): Array[String]
+
+        attr_accessor default(): String?
+
+        attr_accessor accept(): bool
+
+        def self.new: (?shifts: Hash[String, Integer], ?gotos: Hash[String, Integer], ?reductions: Hash[String, String], ?errors: Array[String], ?default: String?, ?accept: bool) -> instance
+                    | ({ ?shifts: Hash[String, Integer], ?gotos: Hash[String, Integer], ?reductions: Hash[String, String], ?errors: Array[String], ?default: String?, ?accept: bool }) -> instance
+      end
+
+      class Row
+        # @rbs (String token) -> (Symbol | Integer | String | nil)
+        def action: (String token) -> (Symbol | Integer | String | nil)
+
+        # @rbs () -> bool
+        def reads?: () -> bool
+      end
+
       class TableRow
-        @rules: Hash[String, RuleInfo]
+        attr_reader rows: Hash[Integer, Row]
 
-        type actions = Hash[String, Integer | String | :error]
+        attr_reader rules: Hash[String, RuleInfo]
 
-        type row = :accept | [ String?, actions, Hash[String, Integer] ]
+        # Impact reuses these rows. Ordinary comparisons only build the requested row.
+        # @rbs (Graph graph, ?Hash[Integer, Node] nodes) -> void
+        def initialize: (Graph graph, ?Hash[Integer, Node] nodes) -> void
 
-        # @rbs (Graph graph) -> void
-        def initialize: (Graph graph) -> void
+        # @rbs (Node node, ?Hash[Integer, Integer]? pairs) -> Row
+        def row: (Node node, ?Hash[Integer, Integer]? pairs) -> Row
 
-        # @rbs (Node node, ?Hash[Integer, Integer]? pairs) -> row
-        def row: (Node node, ?Hash[Integer, Integer]? pairs) -> row
+        private
+
+        # @rbs (Node node) -> Row
+        def build: (Node node) -> Row
       end
     end
   end

@@ -13,7 +13,7 @@ RSpec.describe Lrama::Automaton::Diff::TableRow do
 
   it "maps shift and goto destinations and keeps unmatched destinations distinct" do
     source = "%%\ns: 'a';"
-    expect(row(source)).to eq([nil, { "'a'" => 1 }, { "s" => 2 }])
+    expect(row(source)).to have_attributes(default: nil, shifts: { "'a'" => 1 }, gotos: { "s" => 2 })
     expect(row(source, { 1 => 1, 2 => 2 })).to eq(row(source))
     expect(row(source, { 2 => 2 })).not_to eq(row(source))
     expect(row(source, { 1 => 1 })).not_to eq(row(source))
@@ -26,8 +26,8 @@ RSpec.describe Lrama::Automaton::Diff::TableRow do
 
   it "uses the first selected reduction for each token in a reduce/reduce conflict" do
     start = "%%\ns: a 'x' | b 'x' | a 'y' | b 'z';"
-    expect(row(start + " a: %empty; b: %empty;")[1]).to include("'x'" => "a: ε")
-    expect(row(start + " b: %empty; a: %empty;")[1]).to include("'x'" => "b: ε")
+    expect(row(start + " a: %empty; b: %empty;").reductions).to include("'x'" => "a: ε")
+    expect(row(start + " b: %empty; a: %empty;").reductions).to include("'x'" => "b: ε")
   end
 
   it "drops lookaheads absorbed by the default reduction" do

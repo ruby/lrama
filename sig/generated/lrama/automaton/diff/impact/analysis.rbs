@@ -1,0 +1,59 @@
+# Generated from lib/lrama/automaton/diff/impact/analysis.rb with RBS::Inline
+
+module Lrama
+  module Automaton
+    module Diff
+      module Impact
+        class Analysis
+          @names: Hash[String, String]
+
+          @declared: Array[String]
+
+          @edited: Array[String]
+
+          @scope: Array[String]
+
+          # @rbs (Table old, Table current, Result result, Array[String]? scope) -> void
+          def initialize: (Table old, Table current, Result result, Array[String]? scope) -> void
+
+          # @rbs (bool lookaheads, Integer? explain) -> change
+          def report: (bool lookaheads, Integer? explain) -> change
+
+          private
+
+          # @rbs (Array[String] values) -> Array[String]
+          def names: (Array[String] values) -> Array[String]
+
+          # An added or removed midrule action also changes the key of the rule that contains it.
+          # @rbs (Table table, Symbol side) -> Array[String]
+          def lhs: (Table table, Symbol side) -> Array[String]
+
+          # @rbs (Array[change] states) -> change
+          def summary: (Array[change] states) -> change
+
+          # @rbs (Array[change] states) -> change
+          def check_scope: (Array[change] states) -> change
+
+          # @rbs (Node node) -> Array[String]
+          def kernel: (Node node) -> Array[String]
+
+          # Each nonterminal with an item in the closure has a goto from this state.
+          # @rbs (Node? node) -> Array[String]
+          def items: (Node? node) -> Array[String]
+
+          # @rbs (StateDiff state) -> change?
+          def state_change: (StateDiff state) -> change?
+
+          # @rbs (Array[String] owners, change changes) -> Symbol
+          def category: (Array[String] owners, change changes) -> Symbol
+
+          # @rbs (Integer a, Integer b) -> Array[change]
+          def lookahead_changes: (Integer a, Integer b) -> Array[change]
+
+          # @rbs (change entry, Array[change] changes) -> void
+          def explain: (change entry, Array[change] changes) -> void
+        end
+      end
+    end
+  end
+end

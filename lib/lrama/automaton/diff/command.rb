@@ -20,15 +20,33 @@ module Lrama
           old_graph = load_graph(@options.old_path, "OLD", @options.old_defines, @options.old_lr_type)
           new_graph = load_graph(@options.new_path, "NEW", @options.new_defines, @options.new_lr_type)
           matching = Matcher.new(old_graph, new_graph, stages: @options.stages, similarity: @options.similarity).match
-          result = Comparator.new(old_graph, new_graph, matching, lookaheads: @options.lookaheads, actions: @options.actions).compare
-          write_report(render(result, old_graph, new_graph))
+          tables = Impact.tables(old_graph, new_graph) if @options.impact
+          result = Comparator.new(old_graph, new_graph, matching, tables: tables,
+                                  lookaheads: @options.lookaheads, actions: @options.actions).compare
+          if @options.impact
+            report = Impact.compare(old_graph, new_graph, tables: tables, result: result, scope: @options.scope, actions: @options.actions,
+                                    lookaheads: @options.lookaheads, explain: @options.explain)
+            write_report(render_impact(report, old_graph, new_graph))
+            exit 1 if @options.check_scope && !report[:scope][:ok]
+          else
+            write_report(render(result, old_graph, new_graph))
+          end
           exit 1 if @options.exit_code && result.differs?
-        rescue InputError, SystemCallError, IOError, EncodingError, JSON::GeneratorError => e
+        rescue InputError, ArgumentError, SystemCallError, IOError, EncodingError, JSON::GeneratorError => e
           warn "lrama diff: #{e.message}"
           exit 2
         end
 
         private
+
+        # @rbs (change report, Graph old, Graph current) -> String
+        def render_impact(report, old, current)
+          case @options.format
+          when "json" then JSON.pretty_generate(report) + "\n"
+          when "dot" then raise InputError, "use text or JSON for impact reports"
+          else Formatter::Impact.new(report, old, current).text
+          end
+        end
 
         # @rbs (String report) -> void
         def write_report(report)
