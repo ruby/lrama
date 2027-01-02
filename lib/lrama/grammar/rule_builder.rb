@@ -11,7 +11,6 @@ module Lrama
       # @rbs!
       #   @position_in_original_rule_rhs: Integer?
       #   @skip_preprocess_references: bool
-      #   @trailing_precedence: bool
       #   @rules: Array[Rule]
       #   @rule_builders_for_parameterized: Array[RuleBuilder]
       #   @rule_builders_for_derived_rules: Array[RuleBuilder]
@@ -25,13 +24,13 @@ module Lrama
       attr_accessor :lhs_alias_name #: String?
       attr_accessor :line #: Integer?
       attr_accessor :explicit_empty #: bool
+      attr_accessor :precedence_sym #: Grammar::Symbol?
       attr_reader :rule_counter #: Counter
       attr_reader :midrule_action_counter #: Counter
       attr_reader :parameterized_resolver #: Grammar::Parameterized::Resolver
       attr_reader :lhs_tag #: Lexer::Token::Tag?
       attr_reader :rhs #: Array[Node::RuleRhs::rhs]
       attr_reader :action #: Node::RuleRhs::Action?
-      attr_reader :precedence_sym #: Grammar::Symbol?
 
       # @rbs (Array[RuleBuilder] builders) -> Array[RuleBuilder]
       def self.expand_inline_rules(builders)
@@ -50,7 +49,6 @@ module Lrama
         @parameterized_resolver = parameterized_resolver
         @position_in_original_rule_rhs = position_in_original_rule_rhs
         @skip_preprocess_references = skip_preprocess_references
-        @trailing_precedence = false
 
         @lhs = nil
         @lhs_location = nil
@@ -78,7 +76,6 @@ module Lrama
         end
 
         @rhs << rhs
-        @trailing_precedence = false
       end
 
       # Leave out an action which only repeats the default one. A value without a type has
@@ -109,15 +106,10 @@ module Lrama
         add_rhs(Node::RuleRhs::Action.new(code: code, location: location))
       end
 
-      # @rbs (Grammar::Symbol? precedence_sym) -> void
-      def precedence_sym=(precedence_sym)
-        @precedence_sym = precedence_sym
-        @trailing_precedence = !precedence_sym.nil?
-      end
-
       # @rbs () -> void
       def complete_input
-        if (action = final_action)
+        action = @rhs.last
+        if action.is_a?(Node::RuleRhs::Action)
           @action = action
           @rhs.pop
         end
@@ -160,14 +152,6 @@ module Lrama
       # @rbs () -> void
       def freeze_rhs
         @rhs.freeze
-      end
-
-      # @rbs () -> Node::RuleRhs::Action?
-      def final_action
-        return if @trailing_precedence
-
-        action = @rhs.last
-        action if action.is_a?(Node::RuleRhs::Action)
       end
 
       # @rbs () -> void
