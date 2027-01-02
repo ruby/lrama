@@ -5,6 +5,12 @@ module Lrama
     module Diff
       module Formatter
         class Impact
+          @states: Array[change]
+
+          @report: change
+
+          @ids: Hash[Symbol, Hash[Integer, Integer]]
+
           # @rbs (change report, Graph old, Graph current) -> void
           def initialize: (change report, Graph old, Graph current) -> void
 
@@ -20,10 +26,19 @@ module Lrama
           # @rbs (change state) -> Array[String]
           def details: (change state) -> Array[String]
 
+          # @rbs (change origin) -> Integer?
+          def source: (change origin) -> Integer?
+
+          # @rbs () -> Hash[[String, Symbol, Integer], Array[Integer]]
+          def transitions: () -> Hash[[ String, Symbol, Integer ], Array[Integer]]
+
           private
 
-          # @rbs () -> Hash[String, Array[String]]
-          def sections: () -> Hash[String, Array[String]]
+          # @rbs (change edge, Symbol side) -> Integer?
+          def target: (change edge, Symbol side) -> Integer?
+
+          # @rbs (?include_states: bool) -> Hash[String, Array[String]]
+          def sections: (?include_states: bool) -> Hash[String, Array[String]]
 
           # @rbs () -> Array[String]
           def summary: () -> Array[String]
@@ -43,8 +58,8 @@ module Lrama
           # @rbs (String title, Array[change] violations, Symbol source, Symbol target) -> Array[String]
           def direction: (String title, Array[change] violations, Symbol source, Symbol target) -> Array[String]
 
-          # @rbs () -> Array[String]
-          def groups: () -> Array[String]
+          # @rbs () -> Hash[String, Array[Integer]]
+          def nonterminals: () -> Hash[String, Array[Integer]]
         end
       end
     end

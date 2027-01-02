@@ -14,6 +14,8 @@ module Lrama
       require_relative "diff/option_parser"
       require_relative "diff/impact"
       require_relative "diff/formatter/impact"
+      require_relative "diff/formatter/impact_html"
+      require_relative "diff/formatter/impact_dot"
       require_relative "diff/command"
     end
   end

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grammar change impact</title>
+<style>
+  :root { color-scheme:light; --ink:#1e293b; --line:#cdd8e3; --in:#2853bb; --out:#b22430; --same:#995600 }
+  body { margin:2rem auto; padding:0 4%; max-width:1150px; font:15px/1.55 system-ui,sans-serif; color:var(--ink) }
+  h1 { font-size:1.6rem; margin-bottom:0 }
+  h2 { font-size:1.15rem; margin:2rem 0 .7rem; border-bottom:1px solid var(--line) }
+  pre, code { font:13px/1.6 ui-monospace,monospace; white-space:pre-wrap; overflow-wrap:anywhere }
+  pre { margin:.3rem 0 }
+  dl, nav, .edge { display:flex; flex-wrap:wrap; gap:.6rem }
+  dl { margin-top:1.5rem; background:#f0f5fb; padding:1rem; justify-content:space-around }
+  dd { margin:0; font-size:1.4rem; font-weight:650 }
+  .out { --accent:var(--out) }
+  .out.same { --accent:var(--same) }
+  .in { --accent:var(--in) }
+  button, .edge a { font:inherit; padding:.3rem .65rem; background:white; border-radius:5px; cursor:pointer }
+  button { color:var(--in); border:1px solid var(--in) }
+  button[aria-pressed=true] { background:var(--in); color:white }
+  summary { cursor:pointer }
+  .edge { margin:.5rem 0; align-items:center }
+  a { color:var(--accent, var(--in)); text-underline-offset:.2em }
+  a[href^="#state-"] { white-space:nowrap }
+  .edge a { border:1px solid }
+  #states td:nth-child(3) { white-space:nowrap }
+  .via { border-bottom:1px dashed var(--same) }
+  table { border-collapse:collapse; width:100%; margin-top:1rem }
+  th, td { text-align:left; padding:.5rem; vertical-align:top; border-bottom:1px solid var(--line) }
+  tbody th { border-left:4px solid var(--accent, transparent); white-space:nowrap; font-weight:500 }
+  tr:target { background:#fff8d8 }
+  .scroll { overflow:auto }
+</style>
+</head>
+<body>
+<% h = ::ERB::Util.method(:html_escape)
+   scope = report[:scope]
+   summary = report[:summary]
+   info = report[:language]
+   colors = states.map { |s| "#{s[:in_scope] ? 'in' : 'out'} #{s[:table]}" }
+   transitions = formatter.transitions
+-%>
+<h1>Grammar change impact</h1>
+<code><%= h.call(report[:old][:grammar_file]) %> &rarr; <%= h.call(report[:new][:grammar_file]) %></code>
+<dl>
+  <div><dt>Verdict</dt><dd><%= h.call(info[:verdict]) %></dd></div>
+  <div><dt>States</dt><dd><%= summary[:old_states] %> &rarr; <%= summary[:new_states] %></dd></div>
+  <div><dt>Rows added, removed or changed</dt><dd><%= states.count { |s| s[:table] == :changed } %></dd></div>
+  <div><dt>Annotation only</dt><dd><%= states.count { |s| s[:table] == :same } %></dd></div>
+  <div><dt>Rows outside scope</dt><dd><%= scope[:outside] %></dd></div>
+</dl>
+<nav aria-label="Report sections">
+  <a href="#changes">Changed states</a>
+  <% unless groups.empty? -%>
+  <a href="#nonterminals">Nonterminal view</a>
+  <% end -%>
+  <% unless transitions.empty? -%>
+  <a href="#transitions">Changed transitions</a>
+  <% end -%>
+</nav>
+<% sections.each do |title, lines| -%>
+<h2><%= h.call(title) %></h2>
+<% if lines.size > 12 -%>
+<details>
+<summary>Show details (<%= lines.size %> lines)</summary>
+<pre><%= h.call(lines.join("\n")) %></pre>
+</details>
+<% else -%>
+<pre><%= h.call(lines.join("\n")) %></pre>
+<% end -%>
+<% end -%>
+<% unless groups.empty? -%>
+<h2 id="nonterminals">Nonterminal view</h2>
+<details<%= " open" if groups.size <= 16 %>>
+<summary>Changed states grouped by kernel nonterminal (<%= groups.size %>)</summary>
+<div class="scroll">
+<table aria-label="Changes by nonterminal">
+<thead><tr><th>Nonterminal</th><th>Table rows</th><th>Annotations</th><th>States</th></tr></thead>
+<tbody>
+<% groups.each do |name, members| -%>
+<% changed = members.count { |i| states[i][:table] == :changed } -%>
+<tr>
+  <th scope="row"><code><%= h.call(name) %></code></th>
+  <td><%= changed %></td><td><%= members.size - changed %></td>
+  <td>
+  <% members.each do |i| -%>
+    <a class="<%= colors[i] %>" href="#state-<%= i %>"><%= h.call(formatter.label(states[i])) %></a>
+  <% end -%>
+  </td>
+</tr>
+<% end -%>
+</tbody>
+</table>
+</div>
+</details>
+<% end -%>
+<% unless transitions.empty? -%>
+<h2 id="transitions">Changed transitions</h2>
+<% transitions.each do |(symbol, kind, dest), sources| -%>
+<div class="edge">
+  <% sources.each do |i| -%>
+  <a class="<%= colors[i] %>" href="#state-<%= i %>"><%= h.call(formatter.label(states[i])) %></a>
+  <% end -%>
+  <code>&#9472;&#9472; <%= h.call(symbol) %> (<%= kind %>) &#9472;&#9472;&rarr;</code>
+  <a class="<%= colors[dest] %>" href="#state-<%= dest %>"><%= h.call(formatter.label(states[dest])) %></a>
+</div>
+<% end -%>
+<% end -%>
+<% if states.any? { |state| state[:lookback] } -%>
+<h2>Lookahead propagation</h2>
+<% states.each_with_index do |state, i| -%>
+<% next unless (origin = state[:lookback]) -%>
+<div class="edge">
+  <% if (source = formatter.source(origin)) -%>
+  <a class="<%= colors[source] %>" href="#state-<%= source %>"><%= h.call(formatter.label(states[source])) %></a>
+  <% else -%>
+  <span><%= origin[:side].to_s.upcase %> state <%= formatter.number(origin[:side], origin[:state]) %></span>
+  <% end -%>
+  <code class="via">via <%= h.call(origin[:via]) %> &rarr;</code>
+  <a class="<%= colors[i] %>" href="#state-<%= i %>"><%= h.call(formatter.label(state)) %></a>
+</div>
+<% end -%>
+<% end -%>
+<h2 id="changes">Changed states (<span id="count" aria-live="polite"><%= states.size %></span>)</h2>
+<nav aria-label="Filter changed states">
+  <button data-filter="all" aria-pressed="true">All</button>
+  <button data-filter="out" aria-pressed="false">Outside scope</button>
+  <button data-filter="changed" aria-pressed="false">Table row changed</button>
+  <button data-filter="same" aria-pressed="false">Annotation only</button>
+  <button data-filter="lookahead" aria-pressed="false">Lookahead</button>
+</nav>
+<div class="scroll">
+<table id="states" aria-label="Changed states">
+<thead><tr><th>Old &rarr; new</th><th>Scope</th><th>Change</th><th>Kernel and details</th></tr></thead>
+<tbody>
+<% states.each_with_index do |state, i| -%>
+<tr id="state-<%= i %>" tabindex="-1" class="<%= colors[i] %> <%= state[:class] %>">
+  <th scope="row"><%= h.call(formatter.label(state)) %><br><%= state[:status] %></th>
+  <td><%= state[:in_scope] ? "inside" : "outside" %></td>
+  <td><%= state[:class] %><br><%= state[:table] == :same ? "annotation only" : "table changed" %></td>
+  <td><pre><%= h.call(formatter.details(state).join("\n")) %></pre></td>
+</tr>
+<% end -%>
+</tbody>
+</table>
+</div>
+<script>
+  const buttons = document.querySelectorAll('button[data-filter]');
+  function filter(key) {
+    let count = 0;
+    for (const row of document.querySelectorAll('#states tbody tr')) {
+      row.hidden = key !== 'all' && !row.classList.contains(key);
+      if (!row.hidden) count++;
+    }
+    document.getElementById('count').textContent = count;
+    for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.filter === key));
+  }
+  for (const button of buttons) button.onclick = () => filter(button.dataset.filter);
+  for (const link of document.querySelectorAll('a[href^="#state-"]')) link.onclick = () => filter('all');
+</script>
+</body>
+</html>

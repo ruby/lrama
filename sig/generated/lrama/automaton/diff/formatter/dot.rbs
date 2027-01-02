@@ -25,7 +25,7 @@ module Lrama
           def visible_nodes: (Array[edge] edges) -> Set[String]
 
           # @rbs (String text) -> String
-          def escape: (String text) -> String
+          def self.escape: (String text) -> String
 
           # @rbs (Symbol kind) -> String
           def style: (Symbol kind) -> String

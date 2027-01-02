@@ -173,6 +173,15 @@ RSpec.describe Lrama::Automaton::Diff::Command do
     end
   end
 
+  it "selects the interactive report with -f html and draws only changed states in impact DOT" do
+    html, status = diff("-f", "html")
+    expect(status).to eq(0)
+    expect(html).to include("<!doctype html>", "extension", "example: &#39;b&#39;", "Changed transitions")
+    expect(diff("--impact", "-f", "dot").first).to include("digraph impact", "inside scope")
+    expect(diff("-f", "dot").first).to eq(diff("-f", "dot", "--context=0").first)
+    expect(diff("-f", "dot").first).not_to eq(diff("-f", "dot", "--context=1").first)
+  end
+
   context "when the selected reduction changes outside the edited rule" do
     let(:before) { "%token A W X Y Z\n%%\ns: p X | p W | q Y; p: A; q: A;" }
     let(:after) { before.sub("q Y", "q Y | q Z") }
@@ -184,6 +193,13 @@ RSpec.describe Lrama::Automaton::Diff::Command do
                                 "State 1 -> 1 [changed, table changed, lookahead]", "lookahead of q: A: +Z", "example: A Z")
       expect(diff("--scope=s,p,q").last).to eq(0)
       expect(diff("--scope=p").first).to include("edited outside scope: s", "Z: added - -> 9", "State - -> 9")
+    end
+
+    it "identifies the affected kernel and the added transition in DOT" do
+      dot, = diff("--impact", "-f", "dot")
+      expect(dot).to include("1 -> 1  [changed, outside scope, table changed]", "p: A •", "q: A •",
+                             "- -> 9  [added, inside scope, table changed]", "Z (added)")
+      expect(dot).not_to include("states, e.g.", "...")
     end
 
     it "checks table rows even when lookahead details are hidden" do

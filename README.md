@@ -145,6 +145,7 @@ changes that leave the parser table unchanged.
 
 ```sh
 lrama diff --impact old.y new.y
+lrama diff -f html -o impact.html old.y new.y
 lrama diff --scope --allow=extension old.y new.y
 ```
 

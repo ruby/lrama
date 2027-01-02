@@ -68,7 +68,7 @@ RSpec.describe "lrama diff" do
     end
   end
 
-  %w[json dot].each do |format|
+  %w[json dot html].each do |format|
     it "writes UTF-8 #{format} to stdout and files when Ruby transcodes output to US-ASCII" do
       Dir.mktmpdir do |dir|
         path = File.join(dir, "report.#{format}")
