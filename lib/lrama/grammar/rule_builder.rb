@@ -254,11 +254,7 @@ module Lrama
               end
             end
           when Node::RuleRhs::Action
-            rule_builder = if node.is_a?(Inline::Action::StackAction)
-              @parameterized_resolver.inline_stack_builders[node] ||= build_midrule(node, i)
-            else
-              build_midrule(node, i)
-            end
+            rule_builder = @parameterized_resolver.midrule_builders[node] ||= build_midrule(node, i)
             lhs = rule_builder.lhs #: Grammar::Symbol::Id
             replaced_rhs << lhs
             replaced_rhs_locations << nil
