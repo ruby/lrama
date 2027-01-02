@@ -7,8 +7,6 @@ module Lrama
 
       @skip_preprocess_references: bool
 
-      @trailing_precedence: bool
-
       @rules: Array[Rule]
 
       @rule_builders_for_parameterized: Array[RuleBuilder]
@@ -33,6 +31,8 @@ module Lrama
 
       attr_accessor explicit_empty: bool
 
+      attr_accessor precedence_sym: Grammar::Symbol?
+
       attr_reader rule_counter: Counter
 
       attr_reader midrule_action_counter: Counter
@@ -44,8 +44,6 @@ module Lrama
       attr_reader rhs: Array[Node::RuleRhs::rhs]
 
       attr_reader action: Node::RuleRhs::Action?
-
-      attr_reader precedence_sym: Grammar::Symbol?
 
       # @rbs (Array[RuleBuilder] builders) -> Array[RuleBuilder]
       def self.expand_inline_rules: (Array[RuleBuilder] builders) -> Array[RuleBuilder]
@@ -64,9 +62,6 @@ module Lrama
 
       # @rbs (Lexer::Location location) -> void
       def add_zero_value: (Lexer::Location location) -> void
-
-      # @rbs (Grammar::Symbol? precedence_sym) -> void
-      def precedence_sym=: (Grammar::Symbol? precedence_sym) -> void
 
       # @rbs () -> void
       def complete_input: () -> void
@@ -88,9 +83,6 @@ module Lrama
 
       # @rbs () -> void
       def freeze_rhs: () -> void
-
-      # @rbs () -> Node::RuleRhs::Action?
-      def final_action: () -> Node::RuleRhs::Action?
 
       # @rbs () -> void
       def preprocess_references: () -> void

@@ -300,6 +300,12 @@ RSpec.describe Lrama::Lexer do
         expect(lexer.next_token).to eq(['}', token_class::Token.new(s_value: '}')])
         expect(lexer.next_token).to eq(['%prec', token_class::Token.new(s_value: '%prec')])
         expect(lexer.next_token).to eq([:STRING, token_class::Str.new(s_value: '"="')])
+        expect(lexer.next_token).to eq(['{', token_class::Token.new(s_value: '{')])
+        lexer.status = :c_declaration
+        lexer.end_symbol = '}'
+        expect(lexer.next_token).to eq([:C_DECLARATION, token_class::UserCode.new(s_value: "")])
+        lexer.status = :initial
+        expect(lexer.next_token).to eq(['}', token_class::Token.new(s_value: '}')])
         expect(lexer.next_token).to eq(['|', token_class::Token.new(s_value: '|')])
         expect(lexer.next_token).to eq([:IDENTIFIER, token_class::Ident.new(s_value: 'keyword_class')])
         expect(lexer.next_token).to eq(['{', token_class::Token.new(s_value: '{')])
@@ -327,6 +333,12 @@ RSpec.describe Lrama::Lexer do
         expect(lexer.next_token).to eq(['}', token_class::Token.new(s_value: '}')])
         expect(lexer.next_token).to eq(['%prec', token_class::Token.new(s_value: '%prec')])
         expect(lexer.next_token).to eq([:CHARACTER, token_class::Char.new(s_value: "'>'")])
+        expect(lexer.next_token).to eq(['{', token_class::Token.new(s_value: '{')])
+        lexer.status = :c_declaration
+        lexer.end_symbol = '}'
+        expect(lexer.next_token).to eq([:C_DECLARATION, token_class::UserCode.new(s_value: "")])
+        lexer.status = :initial
+        expect(lexer.next_token).to eq(['}', token_class::Token.new(s_value: '}')])
         expect(lexer.next_token).to eq([';', token_class::Token.new(s_value: ';')])
         expect(lexer.next_token).to eq([';', token_class::Token.new(s_value: ';')])
         expect(lexer.next_token).to eq([:IDENT_COLON, token_class::Ident.new(s_value: 'strings_1')])

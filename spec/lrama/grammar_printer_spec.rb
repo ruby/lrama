@@ -158,14 +158,14 @@ RSpec.describe Lrama::GrammarPrinter do
       .to eq(original.rules.map { |candidate| candidate.translated_code(original) })
   end
 
-  it "keeps an action before trailing precedence in the right hand side" do
-    source = "%token A\n%left X\n%%\na: A { mid(); } %prec X;\n"
+  it "prints trailing precedence before the final action" do
+    source = "%token A\n%left X\n%%\na: A { finish(); } %prec X;\n"
     pipeline = Lrama::Pipeline.new
     original = pipeline.build_grammar(source, "input.y")
     out = StringIO.new
     described_class.new(original, mode: :full, source_path: "input.y").write(out)
 
-    expect(out.string).to include("A { mid(); } %prec X {}")
+    expect(out.string).to include("A %prec X { finish(); }")
     expect(pipeline.build_grammar(out.string, "expanded.y").rules.map(&:display_name)).to eq(original.rules.map(&:display_name))
   end
 
